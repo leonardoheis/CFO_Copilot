@@ -71,8 +71,9 @@ Every commit with Python changes runs the full test suite and regenerates
 **`.metrics/quality-report.md`** from that coverage. Never run
 `quality-gates` alone after a partial test run (one file, or a check that
 stopped at lint): functions the run never imported score as 0 % covered and
-flood the report. The report has one PASS/FAIL line per gate, then one row
-per finding with a clickable `file:line`, the score and a proposed fix. It is
+flood the report. The report opens with a passed/failed headline (failed only
+when a blocking gate has findings) and one line per gate, then one row per
+finding with a clickable `file:line`, the score and a proposed fix. It is
 deterministic, so it changes only when the findings change. Never edit it by
 hand; when asked for the report, run the task and read the file.
 

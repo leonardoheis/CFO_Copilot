@@ -66,13 +66,29 @@ def test_only_scores_above_the_threshold_outside_exclude_are_findings(project: P
     ]
 
 
-def test_the_report_links_each_finding_and_names_each_gate_result(project: Path) -> None:
+def test_the_report_links_each_finding(project: Path) -> None:
     report = render_report(CONFIG, crap_findings(CONFIG), dry_findings())
 
-    assert "| crap | CRAP > 10 | FAIL (1 findings) |" in report
-    assert "| dry | similarity ≥ 0.82 | FAIL (1 findings, report-only) |" in report
     assert "[src/app/data/a.py:2](../src/app/data/a.py#L2) `save` | 11.5 |" in report
     assert "[src/app/data/a.py:6](../src/app/data/a.py#L6) ↔ [src/app/main.py:1]" in report
+
+
+def test_a_blocking_gate_with_findings_fails_the_report(project: Path) -> None:
+    report = render_report(CONFIG, crap_findings(CONFIG), dry_findings())
+
+    assert report.startswith("## ❌ Quality gates failed\n")
+    assert "- ❌ CRAP: 1 function above 10\n" in report
+    assert "- ⚠️ Duplication: 1 pair at similarity ≥ 0.82 (report-only)\n" in report
+
+
+def test_report_only_findings_leave_the_report_passed(project: Path) -> None:
+    config = {**CONFIG, "crap": {"threshold": 10, "blocking": False}}
+
+    report = render_report(config, crap_findings(config), [])
+
+    assert report.startswith("## ✅ Quality gates passed\n")
+    assert "- ⚠️ CRAP: 1 function above 10 (report-only)\n" in report
+    assert "- ✅ Duplication: 0 pairs at similarity ≥ 0.82 (report-only)\n" in report
 
 
 def test_the_same_inputs_give_the_same_report(project: Path) -> None:

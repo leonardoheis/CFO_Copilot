@@ -114,6 +114,12 @@ jobs:
   test:
     runs-on: ubuntu-latest
 
+    permissions:
+      contents: read
+      actions: read         # dorny/test-reporter
+      checks: write         # dorny/test-reporter
+      pull-requests: write  # the quality report comment
+
     env:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
@@ -183,3 +189,17 @@ jobs:
       if: ${{ !cancelled() && steps.gates.outcome != 'skipped' }}
       run: |
         cat .metrics/quality-report.md >> "$GITHUB_STEP_SUMMARY"
+
+    # One comment per PR, rewritten on every push. Fork PRs get a read-only token, so they skip it.
+    - name: Quality Report on the PR
+      if: ${{ !cancelled() && steps.gates.outcome != 'skipped' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
+      env:
+        GH_TOKEN: ${{ github.token }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        BLOB_URL: ${{ github.server_url }}/${{ github.repository }}/blob/${{ github.event.pull_request.head.sha }}/
+        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      run: |
+        sed "s#](\.\./#](${BLOB_URL}#g" .metrics/quality-report.md > pr-quality-report.md
+        echo "[See the CI run](${RUN_URL})" >> pr-quality-report.md
+        gh pr comment "$PR_NUMBER" --body-file pr-quality-report.md --edit-last --create-if-none \
+          || gh pr comment "$PR_NUMBER" --body-file pr-quality-report.md
