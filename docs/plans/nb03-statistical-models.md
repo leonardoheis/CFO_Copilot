@@ -3,19 +3,22 @@
 Spec: `docs/specs/nb03-statistical-models.md` (decisions N1–N5 accepted
 2026-11-19). Master plan: NB03, D5 exception, D26.
 
-**Status: not started.**
+**Status: step 0 done (2026-12-01); Phase 1 next.**
 
 ## Before starting
 
-- **Step 0, harness version (needs the author's approval to tag).** Since
-  `nb02-v1.0.0`, four commits changed the harness: Protocol B takes a
-  forecaster factory, records carry a `run_id`, and two merges validate their
-  cardinality. The scoring code is untouched, but records still say
-  `nb02-v1.0.0`, so they would cite code they did not run on (spec R1).
-  Proposal: show that the baseline records are value-identical to the stored
-  NB02 records (all columns except `run_id` and `git_commit`), then tag
-  `nb02-v1.1.0` and set `EvaluationSettings.harness_version` to it. Spec R1
-  then reads "the harness at `nb02-v1.1.0`".
+- **Step 0, harness version.** *(Done 2026-12-01.)* Since `nb02-v1.0.0`,
+  four commits had changed the harness: Protocol B takes a forecaster
+  factory, records carry a `run_id`, and two merges validate their
+  cardinality. Records would have cited code they did not run on (spec R1).
+  - The full baseline run at `2f58f7d` matched the committed NB02 records
+    exactly: 1,101,312 records, every value equal; only the provenance
+    columns differ.
+  - `EvaluationSettings.harness_version` set to `nb02-v1.1.0` (PR #14), tag
+    `nb02-v1.1.0` on its merge commit `e304ed1`, merged into this branch
+    (PR #15).
+  - NB02 was not re-run: its committed records keep `nb02-v0.1.0`, linked to
+    `nb02-v1.1.0` by this check (NB02 plan, step 18).
 - Frozen data only (`thesis_2026-10-30`), as NB02.
 - `statsforecast` 2.1.1 is already in the dependencies.
 
@@ -177,5 +180,5 @@ early.
 - The author runs the notebook end to end. A1–A7 hold; the cells assert what
   can be asserted (A2's 1 % bound, A4, A7).
 - `git diff nb02-v1.1.0 -- src/app/services/evaluation` shows only the new
-  `viability.py` (or `nb02-v1.0.0` if step 0 is declined).
+  `viability.py`.
 - `git status` shows nothing under `models/` but `README.md`.

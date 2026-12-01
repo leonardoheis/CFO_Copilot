@@ -4,7 +4,7 @@
 
 The thesis commits to ARIMA/SARIMA (decision D26). NB03 scores the classical
 per-company models (ETS, Theta, AutoARIMA with seasonal orders, and SARIMAX
-with macro regressors) through the frozen NB02 harness (`nb02-v1.0.0`), on
+with macro regressors) through the frozen NB02 harness (`nb02-v1.1.0`), on
 the four targets and both protocols. These are the first models that have to
 beat the NB02 baselines.
 
@@ -72,10 +72,13 @@ each), 2026-11-18.
 
 ### R1 — Through the frozen harness
 
-Every model is scored by the NB02 harness at `nb02-v1.0.0`, unchanged:
+Every model is scored by the NB02 harness at `nb02-v1.1.0`, unchanged:
 splits, error scale, metrics, conformal intervals and the results store. A
 model supplies one point forecast per test row and nothing else. The records
-carry the harness version, the data freeze and the commit.
+carry the harness version, the data freeze, the commit and the run ID.
+
+`nb02-v1.1.0` scores exactly as `nb02-v1.0.0`: on 2026-12-01 its baseline
+run matched the committed NB02 records value for value (NB02 plan, step 18).
 
 ### R2 — Per-company fits, on the error scale's series
 
