@@ -161,3 +161,25 @@ jobs:
     - name: Check Coverage
       run: |
         uv run --frozen --no-sync poe check-coverage
+
+    # The same reviewed commits as the local clones (docs/reviews/unclebob-quality-tools.md);
+    # update them together. Thresholds: config/quality-gates.yaml.
+    - name: Fetch Quality Gate Tools
+      run: |
+        git clone --quiet https://github.com/unclebob/crapper.git ../crapper
+        git -C ../crapper checkout --quiet fdd0c01387e4211c74b23c2cdd11c06d90883838
+        git clone --quiet https://github.com/unclebob/dryer.git ../dryer
+        git -C ../dryer checkout --quiet ad371d460854b937039410d2c3889a4da94a753a
+
+    - name: Quality Gates
+      id: gates
+      env:
+        UV_FROZEN: "1"
+        UV_NO_SYNC: "1"
+      run: |
+        uv run poe quality-gates
+
+    - name: Quality Report
+      if: ${{ !cancelled() && steps.gates.outcome != 'skipped' }}
+      run: |
+        cat .metrics/quality-report.md >> "$GITHUB_STEP_SUMMARY"

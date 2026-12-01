@@ -53,8 +53,11 @@ quality-gates = "uv run --with pyyaml python <skill-dir>/run_gates.py report"
         pass_filenames: false
 ```
 
-Skip the hook wherever the tool clones are absent (CI): add `quality-gates`
-to the `SKIP` of the task that runs `pre-commit run --all-files`.
+Skip the hook wherever the tool clones are absent: add `quality-gates` to
+the `SKIP` of the task that runs `pre-commit run --all-files`. In CI, clone
+the tools at the same pinned commits beside the checkout and run
+`quality-gates` after the test step, so it reads that run's coverage; a
+blocking gate then fails the build.
 
 `run_gates.py report` turns `exclude` into the exact files and folders the
 tools scan (they have no exclude option), exports coverage to LCOV, runs
