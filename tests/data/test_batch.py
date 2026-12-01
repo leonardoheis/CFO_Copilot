@@ -1,7 +1,9 @@
 from collections.abc import Callable
 from datetime import date
 from pathlib import Path
+from types import SimpleNamespace
 
+import pandas as pd
 import pytest
 from click.testing import CliRunner
 
@@ -13,8 +15,14 @@ from app.data.batch import (
     record_completed,
     reingest_batch,
 )
+from app.data.exceptions import (
+    DataSourceError,
+    RateLimitedError,
+    TickerNotFoundError,
+)
 
 type ScriptedRun = Callable[[list[IngestOutcome]], tuple[list[str], Path]]
+type IngestWith = Callable[[Exception | None], tuple[str, list[Path], dict[str, str]]]
 
 
 def test_pending_skips_tickers_already_in_the_ledger() -> None:
@@ -50,6 +58,65 @@ def test_malformed_ledger_reads_as_nothing_completed(tmp_path: Path) -> None:
     path.write_text('["AAPL"]')
 
     assert load_completed(path) == {}
+
+
+@pytest.fixture
+def ingest_with(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> IngestWith:
+    ledger = tmp_path / "reingest_ledger.json"
+    store = SimpleNamespace(path_for=lambda ticker: tmp_path / f"{ticker}.parquet")
+    monkeypatch.setattr(batch, "ledger_path", lambda: ledger)
+    monkeypatch.setattr(batch, "_panel_tickers", lambda: ("AAPL",))
+    monkeypatch.setattr(
+        batch, "configure_container", lambda: SimpleNamespace(panel_store=lambda: store)
+    )
+
+    def run(failure: Exception | None) -> tuple[str, list[Path], dict[str, str]]:
+        written: list[Path] = []
+
+        def fetch_panel(*_args: object) -> pd.DataFrame:
+            if failure is not None:
+                raise failure
+            return pd.DataFrame({"revenue_usd_m": [1.0]})
+
+        monkeypatch.setattr(batch, "fetch_panel", fetch_panel)
+        monkeypatch.setattr(
+            batch, "write_panel", lambda _panel, path: written.append(path)
+        )
+        result = CliRunner().invoke(reingest_batch, ["--limit", "1", "--quiet"])
+        assert result.exit_code == 0, result.output
+        return result.output, written, load_completed(ledger)
+
+    return run
+
+
+def test_a_fetched_panel_is_written_under_its_ticker(
+    ingest_with: IngestWith, tmp_path: Path
+) -> None:
+    _, written, completed = ingest_with(None)
+
+    assert written == [tmp_path / "AAPL.parquet"]
+    assert set(completed) == {"AAPL"}
+
+
+def test_a_spent_quota_stops_without_writing(ingest_with: IngestWith) -> None:
+    output, written, completed = ingest_with(RateLimitedError("quota spent"))
+
+    assert "Stopped early" in output
+    assert written == []
+    assert completed == {}
+
+
+@pytest.mark.parametrize(
+    "failure", [DataSourceError("down"), TickerNotFoundError("unknown")]
+)
+def test_a_broken_company_fails_without_writing(
+    ingest_with: IngestWith, failure: DataSourceError
+) -> None:
+    output, written, completed = ingest_with(failure)
+
+    assert "Failed 1: AAPL" in output
+    assert written == []
+    assert completed == {}
 
 
 @pytest.fixture

@@ -1,0 +1,14 @@
+{:candidates [
+ {:score 1.0
+  :language "python"
+  :left {:file "src/app/services/diagnostics/transform_comparison.py", :start-line 59, :end-line 63}
+  :right {:file "src/app/services/features/transforms.py", :start-line 52, :end-line 56}
+  :left-nodes 66
+  :right-nodes 66}
+ {:score 1.0
+  :language "python"
+  :left {:file "src/app/services/diagnostics/transform_comparison.py", :start-line 96, :end-line 102}
+  :right {:file "src/app/services/features/transforms.py", :start-line 76, :end-line 82}
+  :left-nodes 51
+  :right-nodes 51}
+]}
