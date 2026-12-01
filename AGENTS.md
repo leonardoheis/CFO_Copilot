@@ -62,6 +62,7 @@ CFO_Copilot/
 ├── tests/
 │   ├── api/                 # Route/integration tests
 │   └── services/            # Service unit tests
+├── models/                  # Local weights + trained models (gitignored but README)
 ├── docs/
 │   ├── specs/               # Behaviour contracts (what must be true)
 │   └── plans/               # Implementation plans (how to build it)
@@ -134,6 +135,9 @@ uv run poe docker-build       # Build Docker image
 uv run poe docker-run         # Run container (.env required)
 ```
 
+Run any Python script with `uv run python <script>` (or `uv run python -` for a
+heredoc), never the system `python` or `.venv/Scripts/python.exe` directly.
+
 ## Naming over commentary
 
 Say it in the name, not in a paragraph above it.
@@ -160,6 +164,23 @@ Say it in the name, not in a paragraph above it.
 - Add a helper only when it is strictly necessary: it names a rule the reader
   could not infer, removes genuinely duplicated logic (not a repeated call), or
   a framework requires it.
+
+## Metrics and statistical tests: library first
+
+Before writing a metric, a score or a statistical test, look for an
+established implementation in this order:
+
+1. An installed library: scikit-learn, scipy, statsmodels.
+2. A maintained package on PyPI, added with `uv add`.
+3. Only then, your own implementation. Say in its docstring why no library
+   fits, and test it against a reference value.
+
+A library's version has been reviewed and is cited by others; a hand-written
+one is a second place for a bug to hide. Keep only the project's own rules in
+the wrapper (which rows, which loss, how missing values count), and note in
+the spec where the library's method differs from the paper's.
+`diebold_mariano` in `services/evaluation/metrics.py` is the example: it
+averages per origin and leaves the test to statsmodels.
 
 ## Lint suppressions
 
@@ -280,6 +301,26 @@ Rules:
     raise `MalformedPayloadError` for an unusable record or structurally invalid
     payload, and never let a bare `ValueError`, `KeyError`, or `TypeError`
     escape the data layer.
+
+## Test-driven development
+
+Every behaviour change and bug fix goes red → green → refactor:
+
+1. **Red.** One test for the next behaviour, at a public seam. Run it and see
+   it fail for the expected reason: an assertion, not an import error.
+2. **Green.** The least code that passes it.
+3. **Refactor.** Clean up with the suite green, then the next test.
+
+- A bug fix starts with a test that reproduces the bug.
+- Plans list each step's tests before its code ("Step 1: Write the failing
+  tests").
+- **Given / when / then.** Name the test after the behaviour
+  (`test_a_spent_quota_stops_without_writing`). Its body is three blocks
+  separated by blank lines: given (the setup), when (the one action), then
+  (the assertions). The blank lines mark the blocks.
+- Mechanical work (renames, dependency bumps) and notebooks go straight to
+  the change. Pinning untested code before changing it is a characterization
+  test: write it first, and name it as one in the plan.
 
 ## Pre-commit quality gate
 
