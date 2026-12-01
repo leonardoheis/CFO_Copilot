@@ -389,6 +389,18 @@ revenue at h = 1 and every target at h = 4.
       indexed frame. Old and new returned bit-identical statistics and
       p-values on 2,000 random cases (missing predictions, a forecaster
       equal to its baseline, h = 1–4), so the records stay valid.
+    - **Bumped to `nb02-v1.1.0` (2026-12-01), no behaviour change.** After the
+      tag, Protocol B took a forecaster factory (`for_fold`), records gained a
+      `run_id`, and two merges validate their cardinality. The full baseline
+      run at `2f58f7d` (4 baselines × 4 targets × h = 1–4, both protocols,
+      every H) matched the committed records (`741affa`) exactly: 1,101,312
+      records, every value equal under `check_exact=True`. Only the
+      provenance columns differ, and none of them changes a value: the
+      version, the commit, the run ID, and the freeze ID. The freeze ID
+      changed because `3e1a868` made the fingerprint also cover the
+      consolidated panels; the data itself did not change. Not re-run: the
+      committed records keep `nb02-v0.1.0`, and this check is their link to
+      `nb02-v1.1.0`.
     - **Acceptance, ticked 2026-11-18:**
 
       | | Evidence |
