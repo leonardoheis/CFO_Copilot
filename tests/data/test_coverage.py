@@ -57,3 +57,22 @@ def test_coverage_report_fails_when_overlap_values_disagree() -> None:
     assert report.overlap_max_relative_error["revenue_usd_m"] == pytest.approx(
         EXPECTED_REVENUE_ERROR,
     )
+
+
+def test_a_quarter_missing_on_one_side_is_left_out_of_the_overlap() -> None:
+    sec = _panel(SEC_DATES)
+    sec.loc[sec["date"] == date(2010, 3, 31), "revenue_usd_m"] = math.nan
+
+    report = evaluate_coverage("AMZN", _panel(ALL_DATES), sec, ALL_DATES)
+
+    assert report.overlap_max_relative_error["revenue_usd_m"] == pytest.approx(0.0)
+    assert report.gates["overlap_agreement"] is True
+
+
+def test_a_field_one_source_lacks_has_no_overlap_and_fails_the_gate() -> None:
+    sec = _panel(SEC_DATES).drop(columns="eps")
+
+    report = evaluate_coverage("AMZN", _panel(ALL_DATES), sec, ALL_DATES)
+
+    assert math.isnan(report.overlap_max_relative_error["eps"])
+    assert report.gates["overlap_agreement"] is False

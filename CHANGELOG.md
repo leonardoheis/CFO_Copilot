@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v0.10.0 (2026-12-02)
+
+### Features
+
+- **quality**: Add per-file mutation testing with a baseline snapshot
+  ([`69dfde0`](https://github.com/leonardoheis/CFO_Copilot/commit/69dfde0bf7fbf3118198b9ac226cb720cad49047))
+
+
 ## v0.9.0 (2026-11-19)
 
 ### Features

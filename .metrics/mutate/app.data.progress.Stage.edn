@@ -1,0 +1,1 @@
+{:version 1 :tested-at "2026-12-01T23:10:41-03:00" :source "src/app/data/progress.py" :namespace "app.data.progress.Stage" :outcomes {} :forms [{:id "defn/detail" :kind "defn" :file "src/app/data/progress.py" :line 20 :end-line 21 :hash "ae1188a148e6c7cf56d6f1954129385b36314d93c5e9ccb095d0bec2b5517f97" :killed 0 :survived 0 :uncovered 0 :sites 0}]}
