@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v0.11.0 (2026-12-02)
+
+### Features
+
+- **tests**: Add tests for snapshot copying behavior
+  ([`6a0bb0a`](https://github.com/leonardoheis/CFO_Copilot/commit/6a0bb0a4aef8ad44d157a6f34e73d1d93ab3461c))
+
+
 ## v0.10.0 (2026-12-02)
 
 ### Features

@@ -15,38 +15,22 @@ from app.services.evaluation import (
     ForecastTask,
     RunProvenance,
 )
-from app.services.features import TargetArm, TargetTransformer
+from app.services.features import TargetArm
+from tests.services.evaluation.conftest import (
+    CALIBRATION_WINDOW,
+    KEYS,
+    LEVELS,
+    N_ORIGINS,
+    QUARTERS,
+    REVENUE,
+    TASK,
+    SpyForecaster,
+    harness_features,
+)
 
-REVENUE = TargetVariable.REVENUE
-TASK = ForecastTask(variable=REVENUE, arm=TargetArm.LOG_DIFF4, horizon=1)
-N_ORIGINS = 4
-CALIBRATION_WINDOW = 10
 # Protocol B's histories: the settings' four, then all of it.
 HISTORIES = (8, 12, 20, 40, None)
-KEYS = ["ticker", "origin_date"]
-# Two companies give 20 errors per calibration window: enough for a finite
-# quantile at these levels, not at 0.95.
-LEVELS = (0.5, 0.8)
-QUARTERS = pd.date_range("2020-03-31", periods=20, freq="QE")
 SEASON = np.tile([1.0, 1.2, 1.1, 1.3], 5)
-
-
-class SpyForecaster(Forecaster):
-    """Predicts zero change and remembers the columns it was shown."""
-
-    def __init__(self) -> None:
-        self.columns_seen: set[str] = set()
-
-    @override
-    def fit(self, _train: pd.DataFrame, /) -> Self:
-        return self
-
-    @override
-    def predict(
-        self, test: pd.DataFrame, /, *, history: int | None = None
-    ) -> pd.DataFrame:
-        self.columns_seen |= set(test.columns)
-        return pd.DataFrame({"y_hat": 0.0}, index=test.index)
 
 
 class RecordingForecaster(Forecaster):
@@ -115,36 +99,7 @@ def panels(request: pytest.FixtureRequest) -> dict[str, pd.DataFrame]:
 
 @pytest.fixture
 def dataset(panels: dict[str, pd.DataFrame]) -> pd.DataFrame:
-    return _features(panels)
-
-
-def _features(panels: dict[str, pd.DataFrame]) -> pd.DataFrame:
-    transformer = TargetTransformer(arm=TASK.arm, horizon=TASK.horizon)
-    return pd.concat(
-        [
-            pd.DataFrame({
-                "ticker": panel["ticker"],
-                "origin_date": panel["date"],
-                "target_date": panel["date"] + pd.offsets.QuarterEnd(TASK.horizon),
-                "growth_yoy_lag1": panel[REVENUE].pct_change(4),
-                "target_level": panel[REVENUE].shift(-TASK.horizon),
-                "y": transformer.make(panel[REVENUE]),
-            })
-            for panel in panels.values()
-        ],
-        ignore_index=True,
-    )
-
-
-@pytest.fixture
-def harness() -> EvaluationHarness:
-    return EvaluationHarness(
-        settings=EvaluationSettings(
-            n_origins=N_ORIGINS,
-            calibration_window=CALIBRATION_WINDOW,
-            interval_levels=LEVELS,
-        )
-    )
+    return harness_features(panels)
 
 
 def test_every_company_is_scored_at_each_of_the_last_labelled_origins(
@@ -505,7 +460,7 @@ def test_a_company_with_a_zero_error_scale_does_not_break_the_others(
     flat = {**panels, "BBB": panels["BBB"].assign(**{REVENUE: 100.0})}
 
     evaluation = harness.evaluate(
-        SpyForecaster(), _features(flat), panels=flat, task=TASK
+        SpyForecaster(), harness_features(flat), panels=flat, task=TASK
     )
 
     assert (evaluation.scored.set_index("ticker")["mase_scale"]["BBB"] == 0).all()

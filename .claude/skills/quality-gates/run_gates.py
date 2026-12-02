@@ -26,6 +26,8 @@ REPORT_PATH = METRICS / "quality-report.md"
 LCOV_PATH = "target/coverage/python/lcov.info"
 MUTATION_DIR = Path("target/mutation")
 MUTATION_FORM = re.compile(r":killed (\d+)\s+:survived (\d+)")
+# mutator restamps every snapshot on every run, scored or not.
+TESTED_AT = re.compile(r' :tested-at "[^"]*"')
 
 CRAP_ENTRY = re.compile(
     r'\{:name "(?P<name>[^"]*)", :namespace "(?P<namespace>[^"]*)", '
@@ -174,12 +176,21 @@ def mutate(config: dict, targets: list[Path]) -> int:
         if (root / snapshots).is_dir():
             shutil.copytree(root / snapshots, snapshots, dirs_exist_ok=True)
         status = mutate_files(config, targets, tools_dir)
-        if snapshots.is_dir():
-            shutil.copytree(snapshots, root / snapshots, dirs_exist_ok=True)
+        copy_rescored_snapshots(snapshots, root / snapshots)
     finally:
         os.chdir(root)
         _git("worktree", "remove", "--force", str(worktree))
     return status
+
+
+def copy_rescored_snapshots(source: Path, destination: Path) -> None:
+    """Copy each snapshot back unless only mutator's ``:tested-at`` stamp changed."""
+    destination.mkdir(parents=True, exist_ok=True)
+    for snapshot in sorted(source.glob("*.edn")):
+        target = destination / snapshot.name
+        new = snapshot.read_text(encoding="utf-8")
+        if not target.is_file() or TESTED_AT.sub("", new) != TESTED_AT.sub("", target.read_text(encoding="utf-8")):
+            target.write_text(new, encoding="utf-8")
 
 
 def _git(*arguments: str) -> str:
@@ -218,7 +229,7 @@ def mutate_files(config: dict, targets: list[Path], tools_dir: Path) -> int:
             continue
         args_file = MUTATION_DIR / "args" / f"{file.as_posix().replace('/', '.')}.txt"
         args_file.write_text("\n".join(["-q", "-x", "-p", "no:cacheprovider", *pytest_args, *tests]) + "\n", encoding="utf-8")
-        print(f"[{index}/{len(files)}] {file.as_posix()}: {len(tests)} tests", flush=True)
+        print(f"[{index}/{len(files)}] {file.as_posix()}: {len(tests)} test targets", flush=True)
         status = subprocess.run(  # nosec B603 B607
             ["uvx", "--from", str(tools_dir / "mutator"), "--with", str(tools_dir / "crapper"), "mutator",
              file.as_posix(), "--use-existing-coverage",
