@@ -1,0 +1,1 @@
+{:version 1 :tested-at "2026-12-01T23:10:41-03:00" :source "src/app/api/routes/train/endpoints.py" :namespace "app.api.routes.train.endpoints" :outcomes {} :forms [{:id "defn/train" :kind "defn" :file "src/app/api/routes/train/endpoints.py" :line 14 :end-line 19 :hash "e6c353ef68806cc60b7717e6a8121b9f18bed0257a30536f0c8a78ab21c74360" :killed 0 :survived 0 :uncovered 0 :sites 0}]}

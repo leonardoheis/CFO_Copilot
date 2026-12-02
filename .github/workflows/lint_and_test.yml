@@ -200,6 +200,6 @@ jobs:
         RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
       run: |
         sed "s#](\.\./#](${BLOB_URL}#g" .metrics/quality-report.md > pr-quality-report.md
-        echo "[See the CI run](${RUN_URL})" >> pr-quality-report.md
+        printf '\n[See the CI run](%s)\n' "$RUN_URL" >> pr-quality-report.md
         gh pr comment "$PR_NUMBER" --body-file pr-quality-report.md --edit-last --create-if-none \
           || gh pr comment "$PR_NUMBER" --body-file pr-quality-report.md

@@ -112,6 +112,11 @@ def test_a_module_edited_after_it_was_loaded_is_named(
     package.mkdir()
     (package / "__init__.py").write_text("", encoding="utf-8")
     (package / "baselines.py").write_text("DRIFT = 1\n", encoding="utf-8")
+    # time.time() ticks every ~15 ms on Windows while NTFS stamps files precisely, so a
+    # file written in the same tick would look edited after the load that follows it.
+    written_earlier = time.time() - 60
+    for module in ("__init__.py", "baselines.py"):
+        os.utime(package / module, (written_earlier, written_earlier))
     monkeypatch.syspath_prepend(str(tmp_path))
     importlib.import_module(f"{STALE_PACKAGE}.baselines")
     loaded_at = time.time()

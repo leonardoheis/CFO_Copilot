@@ -33,7 +33,7 @@ source: src/<package>
 exclude: []                    # never scored; files and folders
 crap:   {threshold: 10, blocking: false}   # blocking: the commit hook fails above it
 dry:    {threshold: 0.82, min_nodes: 20}   # dryer only reports
-mutate: {exclude_markers: [], timeout_factor: 10}
+mutate: {exclude_markers: [], timeout_factor: 10, pytest_args: []}   # pytest_args: lean options for every mutant run
 ```
 
 Wire it with a task and a commit hook (poe and pre-commit shown):
@@ -81,8 +81,9 @@ When a commit's hook rewrites a tracked report, pre-commit stops the commit
 ("files were modified by this hook"): stage `.metrics/` and commit again, so
 each commit carries the report of its own code.
 
-Mutation is not part of it (minutes per module): run section 4 on request and
-add its survivors to the summary.
+Mutation is not part of the commit run (it takes minutes to an hour). The
+report's mutation line is scored from the snapshots of the last section 4 run,
+committed in `.metrics/mutate/`.
 
 ## 3. Fix (only the rows the user picks)
 
@@ -91,29 +92,35 @@ pass, rerun `quality-gates` to confirm the row is gone, then stop. Propose a spl
 over the threshold; extract duplicated code only when it is a genuine rule,
 not a repeated call. Run the project's full checks before reporting done.
 
-## 4. mutator (named modules only, throwaway worktree only)
-
-mutator edits source files. Minutes per module.
+## 4. Mutation (on request)
 
 ```bash
-W=<scratch-directory>/mut-trial
-git worktree add --detach "$W" HEAD
-cd "$W" && uv sync --all-groups --frozen
-<test command with coverage, excluding mutate.exclude_markers>
-uv run --frozen --no-sync coverage lcov -o target/coverage/python/lcov.info
-uvx --from <abs tools_dir>/mutator --with <abs tools_dir>/crapper \
-  mutator <source>/<module>.py --use-existing-coverage --mutate-all \
-  --timeout-factor <mutate.timeout_factor> \
-  --test-command '<test command, no coverage, -x, excluding mutate.exclude_markers>'
-# read the table, then from the project root:
-git worktree remove --force "$W"
+uv run --with pyyaml python <skill-dir>/run_gates.py mutate [files or folders]   # default: all of `source`
 ```
 
-- A worktree from `HEAD` holds committed code only; for uncommitted changes,
-  copy the working tree to the scratch directory instead.
-- Use the whole suite, not the module's own test file: other tests also
-  exercise the code, and a narrow command reports false survivors.
-- Exit 0: all killed. Exit 3: survivors (a finding). Exit 2: baseline or
-  worker failure, nothing scored; look for tests that fail only in workers
-  and add their marker to `mutate.exclude_markers`.
-- mutmut does not run on native Windows (needs WSL).
+What `mutate` does, so you can explain a run:
+
+1. Creates a throwaway worktree of the current code (`git stash create`, so
+   uncommitted tracked edits are included and the index is untouched) and runs
+   `uv sync` there. mutator's workers symlink the tree and `Path.resolve()`
+   follows the links, so a mutant that breaks a test's output path writes to
+   real files: in the worktree, only to the throwaway copy.
+2. Runs the suite once with coverage contexts to learn which tests execute
+   each file.
+3. Runs mutator file by file, each against only those tests plus the file's
+   own `test_<name>.py` (module-level lines run at import and are credited to
+   no test). That is about 4x faster than the whole suite per mutant.
+4. Copies `.metrics/mutate/*.edn` back. The next run is differential: it
+   reruns survivors and changed functions only, so keep the snapshots
+   committed and never pass `--mutate-all`.
+
+Exit 0: all killed. Exit 3: survivors (a finding). Exit 2: a file's baseline
+failed; that file is skipped and named at the end, the rest still run. A
+baseline that fails only here is usually a flaky test (timing, order): fix the
+test, or add its marker to `mutate.exclude_markers` when it cannot run in a
+worker at all.
+
+Read survivors as leads: open the snapshot's file and line, decide whether the
+mutant changes behaviour a test should pin (write that test first), or is
+equivalent or cosmetic (plot styling), and say which. mutmut does not run on
+native Windows (needs WSL).

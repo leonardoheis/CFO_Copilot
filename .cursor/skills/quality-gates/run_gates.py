@@ -4,13 +4,18 @@ Usage, from the project root:
     uv run --with pyyaml python <skill-dir>/run_gates.py report   # both gates + .metrics/quality-report.md
     uv run --with pyyaml python <skill-dir>/run_gates.py crap     # crapper's full table only
     uv run --with pyyaml python <skill-dir>/run_gates.py dry      # dryer's candidates only
+    uv run --with pyyaml python <skill-dir>/run_gates.py mutate [paths]   # mutator, per file
 """
 
 import argparse
 import ast
+import json
+import os
 import re
+import shutil
 import subprocess  # nosec B404: runs the pinned tool clones with fixed arguments
 import sys
+import tempfile
 from pathlib import Path
 
 import yaml
@@ -19,6 +24,8 @@ DEFAULT_CONFIG = Path("config/quality-gates.yaml")
 METRICS = Path(".metrics")
 REPORT_PATH = METRICS / "quality-report.md"
 LCOV_PATH = "target/coverage/python/lcov.info"
+MUTATION_DIR = Path("target/mutation")
+MUTATION_FORM = re.compile(r":killed (\d+)\s+:survived (\d+)")
 
 CRAP_ENTRY = re.compile(
     r'\{:name "(?P<name>[^"]*)", :namespace "(?P<namespace>[^"]*)", '
@@ -130,6 +137,123 @@ def dry_findings() -> list[dict]:
     return sorted(pairs, key=lambda pair: (-float(pair["score"]), pair["left_file"], int(pair["left_start"])))
 
 
+def covering_tests(contexts: dict) -> dict[str, set[str]]:
+    """Return each measured file's tests, from ``coverage json --show-contexts``."""
+    return {
+        path.replace("\\", "/"): {
+            context.split("|")[0] for line_contexts in data["contexts"].values() for context in line_contexts if context
+        }
+        for path, data in contexts["files"].items()
+    }
+
+
+def mutation_tests(source_file: Path, covering: dict[str, set[str]], tests_dir: Path = Path("tests")) -> list[str]:
+    """Return the tests a file's mutants run against: the tests that ran it, plus its own test module."""
+    ran = covering.get(source_file.as_posix(), set())
+    if not ran:
+        return []
+    # Module-level lines run at import, before any test, so no test is credited with them.
+    own = {path.as_posix() for path in tests_dir.rglob(f"test_{source_file.stem}.py")}
+    return sorted(own | {test for test in ran if test.split("::")[0] not in own})
+
+
+def mutate(config: dict, targets: list[Path]) -> int:
+    """Mutate a throwaway worktree of the current code, then copy its snapshots back."""
+    # Workers symlink the tree, and Path.resolve() follows the links: a mutant that
+    # breaks a test's output path writes to the real files of whichever tree it runs in.
+    root = Path.cwd()
+    tools_dir = Path(config.get("tools_dir", "..")).resolve()
+    snapshots = METRICS / "mutate"
+    commit = _git("stash", "create") or _git("rev-parse", "HEAD")  # tracked edits, index untouched
+    worktree = Path(tempfile.gettempdir()) / f"{root.name}-mutation"
+    _git("worktree", "remove", "--force", str(worktree))
+    _git("worktree", "add", "--detach", str(worktree), commit)
+    try:
+        os.chdir(worktree)
+        subprocess.run(["uv", "sync", "--frozen", "--all-groups", "-q"], check=True)  # nosec B603 B607
+        if (root / snapshots).is_dir():
+            shutil.copytree(root / snapshots, snapshots, dirs_exist_ok=True)
+        status = mutate_files(config, targets, tools_dir)
+        if snapshots.is_dir():
+            shutil.copytree(snapshots, root / snapshots, dirs_exist_ok=True)
+    finally:
+        os.chdir(root)
+        _git("worktree", "remove", "--force", str(worktree))
+    return status
+
+
+def _git(*arguments: str) -> str:
+    result = subprocess.run(["git", *arguments], check=False, capture_output=True, text=True)  # nosec B603 B607
+    return result.stdout.strip()
+
+
+def mutate_files(config: dict, targets: list[Path], tools_dir: Path) -> int:
+    """Run mutator file by file, each against only the tests that reach that file."""
+    settings = config.get("mutate", {})
+    markers = settings.get("exclude_markers", [])
+    pytest_args = [*settings.get("pytest_args", []), *(["-m", " and ".join(f"not {m}" for m in markers)] if markers else [])]
+    data_file, contexts_json = MUTATION_DIR / "contexts.coverage", MUTATION_DIR / "contexts.json"
+    (MUTATION_DIR / "args").mkdir(parents=True, exist_ok=True)
+
+    env = {**os.environ, "COVERAGE_FILE": str(data_file)}
+    for command in (
+        ["uv", "run", "pytest", "-q", "-p", "no:cacheprovider", *pytest_args,
+         f"--cov={config['source']}", "--cov-context=test", "--cov-report="],
+        ["uv", "run", "coverage", "json", f"--data-file={data_file}", "--show-contexts", "-q", "-o", str(contexts_json)],
+        ["uv", "run", "coverage", "lcov", f"--data-file={data_file}", "-q", "-o", LCOV_PATH],
+    ):
+        status = subprocess.run(command, check=False, env=env, stdout=subprocess.DEVNULL).returncode  # nosec B603 B607
+        if status != 0:
+            print(f"Failed before mutating: {' '.join(command[:4])}", file=sys.stderr)
+            return status
+    covering = covering_tests(json.loads(contexts_json.read_text(encoding="utf-8")))
+
+    excluded = {Path(path) for path in config.get("exclude", [])}
+    roots = targets or scan_roots(Path(config["source"]), excluded)
+    files = sorted({file for root in roots for file in ([root] if root.is_file() else root.rglob("*.py"))})
+    survivors, failed = False, []
+    for index, file in enumerate(files, start=1):
+        tests = mutation_tests(file, covering)
+        if not tests:
+            continue
+        args_file = MUTATION_DIR / "args" / f"{file.as_posix().replace('/', '.')}.txt"
+        args_file.write_text("\n".join(["-q", "-x", "-p", "no:cacheprovider", *pytest_args, *tests]) + "\n", encoding="utf-8")
+        print(f"[{index}/{len(files)}] {file.as_posix()}: {len(tests)} tests", flush=True)
+        status = subprocess.run(  # nosec B603 B607
+            ["uvx", "--from", str(tools_dir / "mutator"), "--with", str(tools_dir / "crapper"), "mutator",
+             file.as_posix(), "--use-existing-coverage",
+             "--timeout-factor", str(settings.get("timeout_factor", 10)),
+             # --frozen --no-sync: a worker must never re-sync the shared .venv from its overlay.
+             "--test-command", f"uv run --frozen --no-sync pytest @{args_file.resolve().as_posix()}"],
+            check=False,
+        ).returncode
+        if status == 2:
+            print(f"Baseline or worker failure on {file.as_posix()}; skipped, nothing scored.", file=sys.stderr)
+            failed.append(file.as_posix())
+        survivors |= status == 3
+    if failed:
+        print(f"Not scored (baseline or worker failure): {', '.join(failed)}", file=sys.stderr)
+        return 2
+    return 3 if survivors else 0
+
+
+def mutation_line() -> str:
+    """Return the report's mutation line, scored from the snapshots of the last ``mutate`` run."""
+    counts = [
+        (int(killed), int(survived))
+        for snapshot in sorted((METRICS / "mutate").glob("*.edn"))
+        for killed, survived in MUTATION_FORM.findall(snapshot.read_text(encoding="utf-8"))
+    ]
+    killed, survived = sum(pair[0] for pair in counts), sum(pair[1] for pair in counts)
+    if not killed + survived:
+        return "- ➖ Mutation: not run yet (`run_gates.py mutate`)"
+    icon = "✅" if not survived else "⚠️"
+    return (
+        f"- {icon} Mutation: {survived} survivor{'' if survived == 1 else 's'} of {killed + survived} mutants, "
+        f"score {100 * killed / (killed + survived):.0f} % (report-only, last `mutate` run)"
+    )
+
+
 def _link(path: str, line: int | str) -> str:
     return f"[{path}:{line}](../{path}#L{line})"
 
@@ -165,7 +289,7 @@ def render_report(config: dict, crap: list[dict], dry: list[dict]) -> str:
         "",
         gate_line("CRAP", crap, "function", f"above {crap_settings['threshold']}", crap_settings),
         gate_line("Duplication", dry, "pair", f"at similarity ≥ {dry_settings['threshold']}", dry_settings),
-        "- ➖ Mutation: not run per commit (minutes per module); run it with the quality-gates skill",
+        mutation_line(),
         "",
         "Generated by `quality-gates/run_gates.py report`; thresholds in `config/quality-gates.yaml`.",
         "Do not edit: fix the code and commit again.",
@@ -198,12 +322,15 @@ def report(config: dict) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("command", choices=["report", "crap", "dry"])
+    parser.add_argument("command", choices=["report", "crap", "dry", "mutate"])
+    parser.add_argument("paths", nargs="*", type=Path, help="mutate only: files or folders (default: the source)")
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
     arguments = parser.parse_args()
     config = yaml.safe_load(arguments.config.read_text(encoding="utf-8"))
     if arguments.command == "report":
         return report(config)
+    if arguments.command == "mutate":
+        return mutate(config, arguments.paths)
     return run_tool(arguments.command, config, quiet=False)
 
 

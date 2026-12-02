@@ -19,6 +19,8 @@ dry:                           # report-only: dryer never fails on findings
   threshold: 0.82              # similarity (0-1) at which code counts as duplicate
   min_nodes: 50                # smallest syntax tree compared; 20 flagged same-shape exceptions and one-line wrappers
 
-mutate:                        # read by the skill; mutation runs only in a throwaway worktree
+mutate:                        # `poe mutate`: each file against only the tests that reach it
   exclude_markers: [vcr]       # recorded-HTTP tests fail inside mutator's workers
   timeout_factor: 10
+  # Replaces the project's addopts (coverage, reports, -vvv) in every mutant's test run; keeps the network blocked.
+  pytest_args: ["-o", "addopts=--block-network --allowed-hosts=127.0.0.1"]

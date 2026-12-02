@@ -46,6 +46,33 @@ a one-line expression, which "No needless indirection" says to leave.
   (`research/unclebob-quality-tools`) is merged and before NB03 produces its
   first records, so every NB03 result comes from one code version.
 
+## Harness tests do not pin the scores
+
+*Parked 2026-12-01, from the first mutation baseline (`poe mutate`; 63.8 %
+overall, 439 killed, 249 survived).* `services/evaluation/harness.py` scores
+21 %: 27 of its 34 mutants survive. Its tests check rows, protocols and
+histories, not the numbers the harness computes.
+
+- **Normalised errors.** `(y_hat - y) / scale` (`harness.py:170`) survives as
+  `y_hat + y` and as `* scale`: no test checks an error value.
+- **Error scales.** All 14 mutants of `_own_scales` (lines 319-332) survive:
+  the lookback, the horizon offset, the window sums and the division. No test
+  pins a scale.
+- **Flags.** Seven `True` → `False` survivors in `_held_out_forecasts`,
+  `_held_out_predictions`, `_intervals`, `_jackknife_intervals`,
+  `_held_out_rows` and `evaluate_new_companies`: classify each as equivalent
+  or as a missing test.
+- **Safety today.** The code is right: NB03 step 0 matched the stored NB02
+  records exactly. That comparison, not the unit tests, is what would catch a
+  regression in the scoring maths, and it takes about 20 minutes per run.
+- **Fix.** A tiny panel whose MASE scale and one normalised error are worked
+  out by hand, asserted in `tests/services/evaluation/test_harness.py`. These
+  tests pass at once (they pin correct code); the check is
+  `poe mutate src/app/services/evaluation/harness.py` killing the survivors.
+  Scores cannot change, so `nb02-v1.1.0` stands.
+- **When.** Before NB03 produces its first records, with the policy validator
+  refactor above: NB03 reuses the harness.
+
 ## Trigger ingestion from the API
 
 *Parked 2026-11-04.* Today ingestion runs only from the command line
