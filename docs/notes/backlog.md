@@ -26,7 +26,7 @@ read as the current quarter.
 
 ## Duplicate policy validator in features and diagnostics
 
-*Parked 2026-12-01, found by the dryer gate (`.metrics/quality-report.md`).*
+*Found 2026-12-01 by the dryer gate (`.metrics/quality-report.md`).*
 `TransformPolicy` (`services/diagnostics/transform_comparison.py:59`) and
 `TargetPolicy` (`services/features/transforms.py:52`) each define the same
 rule, "a policy's default must be one of its options", in their own
@@ -34,17 +34,25 @@ rule, "a policy's default must be one of its options", in their own
 (`transform_comparison.py:96` and `transforms.py:76`) also match, but each is
 a one-line expression, which "No needless indirection" says to leave.
 
-- **Fix.** One small generic base, for example `FamilyPolicy[T]` with
-  `options`, `default` and the validator, that both policies use. The lookup
-  pair stays and keeps showing in the report.
-- **Safety.** The validator only runs when the two policy constants are built
-  at import; no forecast, error or metric depends on it.
-  `tests/services/test_target_policy.py` already covers both copies. Scores
-  cannot change, so `nb02-v1.1.0` stands; the baseline comparison from NB03
-  step 0 can confirm it (about 20 minutes, no notebook).
-- **When.** On its own branch from `master`, after the quality-gates branch
-  (`research/unclebob-quality-tools`) is merged and before NB03 produces its
-  first records, so every NB03 result comes from one code version.
+**Decision (2026-12-02): accepted, not refactored.** The two pairs share a
+shape, not a concept, and stay visible in the report as report-only findings.
+
+- **Different concepts.** `TargetPolicy` chooses the target arms models train
+  on (`arms`, `default_arm`; master plan D4); `TransformPolicy` chooses the
+  level transforms the diagnostics compare (`candidates`, `baseline`; spec T1,
+  T6). They live in different packages and change for different reasons.
+- **The cost of sharing.** A generic base (`FamilyPolicy[T]`) needs neutral
+  field names (`options`, `default`), losing the domain names ("Schemas vs
+  domain", "Naming over commentary"); a shared check function is a
+  one-expression helper ("No needless indirection").
+- **Little at stake.** The check runs once, at import, on two constants; a
+  wrong default fails at startup, never as a wrong forecast.
+  `tests/services/test_target_policy.py` covers both copies.
+- **Not hidden.** `dry.min_nodes` stays at 50: raising it to drop this pair
+  would also hide other small duplicates, a lint suppression by threshold.
+- **Revisit when** a third policy with the same rule appears, or the rule
+  grows (an order, more than one default), so that a fix would have to be
+  made in each copy.
 
 ## Harness tests do not pin the scores
 
@@ -70,8 +78,26 @@ histories, not the numbers the harness computes.
   tests pass at once (they pin correct code); the check is
   `poe mutate src/app/services/evaluation/harness.py` killing the survivors.
   Scores cannot change, so `nb02-v1.1.0` stands.
-- **When.** Before NB03 produces its first records, with the policy validator
-  refactor above: NB03 reuses the harness.
+
+**Done 2026-12-02 (branch `test/harness-scores`): 21 % → 65 %, 22 of 34
+killed.** Four tests: the own error scale at 8 quarters and at all history,
+worked out by hand for revenue at h = 1 and h = 4 and for EBITDA at h = 4; a
+short history's scale blended with its peers' full-history scale; and an
+interval's half-width as one of the companies' errors in their own scales.
+Every `_own_scales` window mutant and both normalised-error mutants are now
+killed. The 12 left were reviewed as equivalent, so no test can kill them:
+
+- **`strict=True` → `False`** on `zip` (lines 291, 374, 514): the zipped
+  sequences always have the same length; `strict` only names a bug elsewhere.
+- **`ignore_index=True` / `drop=True` → `False`** (lines 200, 224, 295, 358,
+  379): they only change a frame's index, which nothing downstream reads.
+- **`iloc[0]` → `iloc[1]`** for the panel's ticker (line 119): every row of a
+  company's panel holds the same ticker.
+- **`np.maximum(…, 0)` → `1`** (line 324): the clamp applies only to positions
+  before the horizon, and no predicted origin is that early.
+- **`counts > 0` → `>= 0` and `np.maximum(counts, 1)` → `0`** (line 332): both
+  change only a company with no errors of its own, whose own scale carries
+  zero weight in the blend with its peers.
 
 ## Trigger ingestion from the API
 
