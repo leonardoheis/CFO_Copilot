@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 import run_gates
 from run_gates import (
+    copy_rescored_snapshots,
     covering_tests,
     crap_findings,
     dry_findings,
@@ -169,6 +170,19 @@ def test_the_report_scores_mutation_from_the_last_run_snapshots(project: Path) -
 
 def test_without_a_mutation_run_the_report_says_how_to_start_one(project: Path) -> None:
     assert "- ➖ Mutation: not run yet (`run_gates.py mutate`)\n" in render_report(CONFIG, [], [])
+
+
+def test_a_snapshot_whose_only_change_is_its_timestamp_is_not_copied_back(tmp_path: Path) -> None:
+    source, destination = tmp_path / "worktree", tmp_path / "checkout"
+    for directory, tested_at, killed in ((source, "2026-12-02", 3), (destination, "2026-12-01", 3)):
+        directory.mkdir()
+        for name, kills in (("same.edn", killed), ("rescored.edn", killed + (directory == source))):
+            (directory / name).write_text(f'{{:version 1 :tested-at "{tested_at}" :killed {kills}}}', encoding="utf-8")
+
+    copy_rescored_snapshots(source, destination)
+
+    assert '"2026-12-01"' in (destination / "same.edn").read_text(encoding="utf-8")
+    assert ":killed 4" in (destination / "rescored.edn").read_text(encoding="utf-8")
 
 
 def test_the_same_inputs_give_the_same_report(project: Path) -> None:

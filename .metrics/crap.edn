@@ -50,7 +50,6 @@
   {:name "_read_cache", :namespace "app.data.sources.alpha_vantage.source", :complexity 3, :coverage 50.0, :crap 4.125}
   {:name "_get_json", :namespace "app.data.sources.alpha_vantage.source.AlphaVantageSource", :complexity 3, :coverage 50.0, :crap 4.125}
   {:name "reject_empty_tags", :namespace "app.data.sources.sec_edgar.concepts.ConceptSpec", :complexity 3, :coverage 50.0, :crap 4.125}
-  {:name "_own_scales", :namespace "app.services.evaluation.harness", :complexity 3, :coverage 50.0, :crap 4.125}
   {:name "_report", :namespace "app.data.batch", :complexity 4, :coverage 100.0, :crap 4.0}
   {:name "load_company_registry", :namespace "app.data.companies", :complexity 4, :coverage 100.0, :crap 4.0}
   {:name "_collect_reports", :namespace "app.data.coverage_runner", :complexity 4, :coverage 100.0, :crap 4.0}
@@ -115,6 +114,7 @@
   {:name "differencing_order", :namespace "app.services.diagnostics.series.SeriesDiagnostician", :complexity 3, :coverage 100.0, :crap 3.0}
   {:name "_fitted_lambdas", :namespace "app.services.diagnostics.transform_comparison", :complexity 3, :coverage 100.0, :crap 3.0}
   {:name "_usable", :namespace "app.services.diagnostics.transform_comparison.TransformComparer", :complexity 3, :coverage 100.0, :crap 3.0}
+  {:name "_own_scales", :namespace "app.services.evaluation.harness", :complexity 3, :coverage 100.0, :crap 3.0}
   {:name "diebold_mariano", :namespace "app.services.evaluation.metrics", :complexity 3, :coverage 100.0, :crap 3.0}
   {:name "_history_belongs_to_protocol_b", :namespace "app.services.evaluation.models.EvaluationRecord", :complexity 3, :coverage 100.0, :crap 3.0}
   {:name "truncate_history", :namespace "app.services.evaluation.splits", :complexity 3, :coverage 100.0, :crap 3.0}
