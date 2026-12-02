@@ -1,0 +1,1 @@
+{:version 1 :tested-at "2026-12-01T23:10:41-03:00" :source "src/app/data/exceptions.py" :namespace "app.data.exceptions.BlockedTargetError" :outcomes {} :forms [{:id "defn/__str__" :kind "defn" :file "src/app/data/exceptions.py" :line 73 :end-line 77 :hash "02721a7b6ced73664e41ded8b8fbc09331a66b36682ea0874e5daec9e2b7411c" :killed 0 :survived 0 :uncovered 0 :sites 0}]}

@@ -1,0 +1,1 @@
+{:version 1 :tested-at "2026-12-01T23:10:41-03:00" :source "src/app/data/runner.py" :namespace "app.data.runner.IngestRequest" :outcomes {} :forms [{:id "defn/from_options" :kind "defn" :file "src/app/data/runner.py" :line 29 :end-line 42 :hash "e9690351b50abfbf889d0128a4e80c7d5f2b506004e94e3ec5d7a7d5bf28e85e" :killed 0 :survived 0 :uncovered 0 :sites 0}]}

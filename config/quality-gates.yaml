@@ -1,0 +1,26 @@
+# Thresholds for the quality-gates skill (.claude/skills/quality-gates/).
+# Edit the numbers here; `poe crap-report`, `poe dry-report` and the commit hook read them.
+# Review behind the tools: docs/reviews/unclebob-quality-tools.md
+
+# Pinned, reviewed clones of unclebob/crapper, dryer and mutator.
+tools_dir: ..
+
+source: src/app
+exclude:                       # never scored: omitted from coverage on purpose
+  - src/app/frontend
+  - src/app/settings.py
+  - src/app/playground
+
+crap:
+  threshold: 10                # max CRAP score per function
+  blocking: false              # true: the commit hook fails above the threshold
+
+dry:                           # report-only: dryer never fails on findings
+  threshold: 0.82              # similarity (0-1) at which code counts as duplicate
+  min_nodes: 50                # smallest syntax tree compared; 20 flagged same-shape exceptions and one-line wrappers
+
+mutate:                        # `poe mutate`: each file against only the tests that reach it
+  exclude_markers: [vcr]       # recorded-HTTP tests fail inside mutator's workers
+  timeout_factor: 10
+  # Replaces the project's addopts (coverage, reports, -vvv) in every mutant's test run; keeps the network blocked.
+  pytest_args: ["-o", "addopts=--block-network --allowed-hosts=127.0.0.1"]

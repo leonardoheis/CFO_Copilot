@@ -187,6 +187,19 @@ repos:
     hooks:
     -   id: nbstripout
 
+-   repo: local
+    hooks:
+    # Full test suite, then crapper + dryer against config/quality-gates.yaml;
+    # regenerates .metrics/quality-report.md and fails on a failing test or a
+    # blocking gate (about 2 minutes). Needs the pinned clones beside the repo,
+    # so `poe lint` (and CI) skip it: it runs only on `git commit`.
+    -   id: quality-gates
+        name: quality gates (tests, crapper, dryer)
+        entry: uv run poe quality
+        language: system
+        types: [python]
+        pass_filenames: false
+
 -   repo: https://github.com/alessandrojcm/commitlint-pre-commit-hook
     rev: "v9.27.0"
     hooks:

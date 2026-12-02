@@ -217,6 +217,20 @@ def test_quarterly_facts_skips_annual_minus_three_when_year_is_sparse() -> None:
     assert pd.isna(result["value"].iloc[0])
 
 
+def test_annual_minus_three_skips_quarters_that_already_fill_the_period() -> None:
+    # Overlapping restated quarters add up to more days than the period they sit in.
+    facts = [
+        _fact("2019-10-02", "2020-01-10", 100),
+        _fact("2019-11-01", "2020-02-09", 100),
+        _fact("2020-01-20", "2020-04-29", 100),
+        _fact("2019-10-01", "2020-06-30", 400),
+    ]
+
+    result = quarterly_facts_from_facts(facts, [date(2020, 6, 30)])
+
+    assert pd.isna(result["value"].iloc[0])
+
+
 def test_quarterly_facts_prefers_native_quarter_over_ytd_difference() -> None:
     facts = [
         _fact("2020-01-01", "2020-03-31", 100),

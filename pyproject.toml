@@ -4,7 +4,7 @@ build-backend = "uv_build"
 
 [project]
 name = "app"
-version = "0.9.0"
+version = "0.10.0"
 requires-python = "==3.12.*"
 dependencies = [
     "click>=8.1.0,<8.2",
@@ -90,11 +90,24 @@ probe-alpha-vantage = "uv run python -m app.data.coverage_runner"
 reingest-batch = "uv run python -m app.data.batch"
 #lint       = { shell = "uv run --all-groups ruff check . && uv run --all-groups ruff format --check ." }
 # nbstripout is skipped here so a check keeps the notebooks' outputs; it still runs on commit. -- VOLVER ATRAS ESTO Y HAECR BIEN LAS NOTEBOOKS!!!
-lint = { cmd="uv run --all-groups pre-commit run --all-files --verbose", env = { SKIP = "pre-commit-update,nbstripout"} }
+lint = { cmd="uv run --all-groups pre-commit run --all-files --verbose", env = { SKIP = "pre-commit-update,nbstripout,quality-gates"} }
 typecheck  = "uv run --all-groups pre-commit run mypy --all-files"
 test = "uv run --all-groups pytest"
 format = "uv run --all-groups pre-commit run --all-files --verbose"
 check-coverage = "uv run coverage report --fail-under=80"
+# Quality gates: thresholds in config/quality-gates.yaml; tools are the pinned clones
+# beside this repository (docs/reviews/unclebob-quality-tools.md). Reports go to .metrics/.
+crap = ["test", "crap-report"]
+# Full test run, then both gates + .metrics/quality-report.md; fails on a failing
+# test or a blocking gate. The commit hook runs it, so the report never reads
+# coverage from a partial run.
+quality = ["test", "quality-gates"]
+quality-gates = "uv run python .claude/skills/quality-gates/run_gates.py report"
+crap-report = "uv run python .claude/skills/quality-gates/run_gates.py crap"
+dry-report = "uv run python .claude/skills/quality-gates/run_gates.py dry"
+# Mutation testing, file by file, each against only the tests that reach it; results in
+# .metrics/mutate/. The first run takes about an hour; later runs only redo what changed.
+mutate = "uv run python .claude/skills/quality-gates/run_gates.py mutate"
 docker-build = "docker buildx build --progress plain -t app ."
 docker-run = "docker container run --env-file .env --publish 8000:8000 --publish 10000:10000 app"
 version-bump = "uv run semantic-release -v version --no-tag --no-commit --skip-build --changelog"
