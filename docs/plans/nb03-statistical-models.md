@@ -3,7 +3,7 @@
 Spec: `docs/specs/nb03-statistical-models.md` (decisions N1–N5 accepted
 2026-11-19). Master plan: NB03, D5 exception, D26.
 
-**Status: step 0 done (2026-12-01); Phase 1 next.**
+**Status: step 0 done (2026-12-01); Phase 1 step 1 done (2026-12-02).**
 
 ## Before starting
 
@@ -87,6 +87,10 @@ Each step ends with `uv run poe check` green.
      quarters; a gap is filled and counted; revenue comes back in logs; a
      signed series keeps its negative quarters; a gap outside the window is
      not counted.
+   - An unreported origin quarter (HON's and OXY's gaps, Facts) has no later
+     neighbour to interpolate from, so the series ends at the last reported
+     quarter; a gap opening the H window is dropped the same way.
+   - *Done 2026-12-02:* `fitting_series` in `series.py`.
 2. **Models** (`models.py`, R4). ETS with automatic error, trend and season;
    for signed targets, additive only. Theta automatic. AutoARIMA with seasonal
    orders. All with `season_length=4`.
@@ -107,7 +111,8 @@ Each step ends with `uv run poe check` green.
      reuse the same fit; `y_hat` round-trips through `TargetTransformer` to the
      forecast level; a company the model cannot fit gives NaN, not a baseline;
      the harness's leakage checks pass on a full `evaluate` and
-     `evaluate_new_companies` run.
+     `evaluate_new_companies` run; a series ending before the origin (step 1)
+     is forecast h steps past the origin, not past its last quarter.
 
 **Checkpoint 1 (the author runs the notebook).** ETS, Theta and AutoARIMA
 through `harness.evaluate` on revenue, h = 1 and 4, all companies. Report the
