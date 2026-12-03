@@ -3,7 +3,7 @@
 Spec: `docs/specs/nb03-statistical-models.md` (decisions N1–N5 accepted
 2026-11-19). Master plan: NB03, D5 exception, D26.
 
-**Status: step 0 done (2026-12-01); Phase 1 step 1 done (2026-12-02).**
+**Status: step 0 done (2026-12-01); Phase 1 steps 1–2 done (2026-12-02).**
 
 ## Before starting
 
@@ -94,8 +94,16 @@ Each step ends with `uv run poe check` green.
 2. **Models** (`models.py`, R4). ETS with automatic error, trend and season;
    for signed targets, additive only. Theta automatic. AutoARIMA with seasonal
    orders. All with `season_length=4`.
-   - *Tests:* on a short synthetic series with negative quarters, the fitted
-     ETS has no multiplicative component; each model forecasts four steps.
+   - *Tests:* each model forecasts the next year of a seasonal series; on an
+     all-positive window with a multiplicative season, a signed target's ETS
+     has no multiplicative component and its Theta decomposition is additive,
+     while revenue's may be multiplicative.
+   - A window with negative quarters cannot test this: statsforecast already
+     drops multiplicative forms there. A signed window can be all positive
+     (EBITDA over 8 quarters), and Theta's default decomposition is
+     multiplicative, so both are set explicitly.
+   - *Done 2026-12-02:* `StatisticalModel` and `statsforecast_model` in
+     `models.py`. SARIMAX joins the enum in step 7.
 3. **Failure catalogue** (R6). Run the three models over every company,
    origin and H of one target in a scratch session, and record which inputs
    raise or return non-finite values. Turn each known cause into an explicit

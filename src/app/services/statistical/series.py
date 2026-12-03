@@ -9,7 +9,7 @@ from app.services.features.transforms import TargetFamily, log_level, target_fam
 class FittingSeries(NamedTuple):
     """One company's series as a fit sees it, and how many quarters were filled."""
 
-    values: pd.Series
+    series: pd.Series
     filled: int
 
 
@@ -37,5 +37,5 @@ def fitting_series(
         if target_family(variable) is TargetFamily.POSITIVE
         else levels
     )
-    values = fitted_scale.interpolate(limit_area="inside").dropna()
-    return FittingSeries(values, len(values) - int(fitted_scale.count()))
+    series = fitted_scale.interpolate(limit_area="inside").dropna()
+    return FittingSeries(series, len(series) - int(fitted_scale.count()))
