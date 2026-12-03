@@ -277,6 +277,7 @@
   {:name "_trailing_revenue", :namespace "app.services.features.transforms.TargetTransformer", :complexity 2, :coverage 100.0, :crap 2.0}
   {:name "load_model", :namespace "app.services.helper", :complexity 2, :coverage 100.0, :crap 2.0}
   {:name "predict", :namespace "app.services.prediction.service.PredictionService", :complexity 2, :coverage 100.0, :crap 2.0}
+  {:name "__init__", :namespace "app.services.statistical.forecaster.StatisticalForecaster", :complexity 2, :coverage 100.0, :crap 2.0}
   {:name "_levels", :namespace "app.services.statistical.forecaster.StatisticalForecaster", :complexity 2, :coverage 100.0, :crap 2.0}
   {:name "fit", :namespace "app.services.statistical.models.StatsforecastModel", :complexity 1, :coverage 0.0, :crap 2.0}
   {:name "predict", :namespace "app.services.statistical.models.StatsforecastModel", :complexity 1, :coverage 0.0, :crap 2.0}
@@ -495,7 +496,6 @@
   {:name "yoy_log_growth", :namespace "app.services.features.transforms", :complexity 1, :coverage 100.0, :crap 1.0}
   {:name "save_model", :namespace "app.services.helper", :complexity 1, :coverage 100.0, :crap 1.0}
   {:name "model", :namespace "app.services.prediction.service.PredictionService", :complexity 1, :coverage 100.0, :crap 1.0}
-  {:name "__init__", :namespace "app.services.statistical.forecaster.StatisticalForecaster", :complexity 1, :coverage 100.0, :crap 1.0}
   {:name "_target", :namespace "app.services.statistical.forecaster.StatisticalForecaster", :complexity 1, :coverage 100.0, :crap 1.0}
   {:name "fit", :namespace "app.services.statistical.forecaster.StatisticalForecaster", :complexity 1, :coverage 100.0, :crap 1.0}
   {:name "for_fold", :namespace "app.services.statistical.forecaster.StatisticalForecaster", :complexity 1, :coverage 100.0, :crap 1.0}

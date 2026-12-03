@@ -21,6 +21,9 @@ from app.services.statistical.models import (
 )
 from app.services.statistical.series import fitting_series
 
+# Forecast levels by (target, origin, history), shared by a forecaster's copies.
+type FitLevels = dict[tuple[TargetVariable, pd.Timestamp, int | None], pd.Series]
+
 
 class StatisticalForecaster:
     """A statsforecast model behind the ``Forecaster`` interface, fitted per company.
@@ -39,14 +42,13 @@ class StatisticalForecaster:
         panels: Mapping[str, pd.DataFrame],
         task: ForecastTask,
         n_jobs: int = -1,
+        fits: FitLevels | None = None,
     ) -> None:
         self._model = model
         self._panels = panels
         self._task = task
         self._n_jobs = n_jobs
-        self._levels_by_fit: dict[
-            tuple[TargetVariable, pd.Timestamp, int | None], pd.Series
-        ] = {}
+        self._levels_by_fit: FitLevels = {} if fits is None else fits
 
     def for_fold(self) -> Self:
         """Copy for one Protocol B fold, sharing the fits made so far.
@@ -62,9 +64,13 @@ class StatisticalForecaster:
         Returns:
             A new forecaster scoring ``task`` from the same fits.
         """
-        forecaster = copy(self)
-        forecaster._task = task
-        return forecaster
+        return type(self)(
+            self._model,
+            panels=self._panels,
+            task=task,
+            n_jobs=self._n_jobs,
+            fits=self._levels_by_fit,
+        )
 
     def _levels(self, origin: pd.Timestamp, history: int | None) -> pd.Series:
         key = (self._task.variable, origin, history)
