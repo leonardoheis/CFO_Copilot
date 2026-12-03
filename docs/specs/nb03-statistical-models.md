@@ -134,6 +134,13 @@ A fit that fails or returns a non-finite value is a missing prediction (NB02
 R4): counted per model, target, protocol and H, never dropped silently, never
 replaced by a baseline.
 
+A company with fewer quarters in its window than the model can fit is such a
+missing prediction, for that company alone: 7 for ETS, 4 for Theta, 1 for
+AutoARIMA. statsforecast 2.1.1 raises `NotImplementedError("tiny datasets")`
+below these (ETS: n ≤ 2 + 4 even in its simplest form; Theta: n ≤ 3; checked
+2026-12-03 on 1 to 7 points), and one such series would abort the fit of
+every company at that origin.
+
 ### R7 — Minimum viable history (Protocol B)
 
 For each model and target, the minimum viable H is the smallest

@@ -125,15 +125,17 @@ import statsforecast.arima as sf_arima
 
 original = sf_arima.arima_css
 
+
 def guard_as_value_error(*args):
     try:
         return original(*args)
     except RuntimeError as error:
         raise ValueError(str(error)) from error
 
+
 sf_arima.arima_css = guard_as_value_error
 fitted = AutoARIMA(season_length=4).fit(y)  # y from the example below
-fitted.model_["arma"]                 # (2, 2, 1, 0, 4, 2, 1): ARIMA(2,2,2)(1,1,0)[4]
+fitted.model_["arma"]  # (2, 2, 1, 0, 4, 2, 1): ARIMA(2,2,2)(1,1,0)[4]
 fitted.predict(h=4)["mean"].round(4)  # [9.5898 9.5433 9.5855 9.5055]
 ```
 
@@ -158,8 +160,18 @@ import numpy as np
 from statsforecast.models import AutoARIMA
 
 y = np.array([
-    9.3084, 9.1549, 9.2440, 9.1226, 9.1668, 9.1924,
-    9.3353, 9.3425, 9.4647, 9.4618, 9.5476, 9.5112,
+    9.3084,
+    9.1549,
+    9.2440,
+    9.1226,
+    9.1668,
+    9.1924,
+    9.3353,
+    9.3425,
+    9.4647,
+    9.4618,
+    9.5476,
+    9.5112,
 ])
 AutoARIMA(season_length=4).fit(y)
 # RuntimeError: Internal error: resid length (12) must be >= ncond (13)

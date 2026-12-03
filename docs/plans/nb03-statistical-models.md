@@ -3,7 +3,8 @@
 Spec: `docs/specs/nb03-statistical-models.md` (decisions N1–N5 accepted
 2026-11-19). Master plan: NB03, D5 exception, D26.
 
-**Status: step 0 done (2026-12-01); Phase 1 steps 1–3 done (2026-12-02).**
+**Status: step 0 done (2026-12-01); Phase 1 steps 1–3 done (2026-12-02),
+step 4 done (2026-12-03); next, Checkpoint 1.**
 
 ## Before starting
 
@@ -128,6 +129,26 @@ Each step ends with `uv run poe check` green.
      the harness's leakage checks pass on a full `evaluate` and
      `evaluate_new_companies` run; a series ending before the origin (step 1)
      is forecast h steps past the origin, not past its last quarter.
+   - *Done 2026-12-03:* `StatisticalForecaster` in `forecaster.py`.
+     - One fit per (target, origin, history) serves every company; copies
+       made by `for_fold` (Protocol B folds) and `for_task` (the other
+       horizons) share it.
+     - A second failure cause, outside step 3's catalogue: statsforecast
+       raises on a series shorter than 7 quarters (ETS) or 4 (Theta), which
+       aborts the call for every company. Such a company is left out of the
+       fit and is a missing prediction (R6); an origin where none can be
+       fitted makes no call.
+     - Four steps always suffice: a target is defined only if its reference
+       quarter, origin + h − 4, is reported.
+     - The forecaster keeps no counts: the harness already counts missing
+       predictions per table, and the filled quarters (R3) come from
+       `fitting_series` in the notebook.
+     - *Tests:* the arm target of the forecast level at h = 1 and 4; one fit
+       per (origin, history) across companies and horizons; another target
+       refits; the too-short boundary per model; a series ending before the
+       origin; no quarter after the origin is read; both protocols through
+       the harness, every row scored, folds sharing fits. The four that
+       passed on first run were proven by a mutation that turned them red.
 
 **Checkpoint 1 (the author runs the notebook).** ETS, Theta and AutoARIMA
 through `harness.evaluate` on revenue, h = 1 and 4, all companies. Report the

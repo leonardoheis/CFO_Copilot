@@ -5,6 +5,7 @@
   {:name "_find_ytd_fact", :namespace "app.data.sources.sec_edgar.xbrl", :complexity 9, :coverage 90.0, :crap 9.081}
   {:name "_overlap_errors", :namespace "app.data.coverage", :complexity 9, :coverage 100.0, :crap 9.0}
   {:name "build", :namespace "app.services.features.builder.FeatureBuilder", :complexity 9, :coverage 100.0, :crap 9.0}
+  {:name "statsforecast_model", :namespace "app.services.statistical.models", :complexity 8, :coverage 83.3333, :crap 8.2963}
   {:name "baseline_levels", :namespace "app.services.evaluation.baselines", :complexity 8, :coverage 87.5, :crap 8.125}
   {:name "add_company", :namespace "app.data.add_company", :complexity 8, :coverage 100.0, :crap 8.0}
   {:name "_tag_chain_records", :namespace "app.data.sources.sec_edgar.chains", :complexity 8, :coverage 100.0, :crap 8.0}
@@ -70,6 +71,7 @@
   {:name "_exclusions_row", :namespace "app.services.diagnostics.decisions", :complexity 4, :coverage 100.0, :crap 4.0}
   {:name "_pooling_row", :namespace "app.services.diagnostics.decisions.DecisionTableBuilder", :complexity 4, :coverage 100.0, :crap 4.0}
   {:name "_interval_is_ordered", :namespace "app.services.evaluation.models.EvaluationRecord", :complexity 4, :coverage 100.0, :crap 4.0}
+  {:name "_fit_every_company", :namespace "app.services.statistical.forecaster.StatisticalForecaster", :complexity 4, :coverage 100.0, :crap 4.0}
   {:name "create_examples", :namespace "app.utils.exampler.ExamplerMixIn", :complexity 2, :coverage 33.3333, :crap 3.1852}
   {:name "merge_balance_sheet", :namespace "app.data.sources.alpha_vantage.parsing", :complexity 3, :coverage 75.0, :crap 3.1406}
   {:name "_wait_for_rate_limit", :namespace "app.data.sources.alpha_vantage.source.AlphaVantageSource", :complexity 3, :coverage 75.0, :crap 3.1406}
@@ -123,6 +125,7 @@
   {:name "_scrambles_something", :namespace "app.services.features.leakage.LeakageSettings", :complexity 3, :coverage 100.0, :crap 3.0}
   {:name "check", :namespace "app.services.features.leakage.LookaheadGuard", :complexity 3, :coverage 100.0, :crap 3.0}
   {:name "assemble", :namespace "app.services.features.service.FeatureService", :complexity 3, :coverage 100.0, :crap 3.0}
+  {:name "fitting_series", :namespace "app.services.statistical.series", :complexity 3, :coverage 100.0, :crap 3.0}
   {:name "_login_when_online", :namespace "app.services.tracking.wandb_tracker.WandbTracker", :complexity 3, :coverage 100.0, :crap 3.0}
   {:name "_is_registered", :namespace "app.data.add_company", :complexity 2, :coverage 50.0, :crap 2.5}
   {:name "_newest_date", :namespace "app.data.coverage", :complexity 2, :coverage 50.0, :crap 2.5}
@@ -274,6 +277,9 @@
   {:name "_trailing_revenue", :namespace "app.services.features.transforms.TargetTransformer", :complexity 2, :coverage 100.0, :crap 2.0}
   {:name "load_model", :namespace "app.services.helper", :complexity 2, :coverage 100.0, :crap 2.0}
   {:name "predict", :namespace "app.services.prediction.service.PredictionService", :complexity 2, :coverage 100.0, :crap 2.0}
+  {:name "_levels", :namespace "app.services.statistical.forecaster.StatisticalForecaster", :complexity 2, :coverage 100.0, :crap 2.0}
+  {:name "fit", :namespace "app.services.statistical.models.StatsforecastModel", :complexity 1, :coverage 0.0, :crap 2.0}
+  {:name "predict", :namespace "app.services.statistical.models.StatsforecastModel", :complexity 1, :coverage 0.0, :crap 2.0}
   {:name "import_wandb", :namespace "app.services.tracking.wandb_tracker", :complexity 2, :coverage 100.0, :crap 2.0}
   {:name "finish", :namespace "app.services.tracking.wandb_tracker._RawRun", :complexity 1, :coverage 0.0, :crap 2.0}
   {:name "log", :namespace "app.services.tracking.wandb_tracker._RawRun", :complexity 1, :coverage 0.0, :crap 2.0}
@@ -489,6 +495,12 @@
   {:name "yoy_log_growth", :namespace "app.services.features.transforms", :complexity 1, :coverage 100.0, :crap 1.0}
   {:name "save_model", :namespace "app.services.helper", :complexity 1, :coverage 100.0, :crap 1.0}
   {:name "model", :namespace "app.services.prediction.service.PredictionService", :complexity 1, :coverage 100.0, :crap 1.0}
+  {:name "__init__", :namespace "app.services.statistical.forecaster.StatisticalForecaster", :complexity 1, :coverage 100.0, :crap 1.0}
+  {:name "_target", :namespace "app.services.statistical.forecaster.StatisticalForecaster", :complexity 1, :coverage 100.0, :crap 1.0}
+  {:name "fit", :namespace "app.services.statistical.forecaster.StatisticalForecaster", :complexity 1, :coverage 100.0, :crap 1.0}
+  {:name "for_fold", :namespace "app.services.statistical.forecaster.StatisticalForecaster", :complexity 1, :coverage 100.0, :crap 1.0}
+  {:name "for_task", :namespace "app.services.statistical.forecaster.StatisticalForecaster", :complexity 1, :coverage 100.0, :crap 1.0}
+  {:name "predict", :namespace "app.services.statistical.forecaster.StatisticalForecaster", :complexity 1, :coverage 100.0, :crap 1.0}
   {:name "_timestamped", :namespace "app.services.tracking.wandb_tracker", :complexity 1, :coverage 100.0, :crap 1.0}
   {:name "__init__", :namespace "app.services.tracking.wandb_tracker.WandbRun", :complexity 1, :coverage 100.0, :crap 1.0}
   {:name "log_dataset", :namespace "app.services.tracking.wandb_tracker.WandbRun", :complexity 1, :coverage 100.0, :crap 1.0}

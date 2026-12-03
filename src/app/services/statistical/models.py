@@ -19,9 +19,19 @@ class StatisticalModel(StrEnum):
     AUTOARIMA = "autoarima"
 
 
+# statsforecast leaves R's fallback for tiny series unimplemented and raises:
+# ETS on 2 + 4 points or fewer even in its simplest form, Theta on 3 or fewer.
+MINIMUM_FIT_QUARTERS: Final = {
+    StatisticalModel.ETS: 7,
+    StatisticalModel.THETA: 4,
+    StatisticalModel.AUTOARIMA: 1,
+}
+
+
 class StatsforecastModel(Protocol):
     """The part of an untyped statsforecast model this package uses."""
 
+    alias: str
     model_: dict[str, object]
 
     def fit(self, y: npt.NDArray[np.float64]) -> Self: ...
