@@ -3,7 +3,7 @@
 Spec: `docs/specs/nb03-statistical-models.md` (decisions N1–N5 accepted
 2026-11-19). Master plan: NB03, D5 exception, D26.
 
-**Status: step 0 done (2026-12-01); Phase 1 steps 1–2 done (2026-12-02).**
+**Status: step 0 done (2026-12-01); Phase 1 steps 1–3 done (2026-12-02).**
 
 ## Before starting
 
@@ -111,6 +111,13 @@ Each step ends with `uv run poe check` green.
    else propagates as a bug. No `try`/`except` around a fit (CLAUDE.md, error
    handling).
    - *Tests:* one per known cause, giving NaN and a count.
+   - *Done 2026-12-02:* run on all four targets, not one. One cause only,
+     AutoARIMA at H = 12 (a statsforecast bug, spec N6), and it is avoided
+     rather than turned into NaN: as missing predictions it broke A2.
+     `statsforecast_model(..., history=)` caps AutoARIMA at one ordinary
+     difference on 12 quarters. *Tests:* the 12-quarter series that raised
+     now forecasts; an 8-quarter window and the full history keep plain
+     AutoARIMA's forecast. Step 4 passes each fit's history.
 4. **Forecaster** (`forecaster.py`, R1, R6). `StatisticalForecaster(model,
    panels=, task=)`, `fit`, `predict(test, history=)`, `for_fold`, the shared
    cache, and the filled-quarter and missing-prediction counts.

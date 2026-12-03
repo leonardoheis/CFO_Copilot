@@ -1,11 +1,16 @@
 from enum import StrEnum
-from typing import Protocol, Self, assert_never
+from typing import Final, Protocol, Self, assert_never
 
 import numpy as np
 import numpy.typing as npt
 from statsforecast.models import AutoARIMA, AutoETS, AutoTheta
 
 from app.services.features.transforms import SEASONAL_LAG, TargetFamily
+
+# statsforecast 2.1.1 raises, instead of skipping, a search candidate that needs
+# more quarters than the window holds. Only at 12 quarters can two ordinary
+# differences on top of a seasonal one reach one: 2 + 4 + 3 + 4 = 13 (spec N6).
+_ONE_DIFFERENCE_HISTORY: Final = 12
 
 
 class StatisticalModel(StrEnum):
@@ -25,30 +30,32 @@ class StatsforecastModel(Protocol):
 
 
 def statsforecast_model(
-    model: StatisticalModel, family: TargetFamily
+    model: StatisticalModel, family: TargetFamily, *, history: int | None = None
 ) -> StatsforecastModel:
-    """Build ``model`` for one target family, quarterly (spec R2, R4).
+    """Build ``model`` for one target family and Protocol B history (spec R2, R4).
 
     Returns:
-        An unfitted statsforecast model, additive only for a signed target.
+        An unfitted quarterly statsforecast model, additive only for a signed
+        target; AutoARIMA with one ordinary difference at most on 12 quarters.
     """
     additive_only = family is TargetFamily.SIGNED
-    built: StatsforecastModel
     match model:
         case StatisticalModel.ETS:
             # statsforecast's restrict rule bars a multiplicative trend or season
             # under additive error, so "AZZ" still selects the rest by AICc.
-            built = AutoETS(
+            return AutoETS(
                 season_length=SEASONAL_LAG, model="AZZ" if additive_only else "ZZZ"
             )
         case StatisticalModel.THETA:
             # Its own additive fallback fires only on a window with a value <= 0.
-            built = AutoTheta(
+            return AutoTheta(
                 season_length=SEASONAL_LAG,
                 decomposition_type="additive" if additive_only else "multiplicative",
             )
         case StatisticalModel.AUTOARIMA:
-            built = AutoARIMA(season_length=SEASONAL_LAG)
+            return AutoARIMA(
+                season_length=SEASONAL_LAG,
+                max_d=1 if history == _ONE_DIFFERENCE_HISTORY else 2,
+            )
         case _ as unreachable:
             assert_never(unreachable)
-    return built

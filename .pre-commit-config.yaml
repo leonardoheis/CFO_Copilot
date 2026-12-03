@@ -80,6 +80,7 @@ repos:
         -   "pyyaml>=6.0.2"
         -   "matplotlib>=3.11.2"
         -   "statsmodels>=0.15.0"
+        -   "statsforecast>=2.1.1"
         -   "scipy>=1.16.1"
         -   "seaborn>=0.13"
 
@@ -114,6 +115,7 @@ repos:
         -   "wandb>=0.26.1"
         -   "matplotlib>=3.11.2"
         -   "statsmodels>=0.15.0"
+        -   "statsforecast>=2.1.1"
         -   "scipy>=1.16.1"
         -   "scipy-stubs>=1.18.1.1"
         -   "types-seaborn>=0.13.2"
@@ -171,6 +173,7 @@ repos:
         -   "wandb>=0.26.1"
         -   "matplotlib>=3.11.2"
         -   "statsmodels>=0.15.0"
+        -   "statsforecast>=2.1.1"
         -   "scipy>=1.16.1"
         -   "scipy-stubs>=1.18.1.1"
         -   "types-seaborn>=0.13.2"

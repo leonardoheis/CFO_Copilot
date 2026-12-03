@@ -105,7 +105,7 @@ quarters per company is reported.
 |---|---|
 | ETS | Automatic error, trend and season selection by AICc; additive only for signed targets |
 | Theta | Automatic Theta variant |
-| AutoARIMA | Automatic (p, d, q)(P, D, Q)₄ selection |
+| AutoARIMA | Automatic (p, d, q)(P, D, Q)₄ selection; d ≤ 1 at H = 12 (N6) |
 | SARIMAX | AutoARIMA's order, plus macro regressors (R5) |
 
 ETS, Theta and AutoARIMA forecast h = 1 to 4 from one fit per origin (the
@@ -265,3 +265,39 @@ out, and the evidence.
 - **To check.** If the iterated models' error grows faster with h than the
   baselines' error, that is the misspecification case above, and it is
   reported.
+
+### N6 — AutoARIMA takes one ordinary difference at most on 12 quarters (R4, R6)
+
+Accepted 2026-12-02.
+
+- **Evidence.** Fitting ETS, Theta and AutoARIMA on every company, origin and
+  H of the four targets (40,800 series each), ETS and Theta never failed and
+  never returned a non-finite forecast. AutoARIMA raised on 33 series, all at
+  H = 12: `resid length (12) must be >= ncond (13)`. As missing predictions
+  (R6), revenue at H = 12 would miss 1.25 to 1.36 % of its test rows, above
+  A2's 1 %; the other targets 0.10 to 0.42 %.
+- **Cause.** A statsforecast bug, not our data. AutoARIMA's search should
+  skip a candidate it cannot fit; it skips only on `ValueError`.
+  statsforecast 2.1.0 (PR 1073) added a guard for a candidate that needs more
+  quarters than the series holds, but it raises `std::logic_error`, which
+  reaches Python as `RuntimeError`. Before 2.1.0 the same candidate wrote past
+  the end of an array instead. 2.1.1 is the latest release; no issue reports it
+  (searched 2026-12-02).
+- **Why only 12 quarters.** The search caps the orders by length. At 12
+  quarters it allows one seasonal and two ordinary differences and lags of
+  3 quarters and 1 year: 4 + 2 + 3 + 4 = 13 quarters. Under 9 quarters there
+  is no seasonal difference, and from 24 the caps leave room.
+- **Why one difference.** Compared on all 16,320 windows of H = 8 and 12:
+
+  | Change at H = 12 | Failures left | H = 12 forecasts changed | H = 8 changed |
+  |---|---|---|---|
+  | `max_d=1` | 0 | 82 of 8,127 (1.0 %) | 0 (not applied) |
+  | `max_P=0` (no seasonal AR) | 0 | 1,500 (18 %) | 0 |
+
+  The 82 changed windows had three differences on 12 quarters, which
+  statsforecast itself warns against.
+- **Rejected: missing predictions.** Breaks A2 for revenue.
+- **Rejected: statsforecast 2.0.3.** Its out-of-bounds write is worse than the
+  error.
+- **Revisit** when statsforecast skips the candidate: the cap is then removed,
+  and the 82 forecasts return to plain AutoARIMA's.
