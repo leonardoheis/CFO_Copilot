@@ -1,4 +1,5 @@
 import importlib
+import os
 from pathlib import Path
 from typing import Final, Protocol, Self, cast
 
@@ -49,6 +50,8 @@ class _ReportFactory(Protocol):
 
 
 def _report_factory() -> _ReportFactory:
+    # Every report otherwise sends its size, OS and GPU to packages.ydata.ai.
+    os.environ.setdefault("YDATA_PROFILING_NO_ANALYTICS", "1")
     # Imported on first use: ydata-profiling is in the research group only, so
     # the production image and CI's test job run without it.
     try:

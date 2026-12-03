@@ -142,6 +142,25 @@ def test_real_report_of_a_small_panel_stays_small(profiler: AutoProfiler) -> Non
     assert 0 < path.stat().st_size < MAX_REPORT_BYTES
 
 
+@pytest.mark.filterwarnings(
+    "ignore:datetime.datetime.utcnow:DeprecationWarning:ydata_profiling.model.describe"
+)
+def test_a_real_report_sends_no_telemetry(
+    monkeypatch: pytest.MonkeyPatch, profiler: AutoProfiler
+) -> None:
+    pytest.importorskip("ydata_profiling")
+    requested: list[str] = []
+    monkeypatch.delenv("YDATA_PROFILING_NO_ANALYTICS", raising=False)
+    monkeypatch.setattr(
+        "ydata_profiling.utils.common.requests.get",
+        lambda url, *_args, **_kwargs: requested.append(url),
+    )
+
+    profiler.profile(_frame(), title="Panel", name="panel.html")
+
+    assert not requested
+
+
 def _pooled_panel() -> pd.DataFrame:
     return pd.DataFrame({
         "ticker": ["TSLA", "TSLA", "AAPL"],
