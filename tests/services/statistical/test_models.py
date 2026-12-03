@@ -1,3 +1,5 @@
+from typing import cast
+
 import numpy as np
 import pytest
 from statsforecast.models import AutoARIMA
@@ -73,6 +75,17 @@ def test_autoarima_forecasts_a_twelve_quarter_window_its_search_outgrows() -> No
     forecast = autoarima.fit(CRASHING_TWELVE_QUARTERS).predict(h=4)["mean"]
 
     assert np.isfinite(forecast).all()
+
+
+def test_autoarima_may_still_difference_a_twelve_quarter_window_once() -> None:
+    autoarima = statsforecast_model(
+        StatisticalModel.AUTOARIMA, TargetFamily.POSITIVE, history=12
+    )
+
+    fitted = autoarima.fit(CRASHING_TWELVE_QUARTERS).model_
+
+    # arma is (p, q, P, Q, season, d, D).
+    assert cast("tuple[int, ...]", fitted["arma"])[5] == 1
 
 
 @pytest.mark.parametrize("history", [8, None])
