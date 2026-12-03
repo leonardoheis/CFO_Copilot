@@ -158,6 +158,12 @@ addopts = [
     "--cov-report=term-missing:skip-covered",
     "-vvv",
 ]
+filterwarnings = [
+    # statsforecast's sigma2, used only by its native intervals (out of scope,
+    # NB03 spec), divides by zero residual degrees of freedom on short windows.
+    # Point forecasts are unaffected; the AICc side is spec N6's known limit.
+    "ignore:divide by zero encountered in scalar divide:RuntimeWarning:statsforecast\\.(ets|arima)",
+]
 
 #########################
 # Coverage

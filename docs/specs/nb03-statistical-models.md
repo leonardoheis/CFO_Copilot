@@ -303,6 +303,27 @@ Accepted 2026-12-02.
 
   The 82 changed windows had three differences on 12 quarters, which
   statsforecast itself warns against.
+- **Known limit: AICc on short windows** (accepted 2026-12-03). AICc adds
+  2k(k + 1) / (n − k − 1) to the AIC, with n the differenced quarters and k
+  the parameters. Once k ≥ n − 1 the term changes sign and rewards extra
+  parameters. statsforecast guards only n − k − 1 = 0, and R's `forecast`
+  uses the same formula unguarded (`newarima2.R` line 1247, `ets.R` line 759,
+  at commit `9064461`), so this is the method, not a port bug. Checked
+  2026-12-03:
+
+  | Window | Model chosen | n − k − 1 | AIC | AICc |
+  |---|---|---|---|---|
+  | The 12 quarters that raised, with `max_d=1` | (1,1,3)(1,1,1)₄ | −1 | 0.02 | −111.98 |
+  | Their first 10 quarters | (2,1,2)(0,1,0)₄ | −1 | 1.94 | −58.06 |
+  | An 8-quarter window (`EIGHT_QUARTERS` in the tests) | (0,2,0)(0,0,0)₄ | 4 | −17.08 | −16.08 |
+
+  The 12-quarter model fits 7 parameters on 7 differenced quarters and wins
+  on the sign change, not the fit; its forecast is finite. ETS selected
+  3-parameter models on the same windows. Not corrected: R7 already rejects
+  an H whose MAE is worse than seasonal naive's, so short-window AutoARIMA
+  shows as "not viable" rather than hidden. Revisit if R7 rejects AutoARIMA
+  at H = 12 or 8 while ETS and Theta qualify: cap the orders so k < n − 1, or
+  select by BIC there.
 - **Rejected: missing predictions.** Breaks A2 for revenue.
 - **Rejected: statsforecast 2.0.3.** Its out-of-bounds write is worse than the
   error.
