@@ -4,7 +4,7 @@ Spec: `docs/specs/nb03-statistical-models.md` (decisions N1–N5 accepted
 2026-11-19). Master plan: NB03, D5 exception, D26.
 
 **Status: step 0 done (2026-12-01); Phase 1 steps 1–3 done (2026-12-02),
-step 4 done (2026-12-03); next, Checkpoint 1.**
+step 4 and Checkpoint 1 done (2026-12-03); next, Phase 2, step 5.**
 
 ## Before starting
 
@@ -55,7 +55,7 @@ panel, not `train`:
 
 - `fit` learns nothing; the work is per company, inside `predict`.
 - `predict` forecasts every company at the test's origin and history in one
-  `StatsForecast(..., n_jobs=-1)` call, keeps the levels for h = 1 to 4 in a
+  `StatsForecast` call (`n_jobs` per model, Checkpoint 1), keeps the levels for h = 1 to 4 in a
   cache keyed by (origin, history), and turns the level at the task's horizon
   into the arm's target with `TargetTransformer.target_for`, as the baselines
   do. The harness converts it back to the error scale.
@@ -67,11 +67,12 @@ panel, not `train`:
 
 ### Workload estimate
 
-Each model forecasts 60 companies at about 34 origins per target (the union of
-the four horizons' 31 origins), at five histories. AutoARIMA dominates: about
-0.5 s per full-history fit, so about an hour per run on one core for
-Protocol A. `n_jobs=-1` spreads it over the machine's 12 logical cores.
-Checkpoint 1 measures the real time before the full run is started.
+Each model forecasts 60 companies at 34 origins per target (the union of the
+four horizons' 31 origins), at five histories: 680 fits of 60 companies per
+model and run. Measured at Checkpoint 1 on full-history revenue, per fit:
+ETS 2.7 s, Theta 0.35 s, AutoARIMA 12.9 s. That gives about 30 min, 4 min and
+2.4 h per run, less on the short Protocol B windows; with A4's second run,
+about 6 h before SARIMAX. Extrapolated, not measured.
 
 ## Steps
 
@@ -119,6 +120,12 @@ Each step ends with `uv run poe check` green.
      difference on 12 quarters. *Tests:* the 12-quarter series that raised
      now forecasts; an 8-quarter window and the full history keep plain
      AutoARIMA's forecast. Step 4 passes each fit's history.
+   - *Upstream (2026-12-03):* reported as statsforecast issue #1371; PR #1372
+     fixes it (the guard raises `ValueError`, so the search skips the
+     candidate), open and awaiting review. When a release includes it: bump
+     statsforecast, drop the cap, and remove or rewrite the two tests that pin
+     it (the 12-quarter window forecasts; it may still difference once, added
+     after the step 4 mutation run).
 4. **Forecaster** (`forecaster.py`, R1, R6). `StatisticalForecaster(model,
    panels=, task=)`, `fit`, `predict(test, history=)`, `for_fold`, the shared
    cache, and the filled-quarter and missing-prediction counts.
@@ -154,6 +161,30 @@ Each step ends with `uv run poe check` green.
 through `harness.evaluate` on revenue, h = 1 and 4, all companies. Report the
 pooled MAE beside NB02's baselines, the missing predictions and the run time.
 Decide from the time whether the full run needs anything else before Phase 3.
+
+- *Done 2026-12-03* (notebook section 1). Protocol A, revenue, no missing
+  predictions; rows 956 and 958 and the baselines' MAE match NB02. p is the
+  Diebold-Mariano test against the baseline to beat.
+
+  | Model | h = 1 MAE (0.0574) | p | h = 4 MAE (0.0906) | p | Seconds, h = 1 + 4 |
+  |---|---|---|---|---|---|
+  | ETS | 0.0495 (−13.8 %) | 0.006 | 0.0881 (−2.8 %) | 0.57 | 74 + 19 |
+  | AutoARIMA | 0.0504 (−12.2 %) | 0.015 | 0.0944 (+4.2 %) | 0.55 | 366 + 71 |
+  | Theta | 0.0522 (−9.1 %) | 0.082 | 0.0900 (−0.7 %) | 0.91 | 9 + 3 |
+
+  - ETS and AutoARIMA beat seasonal naive with growth at h = 1; at h = 4 no
+    model differs from seasonal naive.
+  - Each `StatsForecast` call starts its own worker pool. For ETS and Theta
+    that cost most of the time: the first run, all at `n_jobs=-1`, took
+    346 s and 261 s. They now run in one process; AutoARIMA keeps the pool
+    (17 s per origin against 21 s in one). Same MAEs in both runs.
+  - Decision: nothing more before Phase 3; the full run fits a night (see
+    the workload estimate). If AutoARIMA's time matters, fit all origins in
+    one `StatsForecast` call so it starts one pool, not 34.
+  - Risk for A4: the issue #1371 fix's author could not reproduce the crash
+    through AutoARIMA on Linux and calls the search path platform dependent.
+    If so, AutoARIMA may select other models on Linux than on Windows, and
+    A4's same-machine rerun would not show it. Not verified.
 
 ### Phase 2 — SARIMAX
 

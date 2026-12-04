@@ -288,8 +288,9 @@ Accepted 2026-12-02.
   statsforecast 2.1.0 (PR 1073) added a guard for a candidate that needs more
   quarters than the series holds, but it raises `std::logic_error`, which
   reaches Python as `RuntimeError`. Before 2.1.0 the same candidate wrote past
-  the end of an array instead. 2.1.1 is the latest release; no issue reports it
-  (searched 2026-12-02).
+  the end of an array instead. 2.1.1 is the latest release; no issue reported
+  it (searched 2026-12-02). Reported 2026-12-03 as issue #1371; PR #1372
+  fixes it and awaits review. The cap stays until a release includes it.
 - **Why only 12 quarters.** The search caps the orders by length. At 12
   quarters it allows one seasonal and two ordinary differences and lags of
   3 quarters and 1 year: 4 + 2 + 3 + 4 = 13 quarters. Under 9 quarters there
