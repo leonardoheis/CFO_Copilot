@@ -4,7 +4,8 @@ Spec: `docs/specs/nb03-statistical-models.md` (decisions N1–N5 accepted
 2026-11-19). Master plan: NB03, D5 exception, D26.
 
 **Status: step 0 done (2026-12-01); Phase 1 steps 1–3 done (2026-12-02),
-step 4 and Checkpoint 1 done (2026-12-03); next, Phase 2, step 5.**
+step 4 and Checkpoint 1 done (2026-12-03); Phase 2 step 5 done (2026-12-04);
+next, step 6.**
 
 ## Before starting
 
@@ -194,6 +195,16 @@ Decide from the time whether the full run needs anything else before Phase 3.
    - *Tests:* at origin t, every regressor value used in fitting or
      forecasting comes from quarters on or before t (A3); at h = 1 the last
      value used is the origin's own quarter.
+   - *Done 2026-12-04:* `lagged_regressors(panel, quarters=, horizon=)` and
+     `SARIMAX_REGRESSORS` in `sarimax.py`. It returns the regressors at any
+     quarters, fitted or forecast, so step 7 asks for both from one rule.
+     The first h quarters of a panel have no lagged value (NaN); step 7 trims
+     them from the fit.
+     - *Tests:* the second one runs at every horizon, not only h = 1: the
+       forecast quarter, origin + h, reads the origin's own values. Lagging
+       one quarter too few fails both tests (it reads past the origin); one
+       too many fails the second. Proven by hand: `poe mutate` cannot see a
+       file until it is committed.
 6. **Order selection and refits** (R5). AutoARIMA with the regressors picks
    the order once per company and target on the quarters before the first
    calibration origin (Protocol A), or per company, target and H on the first
