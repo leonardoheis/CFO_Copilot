@@ -125,6 +125,12 @@ model per horizon), which was written for the pooled ML models.
   47 ms against 1.7 s). Under Protocol B the order is chosen per company,
   target and H, on the first window, so a new company never borrows an order
   from its full history.
+- **One order for every horizon** (decided 2026-12-04). The search uses the
+  regressors lagged by one quarter, the newest macro data, and the first
+  calibration origin is h = 4's, the earliest of the four, so no horizon
+  refits an order chosen on quarters after its own first origin. Each
+  horizon refits that order with its own lag. One search per company and
+  target instead of four.
 - The macro columns are final revised values (D13); the look-ahead that
   implies is stated with the results.
 

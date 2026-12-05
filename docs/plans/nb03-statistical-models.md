@@ -4,8 +4,8 @@ Spec: `docs/specs/nb03-statistical-models.md` (decisions N1–N5 accepted
 2026-11-19). Master plan: NB03, D5 exception, D26.
 
 **Status: step 0 done (2026-12-01); Phase 1 steps 1–3 done (2026-12-02),
-step 4 and Checkpoint 1 done (2026-12-03); Phase 2 step 5 done (2026-12-04);
-next, step 6.**
+step 4 and Checkpoint 1 done (2026-12-03); Phase 2 steps 5 and 6 done
+(2026-12-04); next, step 7.**
 
 ## Before starting
 
@@ -214,6 +214,25 @@ Decide from the time whether the full run needs anything else before Phase 3.
    - *Tests:* the order is selected once, not per origin; the selection window
      ends before the first calibration origin; a refit with a fixed order
      reproduces AutoARIMA's forecast on the selection window.
+   - *Done 2026-12-04:* `ArimaOrder` and `OrderSelection` in `sarimax.py`.
+     - One order per company, target and H, shared by the four horizons
+       (spec R5, decided 2026-12-04), searched with the one-quarter lag.
+     - The selection origin is passed in, not inferred: the forecaster cannot
+       tell which origin the harness asks for first, and an h = 1 run would
+       otherwise choose on three quarters later than h = 4's first origin.
+       Step 10 computes it from the harness settings (h = 4's first
+       calibration origin).
+     - The search reuses `statsforecast_model`, so the N6 cap applies at
+       H = 12, and drops the panel's first quarter, which has no lagged
+       regressor. `ArimaOrder` reads `arma` and the `intercept` / `drift`
+       coefficients from `model_`; on AAPL, DUK and TSLA a refit matched
+       AutoARIMA's forecast exactly.
+     - *Tests:* a refit reproduces AutoARIMA's forecast; each company and H
+       is searched once, on 29 and 20 quarters; scrambling every value after
+       the selection origin changes no order. The last passed on first run;
+       a window ending 4 quarters late fails it (and the count test).
+     - Open for step 7: AutoARIMA with three regressors on Protocol B's
+       8-quarter windows is untested; check it in the failure catalogue.
 7. **SARIMAX in the forecaster.** `StatisticalModel.SARIMAX` uses steps 5–6,
    with one fit per horizon.
    - *Tests:* as step 4, plus four fits per (origin, history), one per

@@ -34,9 +34,13 @@ class StatsforecastModel(Protocol):
     alias: str
     model_: dict[str, object]
 
-    def fit(self, y: npt.NDArray[np.float64]) -> Self: ...
+    def fit(
+        self, y: npt.NDArray[np.float64], X: npt.NDArray[np.float64] | None = None
+    ) -> Self: ...
 
-    def predict(self, h: int) -> dict[str, npt.NDArray[np.float64]]: ...
+    def predict(
+        self, h: int, X: npt.NDArray[np.float64] | None = None
+    ) -> dict[str, npt.NDArray[np.float64]]: ...
 
 
 def statsforecast_model(

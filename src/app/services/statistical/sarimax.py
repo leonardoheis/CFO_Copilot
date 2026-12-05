@@ -1,6 +1,18 @@
-from typing import Final
+from collections.abc import Mapping
+from typing import Final, cast
 
 import pandas as pd
+from pydantic import BaseModel, ConfigDict
+from statsforecast.models import ARIMA
+
+from app.domain import TargetVariable
+from app.services.features.transforms import SEASONAL_LAG, target_family
+from app.services.statistical.models import (
+    StatisticalModel,
+    StatsforecastModel,
+    statsforecast_model,
+)
+from app.services.statistical.series import fitting_series
 
 # Demand, prices and the cost of money: one regressor per channel (spec N1).
 SARIMAX_REGRESSORS: Final = ("gdp_yoy", "cpi_yoy", "fed_funds")
@@ -17,3 +29,87 @@ def lagged_regressors(
     """
     macro = panel.set_index("date")[list(SARIMAX_REGRESSORS)]
     return macro.reindex(quarters - pd.offsets.QuarterEnd(horizon)).set_axis(quarters)
+
+
+class ArimaOrder(BaseModel):
+    """The ARIMA order AutoARIMA chose, with its constant or drift (spec R5)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    order: tuple[int, int, int]
+    seasonal_order: tuple[int, int, int]
+    include_mean: bool
+    include_drift: bool
+
+    def arima(self) -> StatsforecastModel:
+        """An ARIMA that refits only this order's coefficients.
+
+        Returns:
+            An unfitted quarterly statsforecast ARIMA with this order.
+        """
+        return ARIMA(
+            order=self.order,
+            season_length=SEASONAL_LAG,
+            seasonal_order=self.seasonal_order,
+            include_mean=self.include_mean,
+            include_drift=self.include_drift,
+        )
+
+
+class OrderSelection:
+    """SARIMAX orders, chosen once per company, target and history (spec R5).
+
+    Usage::
+
+        orders = OrderSelection(panels, selection_origin=first_calibration_origin)
+        arima = orders.order("AAPL", variable=variable, history=None).arima()
+    """
+
+    def __init__(
+        self, panels: Mapping[str, pd.DataFrame], *, selection_origin: pd.Timestamp
+    ) -> None:
+        self._panels = panels
+        self._selection_origin = selection_origin
+        self._orders: dict[tuple[str, TargetVariable, int | None], ArimaOrder] = {}
+
+    def order(
+        self, ticker: str, *, variable: TargetVariable, history: int | None
+    ) -> ArimaOrder:
+        """The order AutoARIMA chooses on the window ending at the selection origin.
+
+        Returns:
+            The company's order for ``variable`` at ``history``.
+        """
+        key = (ticker, variable, history)
+        if key not in self._orders:
+            self._orders[key] = self._search(self._panels[ticker], variable, history)
+        return self._orders[key]
+
+    def _search(
+        self, panel: pd.DataFrame, variable: TargetVariable, history: int | None
+    ) -> ArimaOrder:
+        series = fitting_series(
+            panel, variable=variable, origin=self._selection_origin, history=history
+        ).series
+        # The newest macro data: every horizon refits this order with its own lag.
+        regressors = lagged_regressors(
+            panel, quarters=pd.DatetimeIndex(series.index), horizon=1
+        )
+        lagged = regressors.notna().all(axis="columns")
+        fitted = (
+            statsforecast_model(
+                StatisticalModel.AUTOARIMA, target_family(variable), history=history
+            )
+            .fit(series[lagged].to_numpy(), X=regressors[lagged].to_numpy())
+            .model_
+        )
+        p, q, seasonal_p, seasonal_q, _, d, seasonal_d = cast(
+            "tuple[int, ...]", fitted["arma"]
+        )
+        coefficients = cast("dict[str, float]", fitted["coef"])
+        return ArimaOrder(
+            order=(p, d, q),
+            seasonal_order=(seasonal_p, seasonal_d, seasonal_q),
+            include_mean="intercept" in coefficients,
+            include_drift="drift" in coefficients,
+        )
