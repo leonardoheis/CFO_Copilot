@@ -1,5 +1,5 @@
 from collections.abc import Mapping
-from typing import Final, cast
+from typing import Final, NamedTuple, cast
 
 import pandas as pd
 from pydantic import BaseModel, ConfigDict
@@ -31,6 +31,37 @@ def lagged_regressors(
     return macro.reindex(quarters - pd.offsets.QuarterEnd(horizon)).set_axis(quarters)
 
 
+class RegressionWindow(NamedTuple):
+    """A fitting series and its lagged regressors, quarter for quarter."""
+
+    series: pd.Series
+    regressors: pd.DataFrame
+
+
+def regression_window(
+    panel: pd.DataFrame,
+    *,
+    variable: TargetVariable,
+    origin: pd.Timestamp,
+    history: int | None,
+    horizon: int,
+) -> RegressionWindow:
+    """The fitting series and its regressors lagged by ``horizon``.
+
+    Returns:
+        Both without the panel's first ``horizon`` quarters, which have no
+        lagged value.
+    """
+    series = fitting_series(
+        panel, variable=variable, origin=origin, history=history
+    ).series
+    regressors = lagged_regressors(
+        panel, quarters=pd.DatetimeIndex(series.index), horizon=horizon
+    )
+    lagged = regressors.notna().all(axis="columns")
+    return RegressionWindow(series=series[lagged], regressors=regressors[lagged])
+
+
 class ArimaOrder(BaseModel):
     """The ARIMA order AutoARIMA chose, with its constant or drift (spec R5)."""
 
@@ -47,12 +78,15 @@ class ArimaOrder(BaseModel):
         Returns:
             An unfitted quarterly statsforecast ARIMA with this order.
         """
+        # Maximum likelihood alone: statsforecast 2.1.1 starts CSS-ML from a
+        # non-stationary CSS estimate it fails to reject, and crashes (spec N7).
         return ARIMA(
             order=self.order,
             season_length=SEASONAL_LAG,
             seasonal_order=self.seasonal_order,
             include_mean=self.include_mean,
             include_drift=self.include_drift,
+            method="ML",
         )
 
 
@@ -88,19 +122,19 @@ class OrderSelection:
     def _search(
         self, panel: pd.DataFrame, variable: TargetVariable, history: int | None
     ) -> ArimaOrder:
-        series = fitting_series(
-            panel, variable=variable, origin=self._selection_origin, history=history
-        ).series
         # The newest macro data: every horizon refits this order with its own lag.
-        regressors = lagged_regressors(
-            panel, quarters=pd.DatetimeIndex(series.index), horizon=1
+        series, regressors = regression_window(
+            panel,
+            variable=variable,
+            origin=self._selection_origin,
+            history=history,
+            horizon=1,
         )
-        lagged = regressors.notna().all(axis="columns")
         fitted = (
             statsforecast_model(
-                StatisticalModel.AUTOARIMA, target_family(variable), history=history
+                StatisticalModel.SARIMAX, target_family(variable), history=history
             )
-            .fit(series[lagged].to_numpy(), X=regressors[lagged].to_numpy())
+            .fit(series.to_numpy(), X=regressors.to_numpy())
             .model_
         )
         p, q, seasonal_p, seasonal_q, _, d, seasonal_d = cast(

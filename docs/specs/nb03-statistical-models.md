@@ -106,7 +106,7 @@ quarters per company is reported.
 | ETS | Automatic error, trend and season selection by AICc; additive only for signed targets |
 | Theta | Automatic Theta variant |
 | AutoARIMA | Automatic (p, d, q)(P, D, Q)₄ selection; d ≤ 1 at H = 12 (N6) |
-| SARIMAX | AutoARIMA's order, plus macro regressors (R5) |
+| SARIMAX | AutoARIMA's order, plus macro regressors (R5); refits by maximum likelihood (N7) |
 
 ETS, Theta and AutoARIMA forecast h = 1 to 4 from one fit per origin (the
 iterated forecast these models define). That departs from D5 (direct, one
@@ -121,8 +121,8 @@ model per horizon), which was written for the pooled ML models.
   horizon therefore has its own fit.
 - **Order chosen once.** The ARIMA order is chosen once per company and
   target, by AutoARIMA with the regressors, on the quarters before the first
-  calibration origin. Each origin then refits only the coefficients (about
-  47 ms against 1.7 s). Under Protocol B the order is chosen per company,
+  calibration origin. Each origin then refits only the coefficients, by
+  maximum likelihood (N7; about 36 ms against 1.7 s for a search). Under Protocol B the order is chosen per company,
   target and H, on the first window, so a new company never borrows an order
   from its full history.
 - **One order for every horizon** (decided 2026-12-04). The search uses the
@@ -236,7 +236,7 @@ out, and the evidence.
   look-ahead, but at h = 1 it would discard the three most recent quarters
   of macro data, which is where a macro signal should help most.
 - **Cost.** Four fits per origin instead of one, at about 47 ms each with the
-  order fixed (Facts).
+  order fixed (Facts); 36 ms by maximum likelihood (N7).
 
 ### N3 — Gaps filled by linear interpolation, for fitting only (R3)
 
@@ -336,3 +336,65 @@ Accepted 2026-12-02.
   error.
 - **Revisit** when statsforecast skips the candidate: the cap is then removed,
   and the 82 forecasts return to plain AutoARIMA's.
+
+### N7 — SARIMAX refits by maximum likelihood, not CSS-ML (R5, R6)
+
+Accepted 2026-12-06.
+
+- **Evidence.** The order search and every refit were run on every company,
+  target, H, origin and horizon: 1,200 searches and 163,200 refits. With
+  statsforecast's default method (CSS-ML), no search failed, but 4,384
+  refits raised `ValueError: zero-size array to reduction operation
+  minimum` and 23 gave non-finite forecasts. Share of refits raising, by H:
+  8, none; 12, 9.8 %; 20, 1.9 %; 40, 1.1 %; full history, 0.6 %. The same
+  windows fail without the regressors.
+- **Cause.** CSS-ML takes its starting point from a conditional sum of
+  squares (CSS) fit. On these windows the CSS estimate is non-stationary
+  (on AAPL's 12 quarters to 2020-Q3, ar1 = −1.035). R rejects such a start
+  ("non-stationary AR part from CSS"). statsforecast 2.1.1 ports the check
+  with `np.argmax`, which finds the first non-zero coefficient of
+  (1, −φ) instead of the last, so the check always passes. Maximum
+  likelihood then maps |φ| > 1 to NaN, every residual is NaN, and the fit
+  raises. A statsforecast bug, not our data: fixed on its main branch by
+  `e501f7d` (PR #1212, 2026-09-03), not yet released. With the fix,
+  CSS-ML would raise R's error on the same windows; it still would not fit
+  them.
+- **Decision.** Refits use `method="ML"`, which needs no CSS start: its
+  parameterisation admits only stationary models. Run on the same 163,200
+  refits (2026-12-06): none raised, 7 non-finite (missing predictions,
+  R6). On 255 windows where both methods fit, the forecasts differ by a
+  median 1.5 % of the series' range (90th percentile 22 %). ML is faster:
+  36 ms per refit against 121 ms. The order search keeps AutoARIMA's
+  default, so a refit has AutoARIMA's terms but not its exact estimates.
+- **Cross-check.** statsmodels' `SARIMAX` fitted 299 of 300 sampled failing
+  windows and gave the same extreme forecasts as ML below. Its forecasts
+  differ from statsforecast's ML by a median 4 to 8 % of the range (90th
+  percentile 42 %): on 8 to 20 quarters the likelihood is too flat for two
+  optimisers to agree. Report this with the results.
+- **Rejected: missing predictions.** About 10 % of the rows at H = 12; R7
+  could never accept that H.
+- **Rejected: CSS alone.** It fits every window, but its forecasts explode:
+  on the 4,361 failing refits, a median 1.35 times the series' range away
+  from the last quarter, and up to 492 times.
+- **Rejected: a new search where a refit fails.** Every row gets a
+  forecast, but R5's single order no longer holds, and it adds about 2.5 h
+  per run.
+- **Rejected: statsmodels, pmdarima or skforecast's `Sarimax`.** All three
+  estimate with statsmodels' state-space model: the same method as ML,
+  about 10 times slower (351 ms per refit), and a second ARIMA
+  implementation beside AutoARIMA's. skforecast's `Arima` (a numba port,
+  0.27.0) adds three dependencies and was not measured.
+- **Known limit, open: forecasts far outside the window.** Share of ML
+  refits whose forecast lies more than 10 times the series' range from its
+  last quarter, by H: 8, 2.5 %; 12, 20 and 40, 0.1 % or less; full history,
+  none (1 of 32,636 beyond twice the range). In 99.2 % of them a regressor
+  at the forecast quarters lies outside its range in the fitted window, and
+  CSS-ML gives the same forecast on 848 of the 886. The model causes them,
+  not the estimator: on 8 quarters, three regressor coefficients plus the
+  ARMA terms leave AICc to drop the constant (233 of the 1,200 orders are
+  undifferenced without one, 68 % of them at H = 8), and the regressors
+  then carry the level. To decide before Checkpoint 2: report it through
+  R7 (SARIMAX not viable at short H, as N6 does for AutoARIMA), or keep the
+  constant whenever an order has no difference.
+- **Revisit** when a statsforecast release includes `e501f7d`: CSS-ML would
+  then fail with R's message instead of a crash; ML stays.

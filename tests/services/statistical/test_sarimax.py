@@ -8,6 +8,7 @@ from statsforecast.models import AutoARIMA
 from app.domain import TargetVariable
 from app.services.statistical import (
     SARIMAX_REGRESSORS,
+    ArimaOrder,
     OrderSelection,
     lagged_regressors,
 )
@@ -19,6 +20,22 @@ ORIGIN = QUARTERS[ORIGIN_POSITION]
 HORIZONS = [1, 2, 3, 4]
 SELECTION_QUARTERS = pd.date_range("2010-03-31", periods=40, freq="QE")
 SELECTION_ORIGIN = SELECTION_QUARTERS[29]
+# A real 12-quarter log revenue window (AAPL to 2020-Q3) whose conditional sum of
+# squares estimate is non-stationary, which statsforecast 2.1.1 fails to reject.
+NONSTATIONARY_CSS_WINDOW = np.array([
+    11.388,
+    11.021,
+    10.883,
+    11.049,
+    11.342,
+    10.968,
+    10.893,
+    11.067,
+    11.428,
+    10.974,
+    10.997,
+    11.077,
+])
 
 
 @pytest.fixture
@@ -89,7 +106,7 @@ def panels() -> dict[str, pd.DataFrame]:
     }
 
 
-def test_a_refit_of_the_selected_order_reproduces_autoarimas_forecast(
+def test_a_refit_of_the_selected_order_has_autoarimas_terms(
     panels: dict[str, pd.DataFrame],
 ) -> None:
     panel = panels["AAA"]
@@ -99,19 +116,31 @@ def test_a_refit_of_the_selected_order_reproduces_autoarimas_forecast(
     x = lagged_regressors(
         panel, quarters=pd.DatetimeIndex(window["date"]), horizon=1
     ).to_numpy()
-    next_x = lagged_regressors(
-        panel,
-        quarters=pd.DatetimeIndex([SELECTION_ORIGIN + pd.offsets.QuarterEnd(1)]),
-        horizon=1,
-    ).to_numpy()
     orders = OrderSelection(panels, selection_origin=SELECTION_ORIGIN)
 
     refit = orders.order("AAA", variable=REVENUE, history=None).arima().fit(y, X=x)
 
+    # arma is (p, q, P, Q, season, d, D); the coefficients name the constant,
+    # the drift and each regressor. Only their estimates may differ (spec N7).
     autoarima = AutoARIMA(season_length=4).fit(y, X=x)
-    np.testing.assert_allclose(
-        refit.predict(h=1, X=next_x)["mean"], autoarima.predict(h=1, X=next_x)["mean"]
+    assert refit.model_["arma"] == autoarima.model_["arma"]
+    assert (
+        cast("dict[str, float]", refit.model_["coef"]).keys()
+        == cast("dict[str, float]", autoarima.model_["coef"]).keys()
     )
+
+
+def test_a_window_whose_css_estimate_is_nonstationary_still_refits() -> None:
+    order = ArimaOrder(
+        order=(1, 0, 1),
+        seasonal_order=(1, 1, 0),
+        include_mean=False,
+        include_drift=True,
+    )
+
+    forecast = order.arima().fit(NONSTATIONARY_CSS_WINDOW).predict(h=4)["mean"]
+
+    assert np.isfinite(forecast).all()
 
 
 def test_an_order_is_searched_once_per_company_and_history(

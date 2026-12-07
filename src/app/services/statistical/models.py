@@ -17,6 +17,7 @@ class StatisticalModel(StrEnum):
     ETS = "ets"
     THETA = "theta"
     AUTOARIMA = "autoarima"
+    SARIMAX = "sarimax"
 
 
 # statsforecast leaves R's fallback for tiny series unimplemented and raises:
@@ -25,6 +26,17 @@ MINIMUM_FIT_QUARTERS: Final = {
     StatisticalModel.ETS: 7,
     StatisticalModel.THETA: 4,
     StatisticalModel.AUTOARIMA: 1,
+    StatisticalModel.SARIMAX: 1,
+}
+
+# Worker processes per StatsForecast call (Checkpoint 1). Each call starts its
+# own pool: for ETS and Theta that costs more than it saves (13 s per origin
+# against 2 s in one process); AutoARIMA's search gains (17 s against 21 s).
+# SARIMAX refits each company's own order, outside StatsForecast.
+FIT_JOBS: Final = {
+    StatisticalModel.ETS: 1,
+    StatisticalModel.THETA: 1,
+    StatisticalModel.AUTOARIMA: -1,
 }
 
 
@@ -66,7 +78,8 @@ def statsforecast_model(
                 season_length=SEASONAL_LAG,
                 decomposition_type="additive" if additive_only else "multiplicative",
             )
-        case StatisticalModel.AUTOARIMA:
+        # SARIMAX's order is AutoARIMA's search, with the regressors (spec R4).
+        case StatisticalModel.AUTOARIMA | StatisticalModel.SARIMAX:
             return AutoARIMA(
                 season_length=SEASONAL_LAG,
                 max_d=1 if history == _ONE_DIFFERENCE_HISTORY else 2,

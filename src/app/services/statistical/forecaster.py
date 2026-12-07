@@ -15,14 +15,23 @@ from app.services.features.transforms import (
     target_family,
 )
 from app.services.statistical.models import (
+    FIT_JOBS,
     MINIMUM_FIT_QUARTERS,
     StatisticalModel,
     statsforecast_model,
 )
+from app.services.statistical.sarimax import (
+    OrderSelection,
+    lagged_regressors,
+    regression_window,
+)
 from app.services.statistical.series import fitting_series
 
-# Forecast levels by (target, origin, history), shared by a forecaster's copies.
-type FitLevels = dict[tuple[TargetVariable, pd.Timestamp, int | None], pd.Series]
+# Forecast levels by (target, origin, history, SARIMAX's horizon), shared by a
+# forecaster's copies.
+type FitLevels = dict[
+    tuple[TargetVariable, pd.Timestamp, int | None, int | None], pd.Series
+]
 
 
 class StatisticalForecaster:
@@ -41,13 +50,16 @@ class StatisticalForecaster:
         *,
         panels: Mapping[str, pd.DataFrame],
         task: ForecastTask,
-        n_jobs: int = -1,
+        orders: OrderSelection | None = None,
         fits: FitLevels | None = None,
     ) -> None:
+        if (model is StatisticalModel.SARIMAX) == (orders is None):
+            msg = "orders= is for SARIMAX alone, which refits the orders it is given"
+            raise ValueError(msg)
         self._model = model
         self._panels = panels
         self._task = task
-        self._n_jobs = n_jobs
+        self._orders = orders
         self._levels_by_fit: FitLevels = {} if fits is None else fits
 
     def for_fold(self) -> Self:
@@ -68,15 +80,65 @@ class StatisticalForecaster:
             self._model,
             panels=self._panels,
             task=task,
-            n_jobs=self._n_jobs,
+            orders=self._orders,
             fits=self._levels_by_fit,
         )
 
     def _levels(self, origin: pd.Timestamp, history: int | None) -> pd.Series:
-        key = (self._task.variable, origin, history)
+        # SARIMAX's regressors are lagged by the horizon: one fit per horizon (N2).
+        orders = self._orders
+        horizon = None if orders is None else self._task.horizon
+        key = (self._task.variable, origin, history, horizon)
         if key not in self._levels_by_fit:
-            self._levels_by_fit[key] = self._fit_every_company(origin, history)
+            levels = (
+                self._fit_every_company(origin, history)
+                if orders is None
+                else self._refit_every_company(orders, origin, history)
+            )
+            positive = target_family(self._task.variable) is TargetFamily.POSITIVE
+            if positive:
+                levels = np.exp(levels)
+            # A non-finite forecast is a missing prediction, not a score (R6).
+            self._levels_by_fit[key] = levels.where(np.isfinite(levels))
         return self._levels_by_fit[key]
+
+    def _refit_every_company(
+        self, orders: OrderSelection, origin: pd.Timestamp, history: int | None
+    ) -> pd.Series:
+        variable, horizon = self._task.variable, self._task.horizon
+        windows = {
+            ticker: regression_window(
+                panel,
+                variable=variable,
+                origin=origin,
+                history=history,
+                horizon=horizon,
+            )
+            for ticker, panel in self._panels.items()
+        }
+        target_quarter = origin + pd.offsets.QuarterEnd(horizon)
+        levels = []
+        for ticker, (series, regressors) in windows.items():
+            if len(series) < MINIMUM_FIT_QUARTERS[self._model]:
+                continue
+            # From the last reported quarter, which may precede the origin.
+            quarters = pd.date_range(series.index[-1], target_quarter, freq="QE")[1:]
+            future = lagged_regressors(
+                self._panels[ticker], quarters=quarters, horizon=horizon
+            )
+            forecast = (
+                orders
+                .order(ticker, variable=variable, history=history)
+                .arima()
+                .fit(series.to_numpy(), X=regressors.to_numpy())
+                .predict(h=len(quarters), X=future.to_numpy())["mean"]
+            )
+            levels.append(
+                pd.Series(
+                    forecast, index=pd.MultiIndex.from_product([[ticker], quarters])
+                )
+            )
+        return pd.concat(levels) if levels else pd.Series(dtype=float)
 
     def _fit_every_company(
         self, origin: pd.Timestamp, history: int | None
@@ -96,15 +158,15 @@ class StatisticalForecaster:
         if not fittable:
             return pd.Series(dtype=float)
         fitted = pd.concat(fittable)
-        family = target_family(variable)
-        model = statsforecast_model(self._model, family, history=history)
+        model = statsforecast_model(
+            self._model, target_family(variable), history=history
+        )
         # A target is defined only if its reference quarter, origin + h - 4, is
         # reported, so four steps from the last reported quarter reach origin + h.
         forecasts = StatsForecast(
-            models=[model], freq="QE", n_jobs=self._n_jobs
+            models=[model], freq="QE", n_jobs=FIT_JOBS[self._model]
         ).forecast(df=fitted, h=MAX_HORIZON)
-        levels = forecasts.set_index(["unique_id", "ds"])[model.alias]
-        return np.exp(levels) if family is TargetFamily.POSITIVE else levels
+        return forecasts.set_index(["unique_id", "ds"])[model.alias]
 
     def fit(self, _train: pd.DataFrame, /) -> Self:
         """Learn nothing: each company is fitted on its own series in ``predict``.

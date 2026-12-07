@@ -1,11 +1,13 @@
 # Plan — NB03 statistical models
 
 Spec: `docs/specs/nb03-statistical-models.md` (decisions N1–N5 accepted
-2026-11-19). Master plan: NB03, D5 exception, D26.
+2026-11-19, N6 2026-12-02, N7 2026-12-06). Master plan: NB03, D5
+exception, D26.
 
 **Status: step 0 done (2026-12-01); Phase 1 steps 1–3 done (2026-12-02),
 step 4 and Checkpoint 1 done (2026-12-03); Phase 2 steps 5 and 6 done
-(2026-12-04); next, step 7.**
+(2026-12-04), step 7 done (2026-12-06); next, N7's open limit, then
+Checkpoint 2.**
 
 ## Before starting
 
@@ -56,7 +58,7 @@ panel, not `train`:
 
 - `fit` learns nothing; the work is per company, inside `predict`.
 - `predict` forecasts every company at the test's origin and history in one
-  `StatsForecast` call (`n_jobs` per model, Checkpoint 1), keeps the levels for h = 1 to 4 in a
+  `StatsForecast` call (workers per model in `FIT_JOBS`, Checkpoint 1), keeps the levels for h = 1 to 4 in a
   cache keyed by (origin, history), and turns the level at the task's horizon
   into the arm's target with `TargetTransformer.target_for`, as the baselines
   do. The harness converts it back to the error scale.
@@ -237,6 +239,35 @@ Decide from the time whether the full run needs anything else before Phase 3.
    with one fit per horizon.
    - *Tests:* as step 4, plus four fits per (origin, history), one per
      horizon.
+   - *Done 2026-12-06:* `StatisticalForecaster(SARIMAX, orders=OrderSelection(...))`.
+     - The orders are passed in, and only to SARIMAX; the notebook keeps
+       them for the report (R8). The fit cache adds the horizon for SARIMAX
+       alone. Each company is refit in its own loop: the order differs per
+       company, so one `StatsForecast` call cannot serve them.
+     - `regression_window` returns a `RegressionWindow` (series, lagged
+       regressors without the first h quarters), shared with the order
+       search.
+     - Failure catalogue (the open item of step 6): every search fits, 8
+       quarters included. The refits raised on 4,384 of 163,200 windows
+       under CSS-ML, a statsforecast bug; they now use maximum likelihood
+       (spec N7), and none raise. A non-finite forecast, of any model, is
+       now a missing prediction.
+     - *Tests:* the arm target of the forecast level at h = 1 to 4; one fit
+       per origin, history and horizon, trimmed by h; each horizon reads the
+       origin's own macro values; nothing after the origin is read; a series
+       ending before the origin; orders given to SARIMAX alone; a non-finite
+       forecast is missing; and in `test_sarimax.py`, a real window whose CSS
+       start is non-stationary refits. The macro tests use revenue that
+       follows GDP: on the noise-free fixture the regressor coefficients are
+       about 1e-16, and a change to them shows nothing. Five hand mutants
+       (a lag of h − 1, one fit for every horizon, lag 1 at every horizon,
+       the one-way orders check, a forecast from the origin instead of the
+       last reported quarter) all fail a test.
+     - Step 6's equivalence test now checks AutoARIMA's terms (`arma` and
+       the coefficient names), not its estimates, since the refit's method
+       differs.
+     - Open (spec N7): forecasts far outside the window at H = 8, to decide
+       before Checkpoint 2.
 
 **Checkpoint 2 (the author runs the notebook).** SARIMAX on revenue at
 h = 1, Protocol A: MAE against seasonal naive and with growth, the HLN-DM
@@ -275,6 +306,22 @@ early.
     - W&B: one run per target and protocol, `nb03-statistical-{variable}-{A|B}`,
       with the NB02 tables and figures; final fits saved by the model store
       and logged as `model_{family}_{variable}_h{h}` artifacts (R9).
+11. **Thesis** (`docs/plans/thesis-update.md`, a new round). After the
+    author's run of step 10:
+    - Metodología: a section on NB03 after `sec:arnes`. The four models, the
+      per-company fits, SARIMAX's lagged regressors, the order chosen once
+      and refit by maximum likelihood, the minimum viable H, and the
+      deviations from statsforecast's defaults (N5, N6, N7).
+    - Resultados: `sec:res-nb03`, with the exit table (R8), missing
+      predictions (A2), minimum viable H (R7), and the selected orders.
+    - The upstream work (N6, N7) under "Trabajos presentados vinculados con
+      el trabajo final" or "Contribuciones principales": issue #1371 and
+      PR #1372, and the `arCheck` defect already fixed on statsforecast's
+      main branch (`e501f7d`, PR #1212). State what the thesis reported and
+      what others fixed; claim no authorship beyond that.
+    - `references.bib`: statsforecast, Hyndman and Khandakar (2008) for the
+      automatic ARIMA, the ETS and Theta sources, and Marcellino et al.
+      (2006), which the spec cites (N5) and the bibliography lacks.
 
 ## Verification
 
