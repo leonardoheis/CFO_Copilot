@@ -10,10 +10,16 @@ from app.services.statistical import (
     SARIMAX_REGRESSORS,
     ArimaOrder,
     OrderSelection,
+    StatisticalModel,
     lagged_regressors,
 )
 
 REVENUE = TargetVariable.REVENUE
+SARIMAX = StatisticalModel.SARIMAX
+UNIVARIATE_ORDER_MODELS = [
+    StatisticalModel.SARIMAX_UNIVARIATE_ORDER,
+    StatisticalModel.ARIMA_FROZEN_ORDER,
+]
 QUARTERS = pd.date_range("2020-03-31", periods=20, freq="QE")
 ORIGIN_POSITION = 15
 ORIGIN = QUARTERS[ORIGIN_POSITION]
@@ -118,7 +124,12 @@ def test_a_refit_of_the_selected_order_has_autoarimas_terms(
     ).to_numpy()
     orders = OrderSelection(panels, selection_origin=SELECTION_ORIGIN)
 
-    refit = orders.order("AAA", variable=REVENUE, history=None).arima().fit(y, X=x)
+    refit = (
+        orders
+        .order("AAA", model=SARIMAX, variable=REVENUE, history=None)
+        .arima()
+        .fit(y, X=x)
+    )
 
     # arma is (p, q, P, Q, season, d, D); the coefficients name the constant,
     # the drift and each regressor. Only their estimates may differ (spec N7).
@@ -128,6 +139,49 @@ def test_a_refit_of_the_selected_order_has_autoarimas_terms(
         cast("dict[str, float]", refit.model_["coef"]).keys()
         == cast("dict[str, float]", autoarima.model_["coef"]).keys()
     )
+
+
+@pytest.mark.parametrize("model", UNIVARIATE_ORDER_MODELS)
+def test_a_univariate_order_is_autoarimas_on_the_series_alone(
+    panels: dict[str, pd.DataFrame], model: StatisticalModel
+) -> None:
+    panel = panels["AAA"]
+    # No lagged regressor is read, so the window keeps the panel's first quarter.
+    y = np.log(panel.loc[panel["date"].le(SELECTION_ORIGIN), REVENUE].to_numpy())
+    orders = OrderSelection(panels, selection_origin=SELECTION_ORIGIN)
+
+    refit = (
+        orders.order("AAA", model=model, variable=REVENUE, history=None).arima().fit(y)
+    )
+
+    autoarima = AutoARIMA(season_length=4).fit(y)
+    assert refit.model_["arma"] == autoarima.model_["arma"]
+    assert (
+        cast("dict[str, float]", refit.model_["coef"]).keys()
+        == cast("dict[str, float]", autoarima.model_["coef"]).keys()
+    )
+
+
+def test_the_univariate_order_models_share_one_search(
+    panels: dict[str, pd.DataFrame], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    searched: list[int] = []
+    search = AutoARIMA.fit
+
+    def counted(
+        self: AutoARIMA, y: np.ndarray, X: np.ndarray | None = None
+    ) -> AutoARIMA:
+        searched.append(len(y))
+        return cast("AutoARIMA", search(self, y, X=X))
+
+    monkeypatch.setattr(AutoARIMA, "fit", counted)
+    orders = OrderSelection(panels, selection_origin=SELECTION_ORIGIN)
+
+    for model in (SARIMAX, *UNIVARIATE_ORDER_MODELS, *UNIVARIATE_ORDER_MODELS):
+        orders.order("AAA", model=model, variable=REVENUE, history=None)
+
+    # SARIMAX's window drops the first quarter, which has no lagged regressor.
+    assert sorted(searched) == [29, 30]
 
 
 def test_a_window_whose_css_estimate_is_nonstationary_still_refits() -> None:
@@ -162,7 +216,7 @@ def test_an_order_is_searched_once_per_company_and_history(
     for _ in range(2):
         for ticker in panels:
             for history in histories:
-                orders.order(ticker, variable=REVENUE, history=history)
+                orders.order(ticker, model=SARIMAX, variable=REVENUE, history=history)
 
     # Two companies: 30 quarters up to the selection origin less the first,
     # which has no lagged regressor, and the last 20.
@@ -188,7 +242,7 @@ def test_an_order_reads_no_quarter_after_the_selection_origin(
     orders, orders_after_change = (
         [
             OrderSelection(shown, selection_origin=SELECTION_ORIGIN).order(
-                ticker, variable=REVENUE, history=history
+                ticker, model=SARIMAX, variable=REVENUE, history=history
             )
             for ticker in panels
         ]

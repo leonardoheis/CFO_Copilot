@@ -21,6 +21,7 @@ from app.services.statistical.models import (
     statsforecast_model,
 )
 from app.services.statistical.sarimax import (
+    REGRESSOR_USE,
     OrderSelection,
     lagged_regressors,
     regression_window,
@@ -53,8 +54,8 @@ class StatisticalForecaster:
         orders: OrderSelection | None = None,
         fits: FitLevels | None = None,
     ) -> None:
-        if (model is StatisticalModel.SARIMAX) == (orders is None):
-            msg = "orders= is for SARIMAX alone, which refits the orders it is given"
+        if (model in REGRESSOR_USE) == (orders is None):
+            msg = "orders= is for the frozen-order models, which refit the orders given"
             raise ValueError(msg)
         self._model = model
         self._panels = panels
@@ -106,29 +107,33 @@ class StatisticalForecaster:
         self, orders: OrderSelection, origin: pd.Timestamp, history: int | None
     ) -> pd.Series:
         variable, horizon = self._task.variable, self._task.horizon
-        windows = {
-            ticker: regression_window(
-                panel,
-                variable=variable,
-                origin=origin,
-                history=history,
-                horizon=horizon,
-            )
-            for ticker, panel in self._panels.items()
-        }
         target_quarter = origin + pd.offsets.QuarterEnd(horizon)
         levels = []
-        for ticker, (series, regressors) in windows.items():
+        for ticker, panel in self._panels.items():
+            if REGRESSOR_USE[self._model].in_refits:
+                series, regressors = regression_window(
+                    panel,
+                    variable=variable,
+                    origin=origin,
+                    history=history,
+                    horizon=horizon,
+                )
+            else:
+                series = fitting_series(
+                    panel, variable=variable, origin=origin, history=history
+                ).series
+                # statsforecast fits a zero-column X as no regressors at all.
+                regressors = pd.DataFrame(index=series.index)
             if len(series) < MINIMUM_FIT_QUARTERS[self._model]:
                 continue
             # From the last reported quarter, which may precede the origin.
             quarters = pd.date_range(series.index[-1], target_quarter, freq="QE")[1:]
-            future = lagged_regressors(
-                self._panels[ticker], quarters=quarters, horizon=horizon
-            )
+            future = lagged_regressors(panel, quarters=quarters, horizon=horizon)[
+                regressors.columns
+            ]
             forecast = (
                 orders
-                .order(ticker, variable=variable, history=history)
+                .order(ticker, model=self._model, variable=variable, history=history)
                 .arima()
                 .fit(series.to_numpy(), X=regressors.to_numpy())
                 .predict(h=len(quarters), X=future.to_numpy())["mean"]

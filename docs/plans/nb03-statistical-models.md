@@ -7,7 +7,7 @@ exception, D26.
 **Status: step 0 done (2026-12-01); Phase 1 steps 1–3 done (2026-12-02),
 step 4 and Checkpoint 1 done (2026-12-03); Phase 2 steps 5 and 6 done
 (2026-12-04), step 7 done (2026-12-06), Checkpoint 2 done (2026-12-07);
-next, step 7b (spec N8), then Phase 3.**
+step 7b done (2026-12-07, spec N8); next, Phase 3 (step 8).**
 
 ## Before starting
 
@@ -336,6 +336,27 @@ early.
       on revenue at h = 1, 2019-Q2 to 2022-Q1, the univariate order beats
       R5's by 10 % (p = 0.001), and adding the regressors to it costs 12 %
       (better on 7 of 60 companies).
+    - *Done 2026-12-07:* `StatisticalModel.SARIMAX_UNIVARIATE_ORDER` and
+      `ARIMA_FROZEN_ORDER`; `REGRESSOR_USE` in `sarimax.py` says where each
+      frozen-order model reads the regressors (search, refits).
+      - `OrderSelection.order(..., model=)`: the two univariate models share
+        one search per company, target and H, on the series alone (no
+        quarter trimmed); SARIMAX keeps its own.
+      - Without regressors the refit passes a zero-column `X`, which
+        statsforecast fits as none (checked against no `X`: identical).
+        The frozen-order ARIMA still fits once per horizon, like SARIMAX:
+        one cache rule, 20 ms a refit.
+      - *Tests:* the univariate order is AutoARIMA's on the series alone
+        (red: the search used the regressors); the univariate models share
+        one search; orders go to the three frozen-order models alone (red);
+        the frozen-order ARIMA reads no regressor (red). Step 7's SARIMAX
+        tests now run over the new models: the target, fits per horizon,
+        the origin's macro values (the two regression models), look-ahead,
+        a series ending before the origin, non-finite forecasts. Two hand
+        mutants fail them: SARIMAX on the univariate order refitting
+        without regressors (5 tests), the frozen-order ARIMA searching with
+        them (1 test).
+      - Notebook: the two `orders.order` calls pass `model=`; outputs kept.
 
 ### Phase 3 — Full run, reports and records
 

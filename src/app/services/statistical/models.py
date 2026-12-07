@@ -18,6 +18,8 @@ class StatisticalModel(StrEnum):
     THETA = "theta"
     AUTOARIMA = "autoarima"
     SARIMAX = "sarimax"
+    SARIMAX_UNIVARIATE_ORDER = "sarimax_univariate_order"
+    ARIMA_FROZEN_ORDER = "arima_frozen_order"
 
 
 # statsforecast leaves R's fallback for tiny series unimplemented and raises:
@@ -27,6 +29,8 @@ MINIMUM_FIT_QUARTERS: Final = {
     StatisticalModel.THETA: 4,
     StatisticalModel.AUTOARIMA: 1,
     StatisticalModel.SARIMAX: 1,
+    StatisticalModel.SARIMAX_UNIVARIATE_ORDER: 1,
+    StatisticalModel.ARIMA_FROZEN_ORDER: 1,
 }
 
 # Worker processes per StatsForecast call (Checkpoint 1). Each call starts its
@@ -78,8 +82,13 @@ def statsforecast_model(
                 season_length=SEASONAL_LAG,
                 decomposition_type="additive" if additive_only else "multiplicative",
             )
-        # SARIMAX's order is AutoARIMA's search, with the regressors (spec R4).
-        case StatisticalModel.AUTOARIMA | StatisticalModel.SARIMAX:
+        # The frozen-order models' orders are AutoARIMA's search (spec R4, N8).
+        case (
+            StatisticalModel.AUTOARIMA
+            | StatisticalModel.SARIMAX
+            | StatisticalModel.SARIMAX_UNIVARIATE_ORDER
+            | StatisticalModel.ARIMA_FROZEN_ORDER
+        ):
             return AutoARIMA(
                 season_length=SEASONAL_LAG,
                 max_d=1 if history == _ONE_DIFFERENCE_HISTORY else 2,

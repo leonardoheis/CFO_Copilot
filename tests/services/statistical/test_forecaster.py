@@ -27,6 +27,12 @@ QUARTERS = pd.date_range("2020-03-31", periods=20, freq="QE")
 ORIGIN = QUARTERS[15]
 SELECTION_ORIGIN = QUARTERS[11]
 HORIZONS = [1, 2, 3, 4]
+FROZEN_ORDER_MODELS = [
+    StatisticalModel.SARIMAX,
+    StatisticalModel.SARIMAX_UNIVARIATE_ORDER,
+    StatisticalModel.ARIMA_FROZEN_ORDER,
+]
+REGRESSION_MODELS = FROZEN_ORDER_MODELS[:2]
 # Noise-free seasonal growth: ETS forecasts it almost exactly.
 SEASON = np.tile([0.9, 1.0, 1.2, 0.9], 5)
 
@@ -156,7 +162,7 @@ def test_a_company_too_short_to_fit_is_a_missing_prediction_for_it_alone(
     assert y_hat.isna().tolist() == missing
 
 
-@pytest.mark.parametrize("model", [StatisticalModel.ETS, StatisticalModel.SARIMAX])
+@pytest.mark.parametrize("model", [StatisticalModel.ETS, *FROZEN_ORDER_MODELS])
 def test_a_series_ending_before_the_origin_is_forecast_past_the_origin(
     panels: dict[str, pd.DataFrame], model: StatisticalModel
 ) -> None:
@@ -167,7 +173,7 @@ def test_a_series_ending_before_the_origin_is_forecast_past_the_origin(
     task = ForecastTask(variable=REVENUE, arm=TargetArm.LOG_DIFF4, horizon=1)
     orders = (
         OrderSelection(panels, selection_origin=SELECTION_ORIGIN)
-        if model is StatisticalModel.SARIMAX
+        if model in FROZEN_ORDER_MODELS
         else None
     )
     forecaster = StatisticalForecaster(model, panels=panels, task=task, orders=orders)
@@ -247,13 +253,14 @@ def macro_driven_panels(panels: dict[str, pd.DataFrame]) -> dict[str, pd.DataFra
     }
 
 
+@pytest.mark.parametrize("model", FROZEN_ORDER_MODELS)
 @pytest.mark.parametrize("horizon", HORIZONS)
-def test_sarimax_y_hat_is_the_arm_target_of_its_forecast_level(
-    panels: dict[str, pd.DataFrame], horizon: int
+def test_a_frozen_order_y_hat_is_the_arm_target_of_its_forecast_level(
+    panels: dict[str, pd.DataFrame], model: StatisticalModel, horizon: int
 ) -> None:
     task = ForecastTask(variable=REVENUE, arm=TargetArm.LOG_DIFF4, horizon=horizon)
     sarimax = StatisticalForecaster(
-        StatisticalModel.SARIMAX,
+        model,
         panels=panels,
         task=task,
         orders=OrderSelection(panels, selection_origin=SELECTION_ORIGIN),
@@ -270,8 +277,20 @@ def test_sarimax_y_hat_is_the_arm_target_of_its_forecast_level(
     np.testing.assert_allclose(y_hat, actual, atol=1e-2)
 
 
-def test_sarimax_fits_once_per_origin_history_and_horizon(
-    panels: dict[str, pd.DataFrame], monkeypatch: pytest.MonkeyPatch
+# Regressors lagged by h leave the first h quarters without a value.
+@pytest.mark.parametrize(
+    ("model", "quarters_without_regressors"),
+    [
+        (StatisticalModel.SARIMAX, HORIZONS),
+        (StatisticalModel.SARIMAX_UNIVARIATE_ORDER, HORIZONS),
+        (StatisticalModel.ARIMA_FROZEN_ORDER, [0] * len(HORIZONS)),
+    ],
+)
+def test_a_frozen_order_model_fits_once_per_origin_history_and_horizon(
+    panels: dict[str, pd.DataFrame],
+    monkeypatch: pytest.MonkeyPatch,
+    model: StatisticalModel,
+    quarters_without_regressors: list[int],
 ) -> None:
     fitted: list[int] = []
     refit = ARIMA.fit
@@ -283,7 +302,7 @@ def test_sarimax_fits_once_per_origin_history_and_horizon(
     monkeypatch.setattr(ARIMA, "fit", counted)
     task = ForecastTask(variable=REVENUE, arm=TargetArm.LOG_DIFF4, horizon=1)
     sarimax = StatisticalForecaster(
-        StatisticalModel.SARIMAX,
+        model,
         panels=panels,
         task=task,
         orders=OrderSelection(panels, selection_origin=SELECTION_ORIGIN),
@@ -296,15 +315,19 @@ def test_sarimax_fits_once_per_origin_history_and_horizon(
             forecaster.predict(test)
             forecaster.predict(test, history=8)
 
-    # The 16 quarters up to the origin, less the first h, which have no
-    # regressor lagged by h; and the last 8.
-    per_company = [16 - horizon for horizon in HORIZONS] + [8] * len(HORIZONS)
+    # The 16 quarters up to the origin, less those without regressors; and the last 8.
+    per_company = [16 - trimmed for trimmed in quarters_without_regressors] + [8] * len(
+        HORIZONS
+    )
     assert sorted(fitted) == sorted(per_company * len(panels))
 
 
+@pytest.mark.parametrize("model", REGRESSION_MODELS)
 @pytest.mark.parametrize("horizon", HORIZONS)
-def test_sarimax_forecasts_every_horizon_from_the_origins_macro_values(
-    macro_driven_panels: dict[str, pd.DataFrame], horizon: int
+def test_a_regression_model_forecasts_every_horizon_from_the_origins_macro_values(
+    macro_driven_panels: dict[str, pd.DataFrame],
+    model: StatisticalModel,
+    horizon: int,
 ) -> None:
     task = ForecastTask(variable=REVENUE, arm=TargetArm.LOG_DIFF4, horizon=horizon)
     test = pd.DataFrame({"ticker": list(macro_driven_panels), "origin_date": ORIGIN})
@@ -318,9 +341,9 @@ def test_sarimax_forecasts_every_horizon_from_the_origins_macro_values(
     }
 
     y_hat, y_hat_after_change = (
-        StatisticalForecaster(
-            StatisticalModel.SARIMAX, panels=shown, task=task, orders=orders
-        ).predict(test)["y_hat"]
+        StatisticalForecaster(model, panels=shown, task=task, orders=orders).predict(
+            test
+        )["y_hat"]
         for shown in (macro_driven_panels, macro_changed_at_origin)
     )
 
@@ -329,8 +352,37 @@ def test_sarimax_forecasts_every_horizon_from_the_origins_macro_values(
 
 
 @pytest.mark.parametrize("horizon", HORIZONS)
-def test_a_sarimax_forecast_reads_no_quarter_after_its_origin(
+def test_the_frozen_order_arima_reads_no_regressor(
     macro_driven_panels: dict[str, pd.DataFrame], horizon: int
+) -> None:
+    task = ForecastTask(variable=REVENUE, arm=TargetArm.LOG_DIFF4, horizon=horizon)
+    test = pd.DataFrame({"ticker": list(macro_driven_panels), "origin_date": ORIGIN})
+    orders = OrderSelection(macro_driven_panels, selection_origin=SELECTION_ORIGIN)
+    rng = np.random.default_rng(13)
+    macro_scrambled = {
+        ticker: panel.assign(**{
+            name: rng.normal(0.0, 5.0, len(panel)) for name in SARIMAX_REGRESSORS
+        })
+        for ticker, panel in macro_driven_panels.items()
+    }
+
+    y_hat, y_hat_after_change = (
+        StatisticalForecaster(
+            StatisticalModel.ARIMA_FROZEN_ORDER, panels=shown, task=task, orders=orders
+        ).predict(test)
+        for shown in (macro_driven_panels, macro_scrambled)
+    )
+
+    assert y_hat["y_hat"].notna().all()
+    pd.testing.assert_frame_equal(y_hat, y_hat_after_change)
+
+
+@pytest.mark.parametrize("model", FROZEN_ORDER_MODELS)
+@pytest.mark.parametrize("horizon", HORIZONS)
+def test_a_frozen_order_forecast_reads_no_quarter_after_its_origin(
+    macro_driven_panels: dict[str, pd.DataFrame],
+    model: StatisticalModel,
+    horizon: int,
 ) -> None:
     task = ForecastTask(variable=REVENUE, arm=TargetArm.LOG_DIFF4, horizon=horizon)
     test = pd.DataFrame({"ticker": list(macro_driven_panels), "origin_date": ORIGIN})
@@ -345,9 +397,9 @@ def test_a_sarimax_forecast_reads_no_quarter_after_its_origin(
     }
 
     y_hat, y_hat_after_change = (
-        StatisticalForecaster(
-            StatisticalModel.SARIMAX, panels=shown, task=task, orders=orders
-        ).predict(test)
+        StatisticalForecaster(model, panels=shown, task=task, orders=orders).predict(
+            test
+        )
         for shown in (macro_driven_panels, tenfold_after_origin)
     )
 
@@ -359,10 +411,13 @@ def test_a_sarimax_forecast_reads_no_quarter_after_its_origin(
     ("model", "orders"),
     [
         (StatisticalModel.SARIMAX, None),
+        (StatisticalModel.SARIMAX_UNIVARIATE_ORDER, None),
+        (StatisticalModel.ARIMA_FROZEN_ORDER, None),
         (StatisticalModel.ETS, OrderSelection({}, selection_origin=ORIGIN)),
+        (StatisticalModel.AUTOARIMA, OrderSelection({}, selection_origin=ORIGIN)),
     ],
 )
-def test_orders_are_given_to_sarimax_alone(
+def test_orders_are_given_to_the_frozen_order_models_alone(
     model: StatisticalModel, orders: OrderSelection | None
 ) -> None:
     task = ForecastTask(variable=REVENUE, arm=TargetArm.LOG_DIFF4, horizon=1)
@@ -371,8 +426,11 @@ def test_orders_are_given_to_sarimax_alone(
         StatisticalForecaster(model, panels={}, task=task, orders=orders)
 
 
+@pytest.mark.parametrize("model", FROZEN_ORDER_MODELS)
 def test_a_non_finite_forecast_is_a_missing_prediction(
-    panels: dict[str, pd.DataFrame], monkeypatch: pytest.MonkeyPatch
+    panels: dict[str, pd.DataFrame],
+    monkeypatch: pytest.MonkeyPatch,
+    model: StatisticalModel,
 ) -> None:
     def overflowing(
         _self: ARIMA, h: int, **_regressors: object
@@ -382,7 +440,7 @@ def test_a_non_finite_forecast_is_a_missing_prediction(
     monkeypatch.setattr(ARIMA, "predict", overflowing)
     task = ForecastTask(variable=REVENUE, arm=TargetArm.LOG_DIFF4, horizon=1)
     sarimax = StatisticalForecaster(
-        StatisticalModel.SARIMAX,
+        model,
         panels=panels,
         task=task,
         orders=OrderSelection(panels, selection_origin=SELECTION_ORIGIN),

@@ -31,6 +31,24 @@ def lagged_regressors(
     return macro.reindex(quarters - pd.offsets.QuarterEnd(horizon)).set_axis(quarters)
 
 
+class RegressorUse(NamedTuple):
+    """Whether a frozen-order model's order search and refits read the regressors."""
+
+    in_search: bool
+    in_refits: bool
+
+
+# The models that refit an order chosen once (spec R5, N8). The univariate pair
+# differs only by the regressors in the refits: their gap is what macro adds.
+REGRESSOR_USE: Final = {
+    StatisticalModel.SARIMAX: RegressorUse(in_search=True, in_refits=True),
+    StatisticalModel.SARIMAX_UNIVARIATE_ORDER: RegressorUse(
+        in_search=False, in_refits=True
+    ),
+    StatisticalModel.ARIMA_FROZEN_ORDER: RegressorUse(in_search=False, in_refits=False),
+}
+
+
 class RegressionWindow(NamedTuple):
     """A fitting series and its lagged regressors, quarter for quarter."""
 
@@ -96,7 +114,9 @@ class OrderSelection:
     Usage::
 
         orders = OrderSelection(panels, selection_origin=first_calibration_origin)
-        arima = orders.order("AAPL", variable=variable, history=None).arima()
+        arima = orders.order(
+            "AAPL", model=StatisticalModel.SARIMAX, variable=variable, history=None
+        ).arima()
     """
 
     def __init__(
@@ -104,22 +124,35 @@ class OrderSelection:
     ) -> None:
         self._panels = panels
         self._selection_origin = selection_origin
-        self._orders: dict[tuple[str, TargetVariable, int | None], ArimaOrder] = {}
+        self._orders: dict[
+            tuple[str, TargetVariable, int | None, bool], ArimaOrder
+        ] = {}
 
     def order(
-        self, ticker: str, *, variable: TargetVariable, history: int | None
+        self,
+        ticker: str,
+        *,
+        model: StatisticalModel,
+        variable: TargetVariable,
+        history: int | None,
     ) -> ArimaOrder:
-        """The order AutoARIMA chooses on the window ending at the selection origin.
+        """The order AutoARIMA chooses for ``model`` up to the selection origin.
 
         Returns:
             The company's order for ``variable`` at ``history``.
         """
-        key = (ticker, variable, history)
+        with_regressors = REGRESSOR_USE[model].in_search
+        key = (ticker, variable, history, with_regressors)
         if key not in self._orders:
-            self._orders[key] = self._search(self._panels[ticker], variable, history)
+            panel = self._panels[ticker]
+            self._orders[key] = (
+                self._search_with_regressors(panel, variable, history)
+                if with_regressors
+                else self._search_alone(panel, variable, history)
+            )
         return self._orders[key]
 
-    def _search(
+    def _search_with_regressors(
         self, panel: pd.DataFrame, variable: TargetVariable, history: int | None
     ) -> ArimaOrder:
         # The newest macro data: every horizon refits this order with its own lag.
@@ -130,20 +163,34 @@ class OrderSelection:
             history=history,
             horizon=1,
         )
-        fitted = (
+        return _searched_order(
             statsforecast_model(
                 StatisticalModel.SARIMAX, target_family(variable), history=history
-            )
-            .fit(series.to_numpy(), X=regressors.to_numpy())
-            .model_
+            ).fit(series.to_numpy(), X=regressors.to_numpy())
         )
-        p, q, seasonal_p, seasonal_q, _, d, seasonal_d = cast(
-            "tuple[int, ...]", fitted["arma"]
+
+    def _search_alone(
+        self, panel: pd.DataFrame, variable: TargetVariable, history: int | None
+    ) -> ArimaOrder:
+        series = fitting_series(
+            panel, variable=variable, origin=self._selection_origin, history=history
+        ).series
+        return _searched_order(
+            statsforecast_model(
+                StatisticalModel.AUTOARIMA, target_family(variable), history=history
+            ).fit(series.to_numpy())
         )
-        coefficients = cast("dict[str, float]", fitted["coef"])
-        return ArimaOrder(
-            order=(p, d, q),
-            seasonal_order=(seasonal_p, seasonal_d, seasonal_q),
-            include_mean="intercept" in coefficients,
-            include_drift="drift" in coefficients,
-        )
+
+
+def _searched_order(search: StatsforecastModel) -> ArimaOrder:
+    fitted = search.model_
+    p, q, seasonal_p, seasonal_q, _, d, seasonal_d = cast(
+        "tuple[int, ...]", fitted["arma"]
+    )
+    coefficients = cast("dict[str, float]", fitted["coef"])
+    return ArimaOrder(
+        order=(p, d, q),
+        seasonal_order=(seasonal_p, seasonal_d, seasonal_q),
+        include_mean="intercept" in coefficients,
+        include_drift="drift" in coefficients,
+    )
