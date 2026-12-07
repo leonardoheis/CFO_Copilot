@@ -7,7 +7,8 @@ exception, D26.
 **Status: step 0 done (2026-12-01); Phase 1 steps 1–3 done (2026-12-02),
 step 4 and Checkpoint 1 done (2026-12-03); Phase 2 steps 5 and 6 done
 (2026-12-04), step 7 done (2026-12-06), Checkpoint 2 done (2026-12-07);
-step 7b done (2026-12-07, spec N8); next, Phase 3 (step 8).**
+step 7b done (2026-12-07, spec N8); Phase 3 step 8 done (2026-12-07);
+next, step 9.**
 
 ## Before starting
 
@@ -367,6 +368,19 @@ early.
    - *Tests:* a table where H = 12 qualifies but 8 does not; missing
      predictions at one horizon disqualify an H; no qualifying H gives
      "none".
+   - *Done 2026-12-07:* `minimum_viable_history(model, seasonal_naive,
+     histories=)` in `viability.py`; the histories come from
+     `EvaluationSettings.histories`, and "none" is `None`.
+     - Seasonal naive's rows name the horizons each H must pass: a model
+       with no score at one of them fails that H, and so does an H
+       seasonal naive has no score for.
+     - *Tests:* H = 12 is the smallest matching seasonal naive at every
+       horizon; one worse horizon, a missing prediction, a horizon without
+       scores and an H without seasonal naive's scores each disqualify
+       H = 8; none qualifying gives None. Four failed on the stub. Five
+       hand mutants fail them: ignoring missing predictions, an inner join,
+       an unscored H counted viable, the largest H as a fallback, and a
+       strictly lower MAE.
 9. **Model store** (`model_store.py`, R9). `save` and `load` by notebook,
    family, variable and horizon. ETS, Theta and AutoARIMA serve every horizon
    from one fit, so their four files hold the same fits; the name keeps the
