@@ -146,6 +146,7 @@ repos:
         -   "matplotlib>=3.10"
         -   "seaborn>=0.13"
         -   "tqdm>=4.70.1"
+        -   "statsmodels>=0.15.0"
 
     -   id: nbqa-mypy
         additional_dependencies:

@@ -107,6 +107,8 @@ quarters per company is reported.
 | Theta | Automatic Theta variant |
 | AutoARIMA | Automatic (p, d, q)(P, D, Q)₄ selection; d ≤ 1 at H = 12 (N6) |
 | SARIMAX | AutoARIMA's order, plus macro regressors (R5); refits by maximum likelihood (N7) |
+| SARIMAX, univariate order | As SARIMAX, but the order is searched without the regressors (N8) |
+| ARIMA, frozen order | The univariate order alone, refit without regressors: the reference that isolates the regressors (N8) |
 
 ETS, Theta and AutoARIMA forecast h = 1 to 4 from one fit per origin (the
 iterated forecast these models define). That departs from D5 (direct, one
@@ -182,7 +184,7 @@ checks that their selection is also free of other run-to-run variation.
 
 | # | Check |
 |---|---|
-| A1 | All four models have records for both protocols, the four targets, h = 1 to 4, and every H |
+| A1 | All six models (R4) have records for both protocols, the four targets, h = 1 to 4, and every H |
 | A2 | Missing predictions are reported per model, target, protocol and H, and are under 1 % of test rows for ETS, Theta and AutoARIMA |
 | A3 | A run against the leakage checks passes: no fit sees a quarter after its origin, and no regressor value after the origin |
 | A4 | Two runs give identical records |
@@ -409,3 +411,53 @@ Accepted 2026-12-06.
     which would select on the test data.
 - **Revisit** when a statsforecast release includes `e501f7d`: CSS-ML would
   then fail with R's message instead of a crash; ML stays.
+
+### N8 — A SARIMAX on the univariate order, beside R5's (R4, R5, R8)
+
+Accepted 2026-12-07, after Checkpoint 2 had scored SARIMAX on the test rows.
+
+- **Why.** The thesis asks whether macro data improves on a univariate
+  model. R5's SARIMAX differs from AutoARIMA twice: its order is searched
+  with the regressors, and its refits use them. A comparison with
+  AutoARIMA cannot tell the two apart. Two models added to R4 can:
+  - *SARIMAX, univariate order*: AutoARIMA searches the order without the
+    regressors, on R5's window and selection origin; the refits add the
+    regressors, as R5's do (lag, maximum likelihood, N7).
+  - *ARIMA, frozen order*: the same order, refit without regressors.
+  The two differ only by the regressors, so their gap is what macro data
+  adds to the forecast.
+- **The reason is the design, not the score.** It holds whatever the
+  numbers show, and it is recorded before the new models are scored.
+- **Order of events.** Checkpoint 2 showed on the test rows that searching
+  the order with the regressors accounts for about 72 % of SARIMAX's gap to
+  AutoARIMA (plan, Checkpoint 2). Choosing a model on that would select on
+  the test data. So:
+  - R5's SARIMAX stays the registered model: R8's verdict is its verdict.
+  - The two models of this decision are reported beside it, for every
+    target, protocol and H, whatever their results; never in its place.
+- **First evidence outside the test rows.** Before the full run, the three
+  are compared on revenue at h = 1 on the calibration origins, which are
+  refit but never scored (2019-Q2 to 2022-Q1, 720 rows, none missing;
+  orders chosen on quarters up to 2017-12-31). Measured 2026-12-07:
+
+  | Model | MAE | Median |
+  |---|---|---|
+  | SARIMAX (R5) | 0.1183 | 0.0670 |
+  | SARIMAX, univariate order | 0.1065 | 0.0614 |
+  | ARIMA, frozen order | 0.0952 | 0.0589 |
+  | Seasonal naive | 0.1570 | 0.0985 |
+  | Seasonal naive with growth | 0.1022 | 0.0502 |
+
+  - The order searched without the regressors is better outside the test
+    rows too: SARIMAX on it beats R5's by 10 % (one-sided HLN-DM
+    p = 0.001).
+  - The regressors make the forecast worse: SARIMAX on the univariate order
+    is 12 % behind the same order without them, better on 7 of 60
+    companies (one-sided p that it is better: 0.92). This window holds
+    2020's GDP swings, where macro data had the most to offer.
+  - Neither result changes the decision above: both models are scored in
+    the full run and reported as stated.
+- **Rejected: replacing R5's search.** It is what the test rows favour,
+  hence the one change they cannot justify.
+- **Rejected: AutoARIMA as the reference.** It also searches its order at
+  every origin, a second difference from SARIMAX on the univariate order.

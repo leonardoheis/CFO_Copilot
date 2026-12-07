@@ -1,12 +1,13 @@
 # Plan — NB03 statistical models
 
 Spec: `docs/specs/nb03-statistical-models.md` (decisions N1–N5 accepted
-2026-11-19, N6 2026-12-02, N7 2026-12-06). Master plan: NB03, D5
+2026-11-19, N6 2026-12-02, N7 2026-12-06, N8 2026-12-07). Master plan: NB03, D5
 exception, D26.
 
 **Status: step 0 done (2026-12-01); Phase 1 steps 1–3 done (2026-12-02),
 step 4 and Checkpoint 1 done (2026-12-03); Phase 2 steps 5 and 6 done
-(2026-12-04), step 7 done (2026-12-06); next, Checkpoint 2.**
+(2026-12-04), step 7 done (2026-12-06), Checkpoint 2 done (2026-12-07);
+next, step 7b (spec N8), then Phase 3.**
 
 ## Before starting
 
@@ -275,6 +276,67 @@ h = 1, Protocol A: MAE against seasonal naive and with growth, the HLN-DM
 p-value, and the order distribution. This is the exit criterion on one target,
 early.
 
+- *Done 2026-12-07* (notebook section 2). Orders chosen on the quarters up to
+  2017-12-31; 956 rows, no missing predictions; 64 s, order search included.
+  Checkpoint 1 reran with the same MAEs and rows.
+
+  | Against | SARIMAX MAE | Baseline MAE | Change | p, one-sided (two-sided) | Beats |
+  |---|---|---|---|---|---|
+  | Seasonal naive (R8) | 0.0812 | 0.0906 | −10.4 % | 0.026 (0.052) | yes |
+  | Seasonal naive with growth | 0.0812 | 0.0574 | +41.5 % | 1.000 | no |
+
+  - R8 is met on revenue, but only on the one-sided test. SARIMAX is the
+    worst of the four models: ETS 0.0495, AutoARIMA 0.0504, Theta 0.0522.
+  - The loss to seasonal naive with growth is broad: it wins on 20 of 60
+    companies, 39 % of the rows and 1 of 16 origins; median error 0.049
+    against 0.030. GE has the 8 largest errors (forecasts about 1.3 log
+    points too high); without GE the MAE is 0.070.
+  - By sector against seasonal naive: Industrials +44 % (GE),
+    Consumer Cyclical +2 %, the other seven better (Energy −44 %).
+  - Orders: 37 distinct over 60 companies; the random walk (0,1,0) is the
+    most common, on 10.
+  - statsmodels cross-check (N7) on all 956 forecasts: distance from
+    statsforecast's a median 0.8 % of the window's range, 90th percentile
+    9 %, largest 39 %. Full histories agree more closely than N7's short
+    windows (median 4 to 8 %).
+  - **Attribution of the gap to AutoARIMA** (scratch run, 2026-12-07).
+    Each variant changes one thing; the test rows are scored, so this is
+    R8's evidence only, not a basis for changing the model.
+
+    | Variant | MAE | Median | Without GE |
+    |---|---|---|---|
+    | A: SARIMAX (order searched with regressors, frozen; regressors in refits) | 0.0812 | 0.0494 | 0.0695 |
+    | B: A's order, refit without regressors | 0.0810 | 0.0459 | 0.0669 |
+    | D: order searched without regressors, frozen | 0.0587 | 0.0361 | 0.0578 |
+    | C: AutoARIMA, searched at every origin | 0.0504 | 0.0314 | 0.0491 |
+
+    - Regressors in the refit (A → B): nothing pooled; B wins on 42 of 60
+      companies and its median is 7 % lower.
+    - Searching the order with the regressors (B → D): about 72 % of the
+      gap. Only 18 of 60 orders match; GE's error falls from 0.91 to 0.11.
+      Consistent with N7's known limit: AICc drops the difference or the
+      constant and the regressors carry the level.
+    - Freezing the order at 2017-12-31 (D → C): about 27 % of the gap; C
+      wins on 36 of 60 companies.
+  - *Decided 2026-12-07 (spec N8):* R5 stays the registered SARIMAX; two
+    models are added beside it, SARIMAX on the univariate order and its
+    reference, the same order without regressors (step 7b). The
+    calibration-origin check is in N8.
+
+7b. **N8's two models.** `StatisticalModel` gains a SARIMAX on the
+    univariate order and an ARIMA on the same frozen order. `OrderSelection`
+    searches with or without the regressors; the refits add them for the two
+    SARIMAX models only. Both are scored wherever SARIMAX is (R4, A1).
+    - *Tests:* the univariate search reads no regressor (scrambling them
+      changes no order); the frozen-order ARIMA reads no regressor
+      (scrambling them changes no forecast); SARIMAX on the univariate order
+      reads the origin's macro values at every horizon; the three
+      frozen-order models require orders and the others refuse them.
+    - *Done 2026-12-07, calibration-origin check* (scratch run, spec N8):
+      on revenue at h = 1, 2019-Q2 to 2022-Q1, the univariate order beats
+      R5's by 10 % (p = 0.001), and adding the regressors to it costs 12 %
+      (better on 7 of 60 companies).
+
 ### Phase 3 — Full run, reports and records
 
 8. **Minimum viable H** (`viability.py`, R7). From pooled Protocol B tables
@@ -298,7 +360,9 @@ early.
     - Missing predictions per model, target, protocol and H (A2).
     - Exit table (R8, A5): SARIMAX against seasonal naive at h = 1, Protocol
       A, per target, with the verdict; where SARIMAX loses, its error by
-      sector and the selected orders.
+      sector and the selected orders. N8's two models beside it, with the
+      regressors' contribution (SARIMAX on the univariate order against
+      the frozen-order ARIMA); the verdict stays R5's SARIMAX's.
     - Minimum viable H per model and target (R7, A6).
     - Iterated models' error growth with h against the baselines' (N5, "to
       check").
