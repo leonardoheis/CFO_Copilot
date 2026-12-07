@@ -8,7 +8,9 @@ SEASONAL_NAIVE_MAE = 0.10
 HORIZON_WITH_MISSING = 3
 
 
-def pooled(mae: dict[int, float], missing: dict[int, int] | None = None) -> pd.DataFrame:
+def pooled(
+    mae: dict[int, float], missing: dict[int, int] | None = None
+) -> pd.DataFrame:
     """A pooled Protocol B table: one row per history and horizon.
 
     Returns:
@@ -20,7 +22,9 @@ def pooled(mae: dict[int, float], missing: dict[int, int] | None = None) -> pd.D
         {
             "history": history,
             "horizon": horizon,
-            "missing": missing.get(history, 0) if horizon == HORIZON_WITH_MISSING else 0,
+            "missing": missing.get(history, 0)
+            if horizon == HORIZON_WITH_MISSING
+            else 0,
             "mae": value,
         }
         for history, value in mae.items()
@@ -38,7 +42,7 @@ def test_the_smallest_history_matching_seasonal_naive_at_every_horizon_is_viable
 
     viable = minimum_viable_history(model, SEASONAL_NAIVE, histories=HISTORIES)
 
-    assert viable == 12
+    assert viable == HISTORIES[1]
 
 
 def test_one_horizon_worse_than_seasonal_naive_disqualifies_a_history() -> None:
@@ -47,7 +51,7 @@ def test_one_horizon_worse_than_seasonal_naive_disqualifies_a_history() -> None:
 
     viable = minimum_viable_history(model, SEASONAL_NAIVE, histories=HISTORIES)
 
-    assert viable == 12
+    assert viable == HISTORIES[1]
 
 
 def test_a_missing_prediction_at_one_horizon_disqualifies_a_history() -> None:
@@ -55,7 +59,7 @@ def test_a_missing_prediction_at_one_horizon_disqualifies_a_history() -> None:
 
     viable = minimum_viable_history(model, SEASONAL_NAIVE, histories=HISTORIES)
 
-    assert viable == 12
+    assert viable == HISTORIES[1]
 
 
 def test_a_history_without_scores_is_not_viable() -> None:
@@ -63,7 +67,7 @@ def test_a_history_without_scores_is_not_viable() -> None:
 
     viable = minimum_viable_history(model, SEASONAL_NAIVE, histories=HISTORIES)
 
-    assert viable == 12
+    assert viable == HISTORIES[1]
 
 
 def test_a_history_without_seasonal_naive_scores_is_not_viable() -> None:
@@ -72,7 +76,7 @@ def test_a_history_without_seasonal_naive_scores_is_not_viable() -> None:
 
     viable = minimum_viable_history(model, seasonal_naive, histories=HISTORIES)
 
-    assert viable == 12
+    assert viable == HISTORIES[1]
 
 
 def test_a_horizon_without_scores_disqualifies_a_history() -> None:
@@ -81,7 +85,7 @@ def test_a_horizon_without_scores_disqualifies_a_history() -> None:
 
     viable = minimum_viable_history(model, SEASONAL_NAIVE, histories=HISTORIES)
 
-    assert viable == 12
+    assert viable == HISTORIES[1]
 
 
 def test_no_viable_history_is_none() -> None:

@@ -76,15 +76,16 @@ def panels() -> dict[str, pd.DataFrame]:
     }
 
 
+@pytest.mark.parametrize("model", [StatisticalModel.ETS, StatisticalModel.AUTOARIMA])
 @pytest.mark.parametrize("horizon", [1, 4])
 def test_y_hat_is_the_arm_target_of_the_forecast_level(
-    panels: dict[str, pd.DataFrame], horizon: int
+    panels: dict[str, pd.DataFrame], model: StatisticalModel, horizon: int
 ) -> None:
     task = ForecastTask(variable=REVENUE, arm=TargetArm.LOG_DIFF4, horizon=horizon)
-    ets = StatisticalForecaster(StatisticalModel.ETS, panels=panels, task=task)
+    forecaster = StatisticalForecaster(model, panels=panels, task=task)
     test = pd.DataFrame({"ticker": list(panels), "origin_date": ORIGIN})
 
-    y_hat = ets.fit(pd.DataFrame()).predict(test)["y_hat"]
+    y_hat = forecaster.fit(pd.DataFrame()).predict(test)["y_hat"]
 
     transformer = TargetTransformer(arm=task.arm, horizon=horizon)
     actual = [
@@ -450,3 +451,68 @@ def test_a_non_finite_forecast_is_a_missing_prediction(
     y_hat = sarimax.predict(test)["y_hat"]
 
     assert y_hat.isna().all()
+
+
+@pytest.mark.parametrize("model", [StatisticalModel.ETS, StatisticalModel.AUTOARIMA])
+def test_a_final_fit_forecasts_the_quarter_after_the_last_reported_one(
+    panels: dict[str, pd.DataFrame], model: StatisticalModel
+) -> None:
+    task = ForecastTask(variable=REVENUE, arm=TargetArm.LOG_DIFF4, horizon=1)
+    forecaster = StatisticalForecaster(model, panels=panels, task=task)
+
+    fits = cast("dict[str, ARIMA]", forecaster.final_fits())
+
+    assert fits.keys() == panels.keys()
+    # Exact seasonal growth: next quarter = a year earlier times a year's growth.
+    next_quarter = [
+        panel[REVENUE].iloc[-4] ** 2 / panel[REVENUE].iloc[-8]
+        for panel in panels.values()
+    ]
+    forecast = [np.exp(fits[ticker].predict(h=1)["mean"][0]) for ticker in panels]
+    np.testing.assert_allclose(forecast, next_quarter, rtol=1e-3)
+
+
+@pytest.mark.parametrize(
+    ("model", "regressors"),
+    [
+        (StatisticalModel.SARIMAX, len(SARIMAX_REGRESSORS)),
+        (StatisticalModel.SARIMAX_UNIVARIATE_ORDER, len(SARIMAX_REGRESSORS)),
+        (StatisticalModel.ARIMA_FROZEN_ORDER, 0),
+    ],
+)
+def test_a_frozen_order_final_fit_refits_the_selected_order(
+    panels: dict[str, pd.DataFrame], model: StatisticalModel, regressors: int
+) -> None:
+    orders = OrderSelection(panels, selection_origin=SELECTION_ORIGIN)
+    forecaster = StatisticalForecaster(
+        model,
+        panels=panels,
+        task=ForecastTask(variable=REVENUE, arm=TargetArm.LOG_DIFF4, horizon=1),
+        orders=orders,
+    )
+
+    fits = cast("dict[str, ARIMA]", forecaster.final_fits())
+
+    assert fits.keys() == panels.keys()
+    for ticker, fit in fits.items():
+        selected = orders.order(ticker, model=model, variable=REVENUE, history=None)
+        p, q, seasonal_p, seasonal_q, _, d, seasonal_d = fit.model_["arma"]
+        assert (p, d, q) == selected.order
+        assert (seasonal_p, seasonal_d, seasonal_q) == selected.seasonal_order
+        assert sum(name.startswith("ex_") for name in fit.model_["coef"]) == regressors
+
+
+def test_a_company_too_short_to_fit_has_no_final_fit(
+    panels: dict[str, pd.DataFrame],
+) -> None:
+    listed_late = panels["CCC"]
+    # Six reported quarters, one fewer than ETS fits on.
+    listed_late[REVENUE] = listed_late[REVENUE].where(
+        listed_late["date"].ge(QUARTERS[-6])
+    )
+    task = ForecastTask(variable=REVENUE, arm=TargetArm.LOG_DIFF4, horizon=1)
+    ets = StatisticalForecaster(StatisticalModel.ETS, panels=panels, task=task)
+
+    fits = ets.final_fits()
+
+    assert fits.keys() == {"AAA", "BBB"}

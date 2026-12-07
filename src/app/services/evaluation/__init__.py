@@ -1,4 +1,5 @@
 from .baselines import Baseline, BaselineForecaster, baseline_levels
+from .comparison import SIGNIFICANCE_LEVEL, ErrorComparison, compare_errors
 from .conformal import jackknife_half_widths, rolling_half_widths
 from .exceptions import (
     EvaluationError,
@@ -34,6 +35,7 @@ from .models import (
     PointMetrics,
     RunProvenance,
 )
+from .reporting import RunLog, log_evaluation_run, metric_tables
 from .scale import (
     credibility_weighted_scale,
     on_error_scale,
@@ -47,12 +49,15 @@ from .splits import (
     protocol_b_splits,
     truncate_history,
 )
+from .sweep import TaskForecaster, evaluate_horizons
 from .viability import minimum_viable_history
 
 __all__ = [
+    "SIGNIFICANCE_LEVEL",
     "Baseline",
     "BaselineForecaster",
     "DieboldMarianoTest",
+    "ErrorComparison",
     "Evaluation",
     "EvaluationError",
     "EvaluationHarness",
@@ -65,23 +70,29 @@ __all__ = [
     "IntervalMetrics",
     "PointMetricTables",
     "PointMetrics",
+    "RunLog",
     "RunProvenance",
     "Split",
+    "TaskForecaster",
     "TooFewOriginsError",
     "UndefinedMetricError",
     "baseline_levels",
     "check_held_out",
     "check_no_look_ahead",
+    "compare_errors",
     "coverage_reliability_figure",
     "credibility_weighted_scale",
     "diebold_mariano",
     "error_by_history_figure",
+    "evaluate_horizons",
     "in_sample_scale",
     "interval_metric_tables",
     "interval_metrics",
     "jackknife_half_widths",
+    "log_evaluation_run",
     "mae_by_sector_figure",
     "mape",
+    "metric_tables",
     "minimum_viable_history",
     "on_error_scale",
     "point_metric_tables",

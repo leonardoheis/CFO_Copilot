@@ -4,6 +4,7 @@ from typing import Self
 
 import numpy as np
 import pandas as pd
+from joblib import Parallel, delayed, effective_n_jobs
 from statsforecast import StatsForecast
 
 from app.domain import TargetVariable
@@ -18,11 +19,13 @@ from app.services.statistical.models import (
     FIT_JOBS,
     MINIMUM_FIT_QUARTERS,
     StatisticalModel,
+    StatsforecastModel,
     statsforecast_model,
 )
 from app.services.statistical.sarimax import (
     REGRESSOR_USE,
     OrderSelection,
+    RegressionWindow,
     lagged_regressors,
     regression_window,
 )
@@ -33,6 +36,29 @@ from app.services.statistical.series import fitting_series
 type FitLevels = dict[
     tuple[TargetVariable, pd.Timestamp, int | None, int | None], pd.Series
 ]
+
+
+def _refit_window(
+    panel: pd.DataFrame,
+    *,
+    model: StatisticalModel,
+    task: ForecastTask,
+    origin: pd.Timestamp,
+    history: int | None,
+) -> RegressionWindow:
+    if REGRESSOR_USE[model].in_refits:
+        return regression_window(
+            panel,
+            variable=task.variable,
+            origin=origin,
+            history=history,
+            horizon=task.horizon,
+        )
+    series = fitting_series(
+        panel, variable=task.variable, origin=origin, history=history
+    ).series
+    # statsforecast fits a zero-column X as no regressors at all.
+    return RegressionWindow(series, pd.DataFrame(index=series.index))
 
 
 class StatisticalForecaster:
@@ -110,20 +136,13 @@ class StatisticalForecaster:
         target_quarter = origin + pd.offsets.QuarterEnd(horizon)
         levels = []
         for ticker, panel in self._panels.items():
-            if REGRESSOR_USE[self._model].in_refits:
-                series, regressors = regression_window(
-                    panel,
-                    variable=variable,
-                    origin=origin,
-                    history=history,
-                    horizon=horizon,
-                )
-            else:
-                series = fitting_series(
-                    panel, variable=variable, origin=origin, history=history
-                ).series
-                # statsforecast fits a zero-column X as no regressors at all.
-                regressors = pd.DataFrame(index=series.index)
+            series, regressors = _refit_window(
+                panel,
+                model=self._model,
+                task=self._task,
+                origin=origin,
+                history=history,
+            )
             if len(series) < MINIMUM_FIT_QUARTERS[self._model]:
                 continue
             # From the last reported quarter, which may precede the origin.
@@ -162,16 +181,55 @@ class StatisticalForecaster:
         ]
         if not fittable:
             return pd.Series(dtype=float)
-        fitted = pd.concat(fittable)
         model = statsforecast_model(
             self._model, target_family(variable), history=history
         )
+        workers = min(effective_n_jobs(FIT_JOBS[self._model]), len(fittable))
         # A target is defined only if its reference quarter, origin + h - 4, is
         # reported, so four steps from the last reported quarter reach origin + h.
-        forecasts = StatsForecast(
-            models=[model], freq="QE", n_jobs=FIT_JOBS[self._model]
-        ).forecast(df=fitted, h=MAX_HORIZON)
+        forecasts: pd.DataFrame = pd.concat(
+            Parallel(n_jobs=workers)(
+                delayed(StatsForecast(models=[model], freq="QE").forecast)(
+                    df=pd.concat(fittable[worker::workers]), h=MAX_HORIZON
+                )
+                for worker in range(workers)
+            )
+        )
         return forecasts.set_index(["unique_id", "ds"])[model.alias]
+
+    def final_fits(self) -> dict[str, StatsforecastModel]:
+        """Fit every company on all its reported quarters, for the model store (R9).
+
+        Returns:
+            The fitted model per ticker; a company too short to fit has none.
+        """
+        variable = self._task.variable
+        fits: dict[str, StatsforecastModel] = {}
+        for ticker, panel in self._panels.items():
+            last_quarter = panel["date"].iloc[-1]
+            if self._orders is None:
+                series = fitting_series(
+                    panel, variable=variable, origin=last_quarter
+                ).series
+                regressors = None
+                model = statsforecast_model(self._model, target_family(variable))
+            else:
+                series, regressors = _refit_window(
+                    panel,
+                    model=self._model,
+                    task=self._task,
+                    origin=last_quarter,
+                    history=None,
+                )
+                model = self._orders.order(
+                    ticker, model=self._model, variable=variable, history=None
+                ).arima()
+            if len(series) >= MINIMUM_FIT_QUARTERS[self._model]:
+                fits[ticker] = model.fit(
+                    series.to_numpy(),
+                    X=None if regressors is None else regressors.to_numpy(),
+                )
+        return fits
 
     def fit(self, _train: pd.DataFrame, /) -> Self:
         """Learn nothing: each company is fitted on its own series in ``predict``.

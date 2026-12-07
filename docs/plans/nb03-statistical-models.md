@@ -8,7 +8,8 @@ exception, D26.
 step 4 and Checkpoint 1 done (2026-12-03); Phase 2 steps 5 and 6 done
 (2026-12-04), step 7 done (2026-12-06), Checkpoint 2 done (2026-12-07);
 step 7b done (2026-12-07, spec N8); Phase 3 steps 8 and 9 done
-(2026-12-07); next, step 10.**
+(2026-12-07); step 10's code and cells written (2026-12-07), next the
+author's smoke run.**
 
 ## Before starting
 
@@ -49,6 +50,8 @@ Also:
   `models/trained/<notebook>/model_{family}_{variable}_h{h}.joblib` under
   `Settings.LOCAL_MODELS_DIRECTORY` (R9; local-models plan, step 5). Container
   provider `model_store`.
+- `src/app/data/sweep_store.py`: `SweepStore`, which saves each finished piece
+  of a long run and loads it on a rerun, so an interrupted full run resumes.
 
 ### How the forecaster meets the harness
 
@@ -398,10 +401,11 @@ early.
        (a mutant without `trained/` fails it).
      - Step 8's `viability.py` moved to `services/evaluation/`, where this
        plan's layout puts it for NB04–NB07.
-10. **Notebook** `03_statistical_models.ipynb`, replacing the TODO cells:
+10. **Notebook** `03_statistical_models.ipynb`, replacing the TODO cells
+    (the checkpoints now in `03a_statistical_checkpoints.ipynb`):
     - Setup: frozen inputs, provenance, kernel-freshness check (as NB02).
     - Filled quarters per company (R3).
-    - The full run: 4 models × 4 targets × h = 1 to 4 × both protocols; twice,
+    - The full run: 6 models × 4 targets × h = 1 to 4 × both protocols; twice,
       with new forecasters; `assert_frame_equal` on the records (A4).
     - Missing predictions per model, target, protocol and H (A2).
     - Exit table (R8, A5): SARIMAX against seasonal naive at h = 1, Protocol
@@ -417,6 +421,55 @@ early.
     - W&B: one run per target and protocol, `nb03-statistical-{variable}-{A|B}`,
       with the NB02 tables and figures; final fits saved by the model store
       and logged as `model_{family}_{variable}_h{h}` artifacts (R9).
+    - *Written 2026-12-07; the author's smoke run is next.* The full run is
+      hours of fitting, so a mistake found late must not cost all of it:
+      - `SweepStore` (`src/app/data/sweep_store.py`) saves each piece, one
+        model on one target, as it finishes, under
+        `data/sweeps/nb03/{smoke|full}-{commit}/run{1,2}/`, and loads it on a
+        rerun. A piece is renamed into place only once written whole.
+        *Tests:* a finished piece is read back, not rerun; pieces are kept
+        apart by name; a piece that fails to save is rerun. Red on the
+        stub, which always ran; mutants writing in place and ignoring the
+        name fail them.
+      - AutoARIMA fits each origin's companies on joblib's worker pool,
+        which starts once and is reused: 6 s per origin against 18–22 s with
+        StatsForecast's own pool, which restarts every call (12 s). ETS and
+        Theta stay in one process. The frozen-order refits take 0.64 s per
+        origin for 60 companies, so they stay serial. *Test:* AutoARIMA added
+        to the arm-target test, a characterization test that passed before
+        the change; a mutant giving every worker the same companies fails it.
+      - `StatisticalForecaster.final_fits()`: every company fitted at its
+        last reported quarter (R9). *Tests:* ETS's and AutoARIMA's final
+        fits forecast the next quarter of exact seasonal growth; the
+        frozen-order models refit the selected order, with the regressors
+        their refits read; a company too short has none. Red on a stub
+        returning nothing; mutants fitting a quarter short, dropping the
+        regressors, or searching afresh fail them.
+      - `WandbRun.log_model`, an artifact of type "model".
+      - In `services/evaluation/`, so the notebook keeps thin cells and
+        NB04–NB07 reuse them:
+        - `evaluate_horizons` (`sweep.py`) yields Protocol A's evaluation,
+          then Protocol B's, at each horizon, from one forecaster's copies;
+          `BaselineForecaster.for_task` lets seasonal naive run through it.
+        - `compare_errors` (`comparison.py`): both pooled MAEs and the HLN
+          Diebold–Mariano test, one-sided for the first model, as
+          `ErrorComparison` (R8). statsmodels' test is two-sided only, so
+          the one-sided p is scipy's Student's t at the same degrees of
+          freedom. *Tests:* half the two-sided p when the model errs less;
+          a mutant ignoring significance and one taking the wrong tail fail.
+        - `metric_tables` and `log_evaluation_run` (`reporting.py`): NB02's
+          labelled tables and W&B figures, which pylint found repeated.
+      - The checkpoints moved, outputs intact, to
+        `03a_statistical_checkpoints.ipynb`: together with the full run, the
+        notebook exceeded pylint's 600 lines (decided with the author).
+      - `SMOKE = True` runs three companies of one sector on revenue, all six
+        models, and stops before the results store, W&B and the model
+        store. It times each model and estimates the full run. A dry run of
+        the cells as a script (scratch folders, W&B offline) estimated at
+        most 4.5 h per run; AutoARIMA's share is overestimated.
+      - A4's second run covers every target (`REPEATED_VARIABLES`, decided
+        with the author 2026-12-07): the signed targets take another code
+        path (additive ETS, revenue-scaled arm).
 11. **Thesis** (`docs/plans/thesis-update.md`, a new round). After the
     author's run of step 10:
     - Metodología: a section on NB03 after `sec:arnes`. The four models, the

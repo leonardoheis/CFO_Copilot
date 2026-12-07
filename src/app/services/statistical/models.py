@@ -33,10 +33,11 @@ MINIMUM_FIT_QUARTERS: Final = {
     StatisticalModel.ARIMA_FROZEN_ORDER: 1,
 }
 
-# Worker processes per StatsForecast call (Checkpoint 1). Each call starts its
-# own pool: for ETS and Theta that costs more than it saves (13 s per origin
-# against 2 s in one process); AutoARIMA's search gains (17 s against 21 s).
-# SARIMAX refits each company's own order, outside StatsForecast.
+# Worker processes per origin's fit (Checkpoint 1). ETS and Theta take 2 s and
+# 0.2 s per origin in one process, less than a pool saves. AutoARIMA takes 26 s
+# in one process and 6 s on joblib's pool, which starts once and is reused
+# (2026-12-07); a StatsForecast pool restarts each call, costing 12 s of it.
+# The frozen-order models refit each company's own order, outside StatsForecast.
 FIT_JOBS: Final = {
     StatisticalModel.ETS: 1,
     StatisticalModel.THETA: 1,

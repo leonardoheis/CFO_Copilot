@@ -15,6 +15,7 @@ from app.data.provenance import (
 )
 from app.data.report_store import ReportStore
 from app.data.results_store import ResultsStore
+from app.data.sweep_store import SweepStore
 
 __all__ = [
     "CODE_LOADED_AT",
@@ -25,6 +26,7 @@ __all__ = [
     "PanelStore",
     "ReportStore",
     "ResultsStore",
+    "SweepStore",
     "add_flags",
     "build_panel_skeleton",
     "consolidate_panels",

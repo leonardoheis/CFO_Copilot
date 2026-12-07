@@ -160,6 +160,18 @@ def test_dataset_is_logged_as_an_artifact(wandb: _FakeWandb, tmp_path: Path) -> 
     assert logged == [("features_h1", "dataset", [str(path)])]
 
 
+def test_a_model_is_logged_as_a_model_artifact(
+    wandb: _FakeWandb, tmp_path: Path
+) -> None:
+    path = tmp_path / "model_ets_revenue_h1.joblib"
+
+    with _tracker(tmp_path).start_run("r", CONFIG, job_type="evaluation") as tracked:
+        tracked.log_model("model_ets_revenue_h1", path)
+
+    logged = [(a.name, a.type, a.files) for a in wandb.run.artifacts]
+    assert logged == [("model_ets_revenue_h1", "model", [str(path)])]
+
+
 def test_online_without_key_fails_before_any_run(
     wandb: _FakeWandb, tmp_path: Path
 ) -> None:

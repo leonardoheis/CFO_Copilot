@@ -59,7 +59,13 @@ class WandbRun:
         self._run.log({name: self._wandb.Html(path.read_text(encoding="utf-8"))})
 
     def log_dataset(self, name: str, path: Path) -> None:
-        artifact = self._wandb.Artifact(name, type="dataset")
+        self._log_artifact(name, path, kind="dataset")
+
+    def log_model(self, name: str, path: Path) -> None:
+        self._log_artifact(name, path, kind="model")
+
+    def _log_artifact(self, name: str, path: Path, *, kind: str) -> None:
+        artifact = self._wandb.Artifact(name, type=kind)
         artifact.add_file(str(path))
         self._run.log_artifact(artifact)
 
