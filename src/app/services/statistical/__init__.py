@@ -8,7 +8,6 @@ from .sarimax import (
     regression_window,
 )
 from .series import FittingSeries, fitting_series
-from .viability import minimum_viable_history
 
 __all__ = [
     "SARIMAX_REGRESSORS",
@@ -20,7 +19,6 @@ __all__ = [
     "StatsforecastModel",
     "fitting_series",
     "lagged_regressors",
-    "minimum_viable_history",
     "regression_window",
     "statsforecast_model",
 ]

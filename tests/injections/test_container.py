@@ -1,6 +1,7 @@
 import pandas as pd
 
 from app.data import FeatureStore, IngestionDefects
+from app.domain import TargetVariable
 from app.injections import Container
 from app.services.diagnostics import (
     DecisionTableBuilder,
@@ -44,6 +45,23 @@ def test_feature_store_lives_under_the_data_directory() -> None:
     assert (
         store.path_for("revenue_usd_m", 1)
         == Settings.DATA_DIRECTORY / "features" / "features_revenue_usd_m_h1.parquet"
+    )
+
+
+def test_trained_models_live_under_the_local_models_directory() -> None:
+    store = Container().model_store()
+
+    assert (
+        store.path_for(
+            notebook="nb03",
+            family="ets",
+            variable=TargetVariable.REVENUE,
+            horizon=1,
+        )
+        == Settings.LOCAL_MODELS_DIRECTORY
+        / "trained"
+        / "nb03"
+        / "model_ets_revenue_h1.joblib"
     )
 
 

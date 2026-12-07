@@ -1,6 +1,6 @@
 import pandas as pd
 
-from app.services.statistical import minimum_viable_history
+from app.services.evaluation import minimum_viable_history
 
 HISTORIES = (8, 12, 20, 40)
 HORIZONS = (1, 2, 3, 4)

@@ -47,6 +47,7 @@ from .splits import (
     protocol_b_splits,
     truncate_history,
 )
+from .viability import minimum_viable_history
 
 __all__ = [
     "Baseline",
@@ -81,6 +82,7 @@ __all__ = [
     "jackknife_half_widths",
     "mae_by_sector_figure",
     "mape",
+    "minimum_viable_history",
     "on_error_scale",
     "point_metric_tables",
     "point_metrics",

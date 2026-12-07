@@ -4,6 +4,7 @@ from fredapi import Fred
 from app.data.companies import CompanyRegistry
 from app.data.feature_store import FeatureStore
 from app.data.ingestion_defects import load_ingestion_defects
+from app.data.model_store import ModelStore
 from app.data.panel_store import PanelStore
 from app.data.report_store import ReportStore
 from app.data.results_store import ResultsStore
@@ -156,4 +157,7 @@ class Container(containers.DeclarativeContainer):
     )
     results_store = providers.Factory(
         ResultsStore, directory=Settings.DATA_DIRECTORY / "results"
+    )
+    model_store = providers.Factory(
+        ModelStore, directory=Settings.LOCAL_MODELS_DIRECTORY / "trained"
     )

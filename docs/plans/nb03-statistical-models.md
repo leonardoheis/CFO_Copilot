@@ -7,8 +7,8 @@ exception, D26.
 **Status: step 0 done (2026-12-01); Phase 1 steps 1–3 done (2026-12-02),
 step 4 and Checkpoint 1 done (2026-12-03); Phase 2 steps 5 and 6 done
 (2026-12-04), step 7 done (2026-12-06), Checkpoint 2 done (2026-12-07);
-step 7b done (2026-12-07, spec N8); Phase 3 step 8 done (2026-12-07);
-next, step 9.**
+step 7b done (2026-12-07, spec N8); Phase 3 steps 8 and 9 done
+(2026-12-07); next, step 10.**
 
 ## Before starting
 
@@ -387,6 +387,17 @@ early.
    master plan's rule.
    - *Test:* a save-and-load round trip under a temporary
      `LOCAL_MODELS_DIRECTORY` (local-models plan, step 5).
+   - *Done 2026-12-07:* `ModelStore` in `src/app/data/model_store.py`
+     (`save`, `load`, `path_for`), container provider `model_store` under
+     `LOCAL_MODELS_DIRECTORY / "trained"`.
+     - The variable in the name drops `_usd_m`, as W&B's run names do
+       (`tracking.run_name`): `model_ets_revenue_h1.joblib`.
+     - *Tests:* fitted statsforecast models saved per ticker load back and
+       forecast the same; the file has the master plan's name (red: the
+       stub saved nothing); the container's store lives under the setting
+       (a mutant without `trained/` fails it).
+     - Step 8's `viability.py` moved to `services/evaluation/`, where this
+       plan's layout puts it for NB04–NB07.
 10. **Notebook** `03_statistical_models.ipynb`, replacing the TODO cells:
     - Setup: frozen inputs, provenance, kernel-freshness check (as NB02).
     - Filled quarters per company (R3).
