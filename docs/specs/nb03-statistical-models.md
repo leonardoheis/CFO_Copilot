@@ -384,17 +384,28 @@ Accepted 2026-12-06.
   about 10 times slower (351 ms per refit), and a second ARIMA
   implementation beside AutoARIMA's. skforecast's `Arima` (a numba port,
   0.27.0) adds three dependencies and was not measured.
-- **Known limit, open: forecasts far outside the window.** Share of ML
-  refits whose forecast lies more than 10 times the series' range from its
-  last quarter, by H: 8, 2.5 %; 12, 20 and 40, 0.1 % or less; full history,
-  none (1 of 32,636 beyond twice the range). In 99.2 % of them a regressor
-  at the forecast quarters lies outside its range in the fitted window, and
-  CSS-ML gives the same forecast on 848 of the 886. The model causes them,
-  not the estimator: on 8 quarters, three regressor coefficients plus the
-  ARMA terms leave AICc to drop the constant (233 of the 1,200 orders are
-  undifferenced without one, 68 % of them at H = 8), and the regressors
-  then carry the level. To decide before Checkpoint 2: report it through
-  R7 (SARIMAX not viable at short H, as N6 does for AutoARIMA), or keep the
-  constant whenever an order has no difference.
+- **Known limit: forecasts far outside the window** (accepted 2026-12-06).
+  Share of ML refits whose forecast lies more than 10 times the series'
+  range from its last quarter, by H: 8, 2.5 %; 12, 20 and 40, 0.1 % or
+  less; full history, none (1 of 32,636 beyond twice the range). In 99.2 %
+  of them a regressor at the forecast quarters lies outside its range in
+  the fitted window, and CSS-ML gives the same forecast on 848 of the 886:
+  the model causes them, not the estimator. A second cause: on short
+  windows AICc drops the constant (233 of the 1,200 orders are undifferenced
+  without one, 68 % of the orders at H = 8), and the regressors then carry
+  the level.
+  - *Decision:* AutoARIMA's terms are kept as chosen. Short-window SARIMAX
+    shows in R7 as "not viable" rather than being repaired, as N6 does for
+    AutoARIMA; with three regressors on 8 quarters this is N1's
+    parameter shortage, reported as a result.
+  - *Rejected: keep the constant whenever an order has no difference.*
+    Measured on the 233 orders it changes (31,688 refits): at H = 8, the
+    refits beyond 10 times the range fall from 2.5 % to 1.2 % and the
+    largest distance from 432 to 42; at H = 12 and 20 almost nothing
+    changes; at full history 4 refits pass 10 times instead of 1. It halves
+    the extremes without removing them, since extrapolated regressors
+    remain, and adds a rule on top of AutoARIMA's choice that the results
+    would have to defend. Chosen on this measurement, not on test-row MAE,
+    which would select on the test data.
 - **Revisit** when a statsforecast release includes `e501f7d`: CSS-ML would
   then fail with R's message instead of a crash; ML stays.

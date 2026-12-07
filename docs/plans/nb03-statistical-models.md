@@ -6,8 +6,7 @@ exception, D26.
 
 **Status: step 0 done (2026-12-01); Phase 1 steps 1–3 done (2026-12-02),
 step 4 and Checkpoint 1 done (2026-12-03); Phase 2 steps 5 and 6 done
-(2026-12-04), step 7 done (2026-12-06); next, N7's open limit, then
-Checkpoint 2.**
+(2026-12-04), step 7 done (2026-12-06); next, Checkpoint 2.**
 
 ## Before starting
 
@@ -266,8 +265,10 @@ Decide from the time whether the full run needs anything else before Phase 3.
      - Step 6's equivalence test now checks AutoARIMA's terms (`arma` and
        the coefficient names), not its estimates, since the refit's method
        differs.
-     - Open (spec N7): forecasts far outside the window at H = 8, to decide
-       before Checkpoint 2.
+     - Forecasts far outside the window, mostly at H = 8: AutoARIMA's
+       terms are kept, and R7 reports them (spec N7, decided 2026-12-06).
+       Keeping the constant on undifferenced orders was measured and
+       rejected: it halves the extremes at H = 8 without removing them.
 
 **Checkpoint 2 (the author runs the notebook).** SARIMAX on revenue at
 h = 1, Protocol A: MAE against seasonal naive and with growth, the HLN-DM
