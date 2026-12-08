@@ -8,8 +8,8 @@ exception, D26.
 step 4 and Checkpoint 1 done (2026-12-03); Phase 2 steps 5 and 6 done
 (2026-12-04), step 7 done (2026-12-06), Checkpoint 2 done (2026-12-07);
 step 7b done (2026-12-07, spec N8); Phase 3 steps 8 and 9 done
-(2026-12-07); step 10's code and cells written (2026-12-07), next the
-author's smoke run.**
+(2026-12-07); step 10 done (2026-12-08, results in
+`docs/notes/nb03-results-and-model-comparison.md`), next step 11.**
 
 ## Before starting
 
@@ -470,6 +470,12 @@ early.
       - A4's second run covers every target (`REPEATED_VARIABLES`, decided
         with the author 2026-12-07): the signed targets take another code
         path (additive ETS, revenue-scaled arm).
+    - *Done 2026-12-08:* run `run-d1f9…` at `f6280f8`, about 3 h 45 min per
+      run; A1, A2, A4, A7 pass. SARIMAX beats seasonal naive on revenue only
+      (p = 0.026); ETS is the best model. Results, the reasons R8 asks for,
+      and three failed maximum-likelihood fits that statsforecast returns
+      without raising (spec R6 does not catch them; open item): see
+      `docs/notes/nb03-results-and-model-comparison.md`.
 11. **Thesis** (`docs/plans/thesis-update.md`, a new round). After the
     author's run of step 10:
     - Metodología: a section on NB03 after `sec:arnes`. The four models, the
