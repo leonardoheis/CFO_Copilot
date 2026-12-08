@@ -43,10 +43,10 @@ def test_each_horizon_is_scored_under_protocol_a_then_every_history(
     ] == [
         scored
         for horizon in HORIZONS
-        for scored in [
+        for scored in (
             (horizon, "A", None),
             *((horizon, "B", history) for history in HISTORIES),
-        ]
+        )
     ]
 
 

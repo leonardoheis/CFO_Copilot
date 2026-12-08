@@ -65,14 +65,14 @@ def test_every_table_row_names_its_model_target_horizon_protocol_and_history(
     ]
     assert labels.to_numpy().tolist() == [
         ["seasonal_naive", REVENUE.value, 1, protocol, history]
-        for protocol, history in [
+        for protocol, history in (
             ("A", ""),
             ("B", "8"),
             ("B", "12"),
             ("B", "20"),
             ("B", "40"),
             ("B", "all"),
-        ]
+        )
     ]
 
 
