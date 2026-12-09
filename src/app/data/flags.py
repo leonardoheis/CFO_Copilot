@@ -70,7 +70,8 @@ def outlier_flag(
         A boolean series aligned to ``panel``; rows missing an input are False.
     """
     revenue = panel["revenue_usd_m"]
-    revenue_yoy_growth = np.log(revenue.where(revenue > 0)).diff(QUARTERS_PER_YEAR)
+    log_revenue = pd.Series(np.log(revenue.where(revenue > 0)), index=panel.index)
+    revenue_yoy_growth = log_revenue.diff(QUARTERS_PER_YEAR)
     inputs = (
         panel[_MARGIN_INPUTS].assign(revenue_yoy_growth=revenue_yoy_growth).dropna()
     )

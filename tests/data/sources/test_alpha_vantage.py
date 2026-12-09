@@ -12,7 +12,7 @@ from app.settings import Settings
 if TYPE_CHECKING:
     import pandas as pd
 
-SLEEP_TARGET = "app.data.sources.alpha_vantage.source.time.sleep"
+SLEEP_TARGET = "app.data.sources.alpha_vantage.source.sleep"
 GET_TARGET = "app.data.sources.alpha_vantage.source.requests.get"
 EXPECTED_HTTP_CALLS_AFTER_ONE_RETRY = 5
 
@@ -279,7 +279,7 @@ def test_throttle_waits_between_uncached_requests(
 
     monkeypatch.setattr(GET_TARGET, get)
     monkeypatch.setattr(
-        "app.data.sources.alpha_vantage.source.time.monotonic",
+        "app.data.sources.alpha_vantage.source.monotonic",
         lambda: clock["value"],
     )
 

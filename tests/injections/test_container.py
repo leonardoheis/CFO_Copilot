@@ -105,7 +105,6 @@ def test_the_default_feature_service_builds_every_group(
 
 
 def test_settings_built_once_are_shared_by_every_consumer() -> None:
-    # pylint: disable=unsubscriptable-object  # dependency-injector providers are compiled; pylint cannot see that kwargs is a dict
     container = Container()
     diagnostician = container.diagnostics_service.kwargs["diagnostician"]
 

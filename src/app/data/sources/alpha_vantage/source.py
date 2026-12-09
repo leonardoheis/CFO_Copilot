@@ -2,9 +2,9 @@
 
 import json
 import logging
-import time
 from datetime import date
 from pathlib import Path
+from time import monotonic, sleep
 from typing import Final, cast
 
 import pandas as pd
@@ -95,7 +95,7 @@ class AlphaVantageSource:
         for attempt in range(1, RATE_LIMIT_ATTEMPTS + 1):
             self._wait_for_rate_limit()
             typed_payload = self._get_json(function, ticker)
-            self._last_request_at = time.monotonic()
+            self._last_request_at = monotonic()
             rate_limit = _rate_limit_error(typed_payload)
             if rate_limit is None:
                 break
@@ -119,10 +119,10 @@ class AlphaVantageSource:
     def _wait_for_rate_limit(self) -> None:
         if self._last_request_at is None:
             return
-        elapsed = time.monotonic() - self._last_request_at
+        elapsed = monotonic() - self._last_request_at
         remaining = MIN_REQUEST_INTERVAL_SECONDS - elapsed
         if remaining > 0:
-            time.sleep(remaining)
+            sleep(remaining)
 
     def _get_json(self, function: str, ticker: str) -> JsonObject:
         try:
