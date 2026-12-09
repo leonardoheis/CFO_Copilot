@@ -109,6 +109,14 @@ class BaselineForecaster:
         """
         return copy(self)
 
+    def for_task(self, task: ForecastTask) -> "BaselineForecaster":
+        """Copy for another horizon or arm.
+
+        Returns:
+            A new forecaster of the same baseline scoring ``task``.
+        """
+        return BaselineForecaster(self._baseline, panels=self._panels, task=task)
+
     def _targets(self, history: int | None) -> pd.Series:
         if history not in self._targets_by_history:
             task = self._task

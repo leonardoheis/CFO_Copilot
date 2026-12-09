@@ -30,7 +30,6 @@ from tests.services.evaluation.conftest import (
 
 # Protocol B's histories: the settings' four, then all of it.
 HISTORIES = (8, 12, 20, 40, None)
-SEASON = np.tile([1.0, 1.2, 1.1, 1.3], 5)
 
 
 class RecordingForecaster(Forecaster):
@@ -72,29 +71,6 @@ class SilentOnOneCompany(Forecaster):
     ) -> pd.DataFrame:
         silent = test["ticker"] == self._ticker
         return pd.DataFrame({"y_hat": np.where(silent, np.nan, 0.0)}, index=test.index)
-
-
-@pytest.fixture
-def panels(request: pytest.FixtureRequest) -> dict[str, pd.DataFrame]:
-    # Steady year-over-year growth plus 1 % noise: seasonal naive with growth
-    # beats seasonal naive, which misses the whole year's growth.
-    season = getattr(request, "param", SEASON)
-    rng = np.random.default_rng(0)
-    return {
-        ticker: pd.DataFrame({
-            "ticker": ticker,
-            "sector": sector,
-            "date": QUARTERS,
-            REVENUE: 100.0
-            * season
-            * growth ** (np.arange(len(QUARTERS)) / 4)
-            * np.exp(rng.normal(0.0, 0.01, len(QUARTERS))),
-        })
-        for ticker, sector, growth in (
-            ("AAA", "Technology", 1.10),
-            ("BBB", "Energy", 1.05),
-        )
-    }
 
 
 @pytest.fixture

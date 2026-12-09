@@ -1,6 +1,7 @@
 import pandas as pd
 
 from app.data import FeatureStore, IngestionDefects
+from app.domain import TargetVariable
 from app.injections import Container
 from app.services.diagnostics import (
     DecisionTableBuilder,
@@ -47,6 +48,23 @@ def test_feature_store_lives_under_the_data_directory() -> None:
     )
 
 
+def test_trained_models_live_under_the_local_models_directory() -> None:
+    store = Container().model_store()
+
+    assert (
+        store.path_for(
+            notebook="nb03",
+            family="ets",
+            variable=TargetVariable.REVENUE,
+            horizon=1,
+        )
+        == Settings.LOCAL_MODELS_DIRECTORY
+        / "trained"
+        / "nb03"
+        / "model_ets_revenue_h1.joblib"
+    )
+
+
 def test_a_spec_override_builds_only_the_requested_groups(
     make_panel: PanelFactory,
 ) -> None:
@@ -87,7 +105,6 @@ def test_the_default_feature_service_builds_every_group(
 
 
 def test_settings_built_once_are_shared_by_every_consumer() -> None:
-    # pylint: disable=unsubscriptable-object  # dependency-injector providers are compiled; pylint cannot see that kwargs is a dict
     container = Container()
     diagnostician = container.diagnostics_service.kwargs["diagnostician"]
 

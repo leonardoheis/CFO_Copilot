@@ -34,7 +34,7 @@ def test_a_positive_column_changes_by_its_log() -> None:
 
     changes = yoy_changes(panel, ["revenue_usd_m"])
 
-    expected = np.log(panel["revenue_usd_m"]).diff(LAG)
+    expected = pd.Series(np.log(panel["revenue_usd_m"]), index=panel.index).diff(LAG)
     pd.testing.assert_series_equal(
         changes["revenue_usd_m"], expected, check_names=False
     )

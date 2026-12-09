@@ -4,7 +4,7 @@ build-backend = "uv_build"
 
 [project]
 name = "app"
-version = "0.11.0"
+version = "0.12.0"
 requires-python = "==3.12.*"
 dependencies = [
     "click>=8.1.0,<8.2",
@@ -24,6 +24,7 @@ dependencies = [
     "scikit-learn>=1.7.1",
     "scipy>=1.16.1",
     "seaborn>=0.13",
+    "statsforecast>=2.1.1",
     "statsmodels>=0.15.0",
     "streamlit>=1.48.0",
     "uvicorn[standard]==0.35.0",
@@ -96,7 +97,7 @@ format = "uv run --all-groups pre-commit run --all-files --verbose"
 check-coverage = "uv run coverage report --fail-under=80"
 # Quality gates: thresholds in config/quality-gates.yaml; tools are the pinned clones
 # beside this repository (docs/reviews/unclebob-quality-tools.md). Reports go to .metrics/.
-crap = ["test", "crap-report"]
+crap = ["test", "quality-gates"]
 # Full test run, then both gates + .metrics/quality-report.md; fails on a failing
 # test or a blocking gate. The commit hook runs it, so the report never reads
 # coverage from a partial run.
@@ -157,6 +158,12 @@ addopts = [
     "--cov-report=term-missing:skip-covered",
     "-vvv",
 ]
+filterwarnings = [
+    # statsforecast's sigma2, used only by its native intervals (out of scope,
+    # NB03 spec), divides by zero residual degrees of freedom on short windows.
+    # Point forecasts are unaffected; the AICc side is spec N6's known limit.
+    "ignore:divide by zero encountered in scalar divide:RuntimeWarning:statsforecast\\.(ets|arima)",
+]
 
 #########################
 # Coverage
@@ -178,6 +185,8 @@ omit = [
 [tool.coverage.report]
 show_missing = true
 skip_covered = true
+# Exhaustiveness guards exist for mypy; no valid enum value reaches them.
+exclude_also = ["case _ as unreachable:"]
 
 
 #########################

@@ -219,6 +219,9 @@ scripts/
 data/raw/*
 # Local snapshots of data/processed taken before a re-ingest, for comparison.
 data/backups/
+# Each finished piece of a long notebook run, kept so a rerun resumes it; the
+# records they produce are committed under data/results/.
+data/sweeps/
 # data/features/ is committed: the NB01 feature datasets every model is scored
 # on. The EDA reports under data/reports/ are committed so the auto-EDA can be
 # shown without a run.

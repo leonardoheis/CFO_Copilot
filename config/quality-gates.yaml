@@ -13,6 +13,7 @@ exclude:                       # never scored: omitted from coverage on purpose
 
 crap:
   threshold: 10                # max CRAP score per function
+  near: 8                      # passing scores from here up to the threshold are listed as an early warning
   blocking: false              # true: the commit hook fails above the threshold
 
 dry:                           # report-only: dryer never fails on findings

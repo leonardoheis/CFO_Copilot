@@ -1,5 +1,6 @@
 from typing import Self, override
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -16,6 +17,7 @@ KEYS = ["ticker", "origin_date"]
 # quantile at these levels, not at 0.95.
 LEVELS = (0.5, 0.8)
 QUARTERS = pd.date_range("2020-03-31", periods=20, freq="QE")
+SEASON = np.tile([1.0, 1.2, 1.1, 1.3], 5)
 
 
 class SpyForecaster(Forecaster):
@@ -70,3 +72,26 @@ def harness() -> EvaluationHarness:
             interval_levels=LEVELS,
         )
     )
+
+
+@pytest.fixture
+def panels(request: pytest.FixtureRequest) -> dict[str, pd.DataFrame]:
+    # Steady year-over-year growth plus 1 % noise: seasonal naive with growth
+    # beats seasonal naive, which misses the whole year's growth.
+    season = getattr(request, "param", SEASON)
+    rng = np.random.default_rng(0)
+    return {
+        ticker: pd.DataFrame({
+            "ticker": ticker,
+            "sector": sector,
+            "date": QUARTERS,
+            REVENUE: 100.0
+            * season
+            * growth ** (np.arange(len(QUARTERS)) / 4)
+            * np.exp(rng.normal(0.0, 0.01, len(QUARTERS))),
+        })
+        for ticker, sector, growth in (
+            ("AAA", "Technology", 1.10),
+            ("BBB", "Energy", 1.05),
+        )
+    }

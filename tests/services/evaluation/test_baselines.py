@@ -230,3 +230,19 @@ def test_baseline_folds_share_panel_calculations(
         check_exact=True,
     )
     assert calculate_levels.call_count == 1
+
+
+def test_a_baseline_for_another_task_predicts_as_one_built_for_it(
+    panel: pd.DataFrame,
+) -> None:
+    h1 = ForecastTask(
+        variable=TargetVariable.REVENUE, arm=TargetArm.LOG_DIFF1, horizon=1
+    )
+    h4 = h1.model_copy(update={"horizon": 4})
+    drift = BaselineForecaster(Baseline.DRIFT, panels={"AAA": panel}, task=h1)
+    test = panel.rename(columns={"date": "origin_date"})
+
+    y_hat = drift.for_task(h4).predict(test)
+
+    built_for_h4 = BaselineForecaster(Baseline.DRIFT, panels={"AAA": panel}, task=h4)
+    pd.testing.assert_frame_equal(y_hat, built_for_h4.predict(test))

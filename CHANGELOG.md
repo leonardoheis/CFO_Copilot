@@ -2,6 +2,79 @@
 
 <!-- version list -->
 
+## v0.12.0 (2026-12-09)
+
+### Bug Fixes
+
+- **diagnostics**: Stop ydata-profiling sending telemetry
+  ([`29f9565`](https://github.com/leonardoheis/CFO_Copilot/commit/29f956595a132e8749c1fec79c12edb2545e6215))
+
+- **specs**: Update issue report and PR status
+  ([`cec6dab`](https://github.com/leonardoheis/CFO_Copilot/commit/cec6dab40211c3c0ce7838b2aed4366417b70b1e))
+
+### Features
+
+- **data**: Add new model results in parquet format
+  ([`c300adb`](https://github.com/leonardoheis/CFO_Copilot/commit/c300adb6254c8e0a35d787b77ee4ba062df4e3ea))
+
+- **docs**: Add handoff for NB03 results and comparison
+  ([`ff6488b`](https://github.com/leonardoheis/CFO_Copilot/commit/ff6488b00cb568d4ff87178a61b1c02320887af8))
+
+- **docs**: Update thesis log for NB03 statistical models
+  ([`1c58513`](https://github.com/leonardoheis/CFO_Copilot/commit/1c58513fea575f0ccf3163db7453c44537b2808a))
+
+- **evaluation**: Add error comparison and reporting features
+  ([`f6280f8`](https://github.com/leonardoheis/CFO_Copilot/commit/f6280f813ae67f561737f58faf3f7fbcff57ec05))
+
+- **evaluation**: Bump harness to nb02-v1.2.0
+  ([`3b080d5`](https://github.com/leonardoheis/CFO_Copilot/commit/3b080d57c665b5b8612013e442927b54eec53047))
+
+- **model-store**: Implement ModelStore for trained models
+  ([`07aaf1e`](https://github.com/leonardoheis/CFO_Copilot/commit/07aaf1ed71c9c0650314a2c7b465e0bdd47157e7))
+
+- **quality-gates**: Add near threshold for early warnings
+  ([`ddc8a7c`](https://github.com/leonardoheis/CFO_Copilot/commit/ddc8a7c392299b5ce5a08d5f1aae3e399f2da229))
+
+- **quality-gates**: Call fully covered near rows "at its floor"
+  ([`e5b0e1e`](https://github.com/leonardoheis/CFO_Copilot/commit/e5b0e1e0d5619fe4a33cb5f6dd535ae2975994a4))
+
+- **skills**: Add the handoff skill with one archived file per handoff
+  ([`026773f`](https://github.com/leonardoheis/CFO_Copilot/commit/026773f156df05d03ae3be7fda6f46777273ad90))
+
+- **statistical**: Add regression_window to imports
+  ([`e725954`](https://github.com/leonardoheis/CFO_Copilot/commit/e725954890b3342751a4e70942c24add1cf7bc98))
+
+- **statistical**: Add tests for AutoARIMA functionality
+  ([`a4a750f`](https://github.com/leonardoheis/CFO_Copilot/commit/a4a750f3f26d9a019c31a7c87469d9afefeda98c))
+
+- **statistical**: Build ETS, Theta and AutoARIMA per target family
+  ([`1b15b9b`](https://github.com/leonardoheis/CFO_Copilot/commit/1b15b9bf0ae1734df02cdecbbb4dd438d97b0509))
+
+- **statistical**: Forecast SARIMAX per horizon and refit its orders by maximum likelihood
+  ([`c1e8247`](https://github.com/leonardoheis/CFO_Copilot/commit/c1e82474ee49e8e70411c9f1447408b3dacfe9e8))
+
+- **statistical**: Implement fitting series functionality
+  ([`5b17f63`](https://github.com/leonardoheis/CFO_Copilot/commit/5b17f635c9738b04749a51144f19e110a30c610f))
+
+- **statistical**: Implement StatisticalForecaster class
+  ([`420045c`](https://github.com/leonardoheis/CFO_Copilot/commit/420045c8ccc12cd9325cfd41507936f66286a88c))
+
+- **statistical**: Lag SARIMAX regressors by the horizon
+  ([`fc5cfa8`](https://github.com/leonardoheis/CFO_Copilot/commit/fc5cfa8cdd3609c5c54772fae4517af2d50ee6ed))
+
+- **statistical**: Update AutoARIMA handling for history
+  ([`b04dd12`](https://github.com/leonardoheis/CFO_Copilot/commit/b04dd12b8ea7c3f76bc38ffe205a9cbecf7a0afb))
+
+- **statistical**: Update statistical model specifications
+  ([`89bddbf`](https://github.com/leonardoheis/CFO_Copilot/commit/89bddbffe9e76efdfbe8514bfbe88b00a22b5252))
+
+- **statistical-models**: Implement frozen-order models
+  ([`9df10c6`](https://github.com/leonardoheis/CFO_Copilot/commit/9df10c69829f527827d020f99a93bab723dab5ab))
+
+- **viability**: Add minimum viable history function
+  ([`f653550`](https://github.com/leonardoheis/CFO_Copilot/commit/f6535502867984b4173583bf3cda57d48319c3f3))
+
+
 ## v0.11.0 (2026-12-02)
 
 ### Features

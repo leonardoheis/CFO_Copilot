@@ -16,6 +16,7 @@ import shutil
 import subprocess  # nosec B404: runs the pinned tool clones with fixed arguments
 import sys
 import tempfile
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 import yaml
@@ -25,6 +26,9 @@ METRICS = Path(".metrics")
 REPORT_PATH = METRICS / "quality-report.md"
 LCOV_PATH = "target/coverage/python/lcov.info"
 MUTATION_DIR = Path("target/mutation")
+# The clones ask for tree-sitter-language-pack>=0.7 and import download/get_parser,
+# which 2.0 removed; uvx resolves the newest, so every tool run caps it here.
+LANGUAGE_PACK = "tree-sitter-language-pack<2"
 MUTATION_FORM = re.compile(r":killed (\d+)\s+:survived (\d+)")
 # mutator restamps every snapshot on every run, scored or not.
 TESTED_AT = re.compile(r' :tested-at "[^"]*"')
@@ -66,14 +70,14 @@ def tool_command(gate: str, config: dict) -> list[str]:
     ]
     if gate == "crap":
         # No --threshold: the report applies it, so one failing score never hides the rest.
-        return ["uvx", "--from", str(tools_dir / "crapper"), "crapper", "--use-existing-coverage", *roots]
+        return ["uvx", "--from", str(tools_dir / "crapper"), "--with", LANGUAGE_PACK, "crapper", "--use-existing-coverage", *roots]
     sizes = [
         part
         for key in ("min_nodes", "min_lines")
         if key in settings
         for part in (f"--{key.replace('_', '-')}", str(settings[key]))
     ]
-    return ["uvx", "--from", str(tools_dir / "dryer"), "dryer", *roots, "--threshold", str(settings["threshold"]), *sizes]
+    return ["uvx", "--from", str(tools_dir / "dryer"), "--with", LANGUAGE_PACK, "dryer", *roots, "--threshold", str(settings["threshold"]), *sizes]
 
 
 def run_tool(gate: str, config: dict, *, quiet: bool) -> int:
@@ -117,19 +121,32 @@ def _definition_line(path: Path, classes: list[str], name: str) -> int:
     )
 
 
-def crap_findings(config: dict) -> list[dict]:
-    """Return the functions in ``.metrics/crap.edn`` scoring above the threshold, worst first."""
-    threshold = float(config["crap"]["threshold"])
+def _crap_entries_scoring(config: dict, kept: Callable[[float], bool]) -> list[dict]:
     excluded = [Path(path) for path in config.get("exclude", [])]
-    findings = []
+    entries = []
     for entry in CRAP_ENTRY.finditer((METRICS / "crap.edn").read_text(encoding="utf-8")):
-        if float(entry["crap"]) <= threshold:
+        if not kept(float(entry["crap"])):
             continue
         location = locate(entry["namespace"], entry["name"], Path(config["source"]))
         if location and any(location[0].is_relative_to(path) for path in excluded):
             continue
-        findings.append({**entry.groupdict(), "location": location})
-    return sorted(findings, key=lambda finding: -float(finding["crap"]))
+        entries.append({**entry.groupdict(), "location": location})
+    return sorted(entries, key=lambda entry: -float(entry["crap"]))
+
+
+def crap_findings(config: dict) -> list[dict]:
+    """Return the functions in ``.metrics/crap.edn`` scoring above the threshold, worst first."""
+    threshold = float(config["crap"]["threshold"])
+    return _crap_entries_scoring(config, lambda score: score > threshold)
+
+
+def near_threshold(config: dict) -> list[dict]:
+    """Return the passing functions scoring from the ``near`` margin up to the threshold, worst first."""
+    settings = config["crap"]
+    if "near" not in settings:
+        return []
+    near, threshold = float(settings["near"]), float(settings["threshold"])
+    return _crap_entries_scoring(config, lambda score: near <= score <= threshold)
 
 
 def dry_findings() -> list[dict]:
@@ -231,7 +248,7 @@ def mutate_files(config: dict, targets: list[Path], tools_dir: Path) -> int:
         args_file.write_text("\n".join(["-q", "-x", "-p", "no:cacheprovider", *pytest_args, *tests]) + "\n", encoding="utf-8")
         print(f"[{index}/{len(files)}] {file.as_posix()}: {len(tests)} test targets", flush=True)
         status = subprocess.run(  # nosec B603 B607
-            ["uvx", "--from", str(tools_dir / "mutator"), "--with", str(tools_dir / "crapper"), "mutator",
+            ["uvx", "--from", str(tools_dir / "mutator"), "--with", str(tools_dir / "crapper"), "--with", LANGUAGE_PACK, "mutator",
              file.as_posix(), "--use-existing-coverage",
              "--timeout-factor", str(settings.get("timeout_factor", 10)),
              # --frozen --no-sync: a worker must never re-sync the shared .venv from its overlay.
@@ -269,7 +286,7 @@ def _link(path: str, line: int | str) -> str:
     return f"[{path}:{line}](../{path}#L{line})"
 
 
-def render_report(config: dict, crap: list[dict], dry: list[dict]) -> str:
+def render_report(config: dict, crap: list[dict], dry: list[dict], near: Sequence[dict] = ()) -> str:
     """Return the Markdown report. Deterministic, so an unchanged baseline leaves it unchanged."""
     crap_settings, dry_settings = config["crap"], config["dry"]
     rows = []
@@ -308,6 +325,27 @@ def render_report(config: dict, crap: list[dict], dry: list[dict]) -> str:
     ]
     if rows:
         lines += ["**Findings**", "", "| Gate | Where | Score | Proposed fix |", "|---|---|---|---|", *rows, ""]
+    if near:
+        near_rows = []
+        for entry in near:
+            path, line = entry["location"] or (Path(entry["namespace"]), 1)
+            coverage = float(entry["coverage"])
+            # Fully covered, CRAP equals complexity: no test can lower it. A warning, not
+            # a request to split: the skill proposes a split only above the threshold.
+            fix = (
+                f"at its floor: only a split lowers it (complexity {entry['complexity']})"
+                if coverage == 100
+                else f"test the uncovered branches ({coverage:.0f} % covered)"
+            )
+            near_rows.append(f"| {_link(path.as_posix(), line)} `{entry['name']}` | {float(entry['crap']):.1f} | {fix} |")
+        lines += [
+            f"**Near the CRAP threshold** ({crap_settings['near']} ≤ CRAP ≤ {crap_settings['threshold']}, passing)",
+            "",
+            "| Where | CRAP | Proposed fix |",
+            "|---|---|---|",
+            *near_rows,
+            "",
+        ]
     return "\n".join(lines)
 
 
@@ -318,7 +356,7 @@ def report(config: dict) -> int:
         if status != 0:
             return status
     crap, dry = crap_findings(config), dry_findings()
-    REPORT_PATH.write_text(render_report(config, crap, dry), encoding="utf-8")
+    REPORT_PATH.write_text(render_report(config, crap, dry, near_threshold(config)), encoding="utf-8")
     failed = [
         gate
         for gate, findings in (("crap", crap), ("dry", dry))

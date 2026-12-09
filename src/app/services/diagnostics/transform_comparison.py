@@ -174,8 +174,8 @@ def _transformed(
         case LevelTransform.YEO_JOHNSON | LevelTransform.YEO_JOHNSON_SECTOR:
             values = yeojohnson(_unit_free(series), lmbda=lam)
             return pd.Series(values, index=series.index)
-        case _:
-            assert_never(transform)
+        case _ as unreachable:
+            assert_never(unreachable)
 
 
 class TransformComparer:

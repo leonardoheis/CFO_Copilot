@@ -102,6 +102,24 @@ def merge_earnings(
         values.eps = earnings_per_share
 
 
+def _median_gap_to_reported_eps(
+    values_by_date: dict[date, FinancialQuarterValues],
+) -> float | None:
+    """Median relative gap between net income / shares and the filer's reported EPS.
+
+    Returns:
+        The median, or ``None`` when no quarter has both to compare.
+    """
+    gaps = [
+        abs(_earnings_per_share(values) - eps) / abs(eps)
+        for values in values_by_date.values()
+        if (eps := values.eps) is not None
+        and abs(eps) > MIN_EPS_FOR_RELATIVE_ERROR
+        and _has_earnings_and_shares(values)
+    ]
+    return statistics.median(gaps) if gaps else None
+
+
 def fill_eps_from_net_income(
     values_by_date: dict[date, FinancialQuarterValues],
 ) -> None:
@@ -116,16 +134,9 @@ def fill_eps_from_net_income(
         for quarter_date, values in values_by_date.items()
         if values.eps is None and _has_earnings_and_shares(values)
     )
-    errors = [
-        abs(_earnings_per_share(values) - eps) / abs(eps)
-        for values in values_by_date.values()
-        if (eps := values.eps) is not None
-        and abs(eps) > MIN_EPS_FOR_RELATIVE_ERROR
-        and _has_earnings_and_shares(values)
-    ]
-    if not derivable or not errors:
+    median_error = _median_gap_to_reported_eps(values_by_date)
+    if not derivable or median_error is None:
         return
-    median_error = statistics.median(errors)
     if median_error > EPS_DERIVATION_TOLERANCE:
         logger.warning(
             "Leaving %d EPS gaps: net income / shares is %.1f%% off reported EPS",
