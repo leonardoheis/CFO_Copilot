@@ -14,9 +14,12 @@ once per project, report, fix what the user picks.
 - The tools are pinned, reviewed clones of `unclebob/crapper`, `dryer` and
   `mutator` in the config's `tools_dir` (default: beside the project). If they
   are missing, stop and say so; never clone or update them yourself.
-- Run them only through `run_gates.py` or `uvx --from <clone> <tool>`. Never
-  the clones' own launchers (they `pip install` into the system Python),
-  never a bare `uvx crapper` / `dryer` / `mutator` (other packages on PyPI).
+- Run them only through `run_gates.py` or
+  `uvx --from <clone> --with "tree-sitter-language-pack<2" <tool>`. The clones
+  import `download` and `get_parser`, which tree-sitter-language-pack 2.0
+  removed, and allow any version from 0.7. Never the clones' own launchers
+  (they `pip install` into the system Python), never a bare `uvx crapper` /
+  `dryer` / `mutator` (other packages on PyPI).
 - Never commit, push, stage or open a PR. Never add `.metrics/` to
   `.gitignore` unless the user asks.
 
@@ -31,7 +34,7 @@ that need the network become `mutate.exclude_markers`):
 tools_dir: ..                  # holds crapper/, dryer/, mutator/
 source: src/<package>
 exclude: []                    # never scored; files and folders
-crap:   {threshold: 10, blocking: false}   # blocking: the commit hook fails above it
+crap:   {threshold: 10, near: 8, blocking: false}   # blocking: the commit hook fails above it; near: optional early warning
 dry:    {threshold: 0.82, min_nodes: 20}   # dryer only reports
 mutate: {exclude_markers: [], timeout_factor: 10, pytest_args: []}   # pytest_args: lean options for every mutant run
 ```
@@ -73,7 +76,11 @@ Every commit with Python changes runs the full test suite and regenerates
 stopped at lint): functions the run never imported score as 0 % covered and
 flood the report. The report opens with a passed/failed headline (failed only
 when a blocking gate has findings) and one line per gate, then one row per
-finding with a clickable `file:line`, the score and a proposed fix. It is
+finding with a clickable `file:line`, the score and a proposed fix. With
+`crap.near` set, a second table lists the passing functions scoring from
+`near` up to the threshold, worst first: an early warning, never a failure.
+Its fix is "split it" when the function is fully covered (CRAP then equals its
+complexity, so no test lowers it), else "test the uncovered branches". It is
 deterministic, so it changes only when the findings change. Never edit it by
 hand; when asked for the report, run the task and read the file.
 

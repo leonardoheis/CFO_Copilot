@@ -13,6 +13,7 @@ from run_gates import (
     locate,
     mutate_files,
     mutation_tests,
+    near_threshold,
     render_report,
     scan_roots,
     tool_command,
@@ -21,7 +22,7 @@ from run_gates import (
 CONFIG = {
     "source": "src/app",
     "exclude": ["src/app/frontend", "src/app/settings.py"],
-    "crap": {"threshold": 10, "blocking": True},
+    "crap": {"threshold": 10, "near": 8, "blocking": True},
     "dry": {"threshold": 0.82, "min_nodes": 20},
 }
 
@@ -29,7 +30,10 @@ CONFIG = {
 @pytest.fixture
 def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     files = {
-        "src/app/data/a.py": "class Store:\n    def save(self):\n        pass\n\n\ndef load():\n    pass\n",
+        "src/app/data/a.py": (
+            "class Store:\n    def save(self):\n        pass\n\n\ndef load():\n    pass\n"
+            "\n\ndef load_all():\n    pass\n\n\ndef parse():\n    pass\n"
+        ),
         "src/app/frontend/page.py": "def page():\n    pass\n",
         "src/app/settings.py": "",
         "src/app/main.py": "",
@@ -40,6 +44,9 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
             '  {:name "page", :namespace "app.frontend.page", :complexity 3, :coverage 0.0, :crap 12.0}\n'
             '  {:name "save", :namespace "app.data.a.Store", :complexity 4, :coverage 20.0, :crap 11.5}\n'
             '  {:name "load", :namespace "app.data.a", :complexity 2, :coverage 100.0, :crap 2.0}\n'
+            '  {:name "header", :namespace "app.frontend.page", :complexity 9, :coverage 100.0, :crap 9.0}\n'
+            '  {:name "parse", :namespace "app.data.a", :complexity 7, :coverage 87.5, :crap 8.0}\n'
+            '  {:name "load_all", :namespace "app.data.a", :complexity 10, :coverage 100.0, :crap 10.0}\n'
             "]}\n"
         ),
         ".metrics/dry.edn": (
@@ -67,6 +74,31 @@ def test_the_dry_command_passes_its_size_limits(project: Path) -> None:
     assert tool_command("dry", CONFIG)[-4:] == ["--threshold", "0.82", "--min-nodes", "20"]
 
 
+@pytest.mark.parametrize("gate", ("crap", "dry"))
+def test_a_gate_runs_on_a_language_pack_that_still_has_download(project: Path, gate: str) -> None:
+    command = tool_command(gate, CONFIG)
+
+    assert "tree-sitter-language-pack<2" in command
+
+
+def test_mutation_runs_on_a_language_pack_that_still_has_download(project: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    contexts = {"files": {"src/app/main.py": {"contexts": {"1": ["tests/test_x.py::test_x|run"]}}}}
+    commands: list[list[str]] = []
+
+    def fake_run(command: list[str], **_: object) -> run_gates.subprocess.CompletedProcess[str]:
+        if command[:4] == ["uv", "run", "coverage", "json"]:
+            Path(command[-1]).write_text(json.dumps(contexts), encoding="utf-8")
+        commands.append(command)
+        return run_gates.subprocess.CompletedProcess(command, 0)
+
+    monkeypatch.setattr(run_gates.subprocess, "run", fake_run)
+
+    mutate_files(CONFIG, [Path("src/app/main.py")], Path("tools"))
+
+    mutator = next(command for command in commands if command[0] == "uvx")
+    assert "tree-sitter-language-pack<2" in mutator
+
+
 def test_a_method_is_located_through_its_class(project: Path) -> None:
     assert locate("app.data.a.Store", "save", Path("src/app")) == (Path("src/app/data/a.py"), 2)
 
@@ -77,6 +109,33 @@ def test_only_scores_above_the_threshold_outside_exclude_are_findings(project: P
     assert [(finding["name"], finding["location"]) for finding in findings] == [
         ("save", (Path("src/app/data/a.py"), 2))
     ]
+
+
+def test_scores_from_near_up_to_the_threshold_outside_exclude_are_near(project: Path) -> None:
+    near = near_threshold(CONFIG)
+
+    assert [(entry["name"], entry["location"]) for entry in near] == [
+        ("load_all", (Path("src/app/data/a.py"), 10)),
+        ("parse", (Path("src/app/data/a.py"), 14)),
+    ]
+
+
+def test_without_a_near_margin_nothing_is_near(project: Path) -> None:
+    config = {**CONFIG, "crap": {"threshold": 10, "blocking": True}}
+
+    assert near_threshold(config) == []
+
+
+def test_the_report_lists_passing_functions_near_the_threshold_with_a_fix(project: Path) -> None:
+    report = render_report(CONFIG, crap_findings(CONFIG), dry_findings(), near_threshold(CONFIG))
+
+    assert "**Near the CRAP threshold** (8 ≤ CRAP ≤ 10, passing)\n" in report
+    assert "| [src/app/data/a.py:10](../src/app/data/a.py#L10) `load_all` | 10.0 | split it before it grows (complexity 10) |" in report
+    assert "| [src/app/data/a.py:14](../src/app/data/a.py#L14) `parse` | 8.0 | test the uncovered branches (88 % covered) |" in report
+
+
+def test_with_nothing_near_the_report_has_no_near_section(project: Path) -> None:
+    assert "Near the CRAP threshold" not in render_report(CONFIG, crap_findings(CONFIG), dry_findings(), [])
 
 
 def test_the_report_links_each_finding(project: Path) -> None:
