@@ -1,53 +1,49 @@
 {:entries [
-  {:name "fill_eps_from_net_income", :namespace "app.data.sources.alpha_vantage.parsing", :complexity 10, :coverage 100.0, :crap 10.0}
-  {:name "_find_annual_minus_three_quarters", :namespace "app.data.sources.sec_edgar.xbrl", :complexity 10, :coverage 100.0, :crap 10.0}
-  {:name "_find_native_fact", :namespace "app.data.sources.sec_edgar.xbrl", :complexity 9, :coverage 90.0, :crap 9.081}
   {:name "_find_ytd_fact", :namespace "app.data.sources.sec_edgar.xbrl", :complexity 9, :coverage 90.0, :crap 9.081}
-  {:name "_overlap_errors", :namespace "app.data.coverage", :complexity 9, :coverage 100.0, :crap 9.0}
   {:name "build", :namespace "app.services.features.builder.FeatureBuilder", :complexity 9, :coverage 100.0, :crap 9.0}
-  {:name "statsforecast_model", :namespace "app.services.statistical.models", :complexity 8, :coverage 83.3333, :crap 8.2963}
-  {:name "baseline_levels", :namespace "app.services.evaluation.baselines", :complexity 8, :coverage 87.5, :crap 8.125}
   {:name "add_company", :namespace "app.data.add_company", :complexity 8, :coverage 100.0, :crap 8.0}
   {:name "_tag_chain_records", :namespace "app.data.sources.sec_edgar.chains", :complexity 8, :coverage 100.0, :crap 8.0}
   {:name "quarterly_facts_from_facts", :namespace "app.data.sources.sec_edgar.xbrl", :complexity 8, :coverage 100.0, :crap 8.0}
+  {:name "baseline_levels", :namespace "app.services.evaluation.baselines", :complexity 8, :coverage 100.0, :crap 8.0}
+  {:name "statsforecast_model", :namespace "app.services.statistical.models", :complexity 8, :coverage 100.0, :crap 8.0}
   {:name "fetch_payload", :namespace "app.data.sources.alpha_vantage.source.AlphaVantageSource", :complexity 7, :coverage 80.0, :crap 7.392}
   {:name "append", :namespace "app.data.results_store.ResultsStore", :complexity 6, :coverage 66.6667, :crap 7.3333}
-  {:name "_transformed", :namespace "app.services.diagnostics.transform_comparison", :complexity 7, :coverage 90.0, :crap 7.049}
+  {:name "fill_eps_from_net_income", :namespace "app.data.sources.alpha_vantage.parsing", :complexity 7, :coverage 100.0, :crap 7.0}
+  {:name "_find_annual_minus_three_quarters", :namespace "app.data.sources.sec_edgar.xbrl", :complexity 7, :coverage 100.0, :crap 7.0}
   {:name "_same_basis_quarter", :namespace "app.data.sources.sec_edgar.xbrl", :complexity 7, :coverage 100.0, :crap 7.0}
   {:name "_rejected_accessions", :namespace "app.data.sources.sec_edgar.xbrl_facts", :complexity 7, :coverage 100.0, :crap 7.0}
+  {:name "_transformed", :namespace "app.services.diagnostics.transform_comparison", :complexity 7, :coverage 100.0, :crap 7.0}
   {:name "_held_out_predictions", :namespace "app.services.evaluation.harness", :complexity 6, :coverage 87.5, :crap 6.0703}
-  {:name "make", :namespace "app.services.features.transforms.TargetTransformer", :complexity 6, :coverage 87.5, :crap 6.0703}
-  {:name "reconstruct", :namespace "app.services.features.transforms.TargetTransformer", :complexity 6, :coverage 87.5, :crap 6.0703}
-  {:name "target_for", :namespace "app.services.features.transforms.TargetTransformer", :complexity 6, :coverage 87.5, :crap 6.0703}
   {:name "data_freeze_id", :namespace "app.data.provenance", :complexity 6, :coverage 100.0, :crap 6.0}
   {:name "modules_edited_since", :namespace "app.data.provenance", :complexity 6, :coverage 100.0, :crap 6.0}
   {:name "read", :namespace "app.data.results_store.ResultsStore", :complexity 6, :coverage 100.0, :crap 6.0}
   {:name "_run", :namespace "app.data.runner", :complexity 4, :coverage 50.0, :crap 6.0}
   {:name "sec_tickers", :namespace "app.data.sources.sec_edgar.parsing", :complexity 6, :coverage 100.0, :crap 6.0}
   {:name "_group_metrics", :namespace "app.services.evaluation.metrics", :complexity 6, :coverage 100.0, :crap 6.0}
-  {:name "_to_domain_sec", :namespace "app.data.companies", :complexity 5, :coverage 83.3333, :crap 5.1157}
-  {:name "sec_ciks", :namespace "app.data.companies.CompanyRegistry", :complexity 5, :coverage 83.3333, :crap 5.1157}
+  {:name "make", :namespace "app.services.features.transforms.TargetTransformer", :complexity 6, :coverage 100.0, :crap 6.0}
+  {:name "reconstruct", :namespace "app.services.features.transforms.TargetTransformer", :complexity 6, :coverage 100.0, :crap 6.0}
+  {:name "target_for", :namespace "app.services.features.transforms.TargetTransformer", :complexity 6, :coverage 100.0, :crap 6.0}
   {:name "_missing_dates", :namespace "app.data.coverage", :complexity 5, :coverage 83.3333, :crap 5.1157}
   {:name "merge_cash_flow", :namespace "app.data.sources.alpha_vantage.parsing", :complexity 5, :coverage 83.3333, :crap 5.1157}
-  {:name "_quarterly_change", :namespace "app.services.diagnostics.audit", :complexity 5, :coverage 83.3333, :crap 5.1157}
-  {:name "_yoy_change", :namespace "app.services.diagnostics.correlation", :complexity 5, :coverage 83.3333, :crap 5.1157}
   {:name "reingest_batch", :namespace "app.data.batch", :complexity 5, :coverage 87.5, :crap 5.0488}
+  {:name "_to_domain_sec", :namespace "app.data.companies", :complexity 5, :coverage 100.0, :crap 5.0}
+  {:name "sec_ciks", :namespace "app.data.companies.CompanyRegistry", :complexity 5, :coverage 100.0, :crap 5.0}
+  {:name "_overlap_errors", :namespace "app.data.coverage", :complexity 5, :coverage 100.0, :crap 5.0}
   {:name "_overlap_passes", :namespace "app.data.coverage", :complexity 5, :coverage 100.0, :crap 5.0}
+  {:name "_median_gap_to_reported_eps", :namespace "app.data.sources.alpha_vantage.parsing", :complexity 5, :coverage 100.0, :crap 5.0}
   {:name "merge_earnings", :namespace "app.data.sources.alpha_vantage.parsing", :complexity 5, :coverage 100.0, :crap 5.0}
   {:name "annual_totals_by_end", :namespace "app.data.sources.sec_edgar.xbrl", :complexity 5, :coverage 100.0, :crap 5.0}
   {:name "instant_series_from_facts", :namespace "app.data.sources.sec_edgar.xbrl", :complexity 5, :coverage 100.0, :crap 5.0}
   {:name "_combined_close_history", :namespace "app.data.sources.yfinance_source.source.YfinanceSource", :complexity 5, :coverage 100.0, :crap 5.0}
+  {:name "_quarterly_change", :namespace "app.services.diagnostics.audit", :complexity 5, :coverage 100.0, :crap 5.0}
+  {:name "_yoy_change", :namespace "app.services.diagnostics.correlation", :complexity 5, :coverage 100.0, :crap 5.0}
   {:name "diagnose", :namespace "app.services.diagnostics.series.SeriesDiagnostician", :complexity 5, :coverage 100.0, :crap 5.0}
   {:name "check_no_look_ahead", :namespace "app.services.evaluation.leakage", :complexity 5, :coverage 100.0, :crap 5.0}
   {:name "metric_tables", :namespace "app.services.evaluation.reporting", :complexity 5, :coverage 100.0, :crap 5.0}
   {:name "_levels", :namespace "app.services.statistical.forecaster.StatisticalForecaster", :complexity 5, :coverage 100.0, :crap 5.0}
   {:name "final_fits", :namespace "app.services.statistical.forecaster.StatisticalForecaster", :complexity 5, :coverage 100.0, :crap 5.0}
   {:name "run_name", :namespace "app.services.tracking.config", :complexity 5, :coverage 100.0, :crap 5.0}
-  {:name "_history_ticker", :namespace "app.data.companies", :complexity 4, :coverage 75.0, :crap 4.25}
-  {:name "_to_domain_market", :namespace "app.data.companies", :complexity 4, :coverage 75.0, :crap 4.25}
   {:name "fetch_quarterly_financials", :namespace "app.data.sources.sec_edgar.source.SecEdgarSource", :complexity 4, :coverage 75.0, :crap 4.25}
-  {:name "on_error_scale", :namespace "app.services.evaluation.scale", :complexity 4, :coverage 75.0, :crap 4.25}
-  {:name "target_growth", :namespace "app.services.features.transforms", :complexity 4, :coverage 75.0, :crap 4.25}
   {:name "_refit_every_company", :namespace "app.services.statistical.forecaster.StatisticalForecaster", :complexity 4, :coverage 75.0, :crap 4.25}
   {:name "normalize_tickers", :namespace "app.data.companies._CompanyConfig", :complexity 3, :coverage 50.0, :crap 4.125}
   {:name "run_probe", :namespace "app.data.coverage_runner", :complexity 3, :coverage 50.0, :crap 4.125}
@@ -56,6 +52,8 @@
   {:name "_get_json", :namespace "app.data.sources.alpha_vantage.source.AlphaVantageSource", :complexity 3, :coverage 50.0, :crap 4.125}
   {:name "reject_empty_tags", :namespace "app.data.sources.sec_edgar.concepts.ConceptSpec", :complexity 3, :coverage 50.0, :crap 4.125}
   {:name "_report", :namespace "app.data.batch", :complexity 4, :coverage 100.0, :crap 4.0}
+  {:name "_history_ticker", :namespace "app.data.companies", :complexity 4, :coverage 100.0, :crap 4.0}
+  {:name "_to_domain_market", :namespace "app.data.companies", :complexity 4, :coverage 100.0, :crap 4.0}
   {:name "load_company_registry", :namespace "app.data.companies", :complexity 4, :coverage 100.0, :crap 4.0}
   {:name "_collect_reports", :namespace "app.data.coverage_runner", :complexity 4, :coverage 100.0, :crap 4.0}
   {:name "_fill_missing_financials", :namespace "app.data.pipeline", :complexity 4, :coverage 100.0, :crap 4.0}
@@ -68,6 +66,8 @@
   {:name "_shares_chain", :namespace "app.data.sources.sec_edgar.chains", :complexity 4, :coverage 100.0, :crap 4.0}
   {:name "_get_sec_json", :namespace "app.data.sources.sec_edgar.source", :complexity 4, :coverage 100.0, :crap 4.0}
   {:name "_company_facts", :namespace "app.data.sources.sec_edgar.source.SecEdgarSource", :complexity 4, :coverage 100.0, :crap 4.0}
+  {:name "_find_native_fact", :namespace "app.data.sources.sec_edgar.xbrl", :complexity 4, :coverage 100.0, :crap 4.0}
+  {:name "_native_quarters_within", :namespace "app.data.sources.sec_edgar.xbrl", :complexity 4, :coverage 100.0, :crap 4.0}
   {:name "_select_fact_per_period", :namespace "app.data.sources.sec_edgar.xbrl_facts", :complexity 4, :coverage 100.0, :crap 4.0}
   {:name "deduplicate_instant_facts", :namespace "app.data.sources.sec_edgar.xbrl_facts", :complexity 4, :coverage 100.0, :crap 4.0}
   {:name "fetch_splits", :namespace "app.data.sources.yfinance_source.source.YfinanceSource", :complexity 4, :coverage 100.0, :crap 4.0}
@@ -75,6 +75,8 @@
   {:name "_exclusions_row", :namespace "app.services.diagnostics.decisions", :complexity 4, :coverage 100.0, :crap 4.0}
   {:name "_pooling_row", :namespace "app.services.diagnostics.decisions.DecisionTableBuilder", :complexity 4, :coverage 100.0, :crap 4.0}
   {:name "_interval_is_ordered", :namespace "app.services.evaluation.models.EvaluationRecord", :complexity 4, :coverage 100.0, :crap 4.0}
+  {:name "on_error_scale", :namespace "app.services.evaluation.scale", :complexity 4, :coverage 100.0, :crap 4.0}
+  {:name "target_growth", :namespace "app.services.features.transforms", :complexity 4, :coverage 100.0, :crap 4.0}
   {:name "create_examples", :namespace "app.utils.exampler.ExamplerMixIn", :complexity 2, :coverage 33.3333, :crap 3.1852}
   {:name "merge_balance_sheet", :namespace "app.data.sources.alpha_vantage.parsing", :complexity 3, :coverage 75.0, :crap 3.1406}
   {:name "_wait_for_rate_limit", :namespace "app.data.sources.alpha_vantage.source.AlphaVantageSource", :complexity 3, :coverage 75.0, :crap 3.1406}
@@ -89,6 +91,7 @@
   {:name "require_quarter_ends", :namespace "app.data.companies._PanelConfig", :complexity 3, :coverage 100.0, :crap 3.0}
   {:name "_require_constant", :namespace "app.data.consolidation", :complexity 3, :coverage 100.0, :crap 3.0}
   {:name "_shared_macro", :namespace "app.data.consolidation", :complexity 3, :coverage 100.0, :crap 3.0}
+  {:name "_largest_relative_gap", :namespace "app.data.coverage", :complexity 3, :coverage 100.0, :crap 3.0}
   {:name "evaluate_coverage", :namespace "app.data.coverage", :complexity 3, :coverage 100.0, :crap 3.0}
   {:name "load_ingestion_defects", :namespace "app.data.ingestion_defects", :complexity 3, :coverage 100.0, :crap 3.0}
   {:name "_require_columns", :namespace "app.data.panel_store", :complexity 3, :coverage 100.0, :crap 3.0}

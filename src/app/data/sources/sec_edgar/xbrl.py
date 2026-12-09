@@ -285,35 +285,26 @@ def _find_native_fact(
     values_by_period: dict[tuple[date, date], QuarterlyFact],
     quarter_date: date,
 ) -> DerivedQuarter | None:
-    candidates: list[int] = []
-    for period in values_by_period:
-        start, end = period
-        if (
-            _matches_quarter(end, quarter_date)
-            and MIN_QUARTER_DAYS <= (end - start).days <= MAX_QUARTER_DAYS
-        ):
-            candidates.append((end - start).days)
-    if not candidates:
+    quarter_periods = [
+        (start, end)
+        for start, end in values_by_period
+        if _matches_quarter(end, quarter_date)
+        and MIN_QUARTER_DAYS <= (end - start).days <= MAX_QUARTER_DAYS
+    ]
+    if not quarter_periods:
         return None
 
-    target_duration = min(
-        candidates, key=lambda duration: abs(duration - TYPICAL_QUARTER_DAYS)
+    start, end = min(
+        quarter_periods,
+        key=lambda period: abs((period[1] - period[0]).days - TYPICAL_QUARTER_DAYS),
     )
-    for period in values_by_period:
-        start, end = period
-        if (
-            _matches_quarter(end, quarter_date)
-            and end > start
-            and (end - start).days == target_duration
-        ):
-            fact = values_by_period[start, end]
-            return {
-                "value": fact["value"],
-                "filed": fact["filed"],
-                "period_end": end,
-                "provenance": FactProvenance.NATIVE,
-            }
-    return None
+    fact = values_by_period[start, end]
+    return {
+        "value": fact["value"],
+        "filed": fact["filed"],
+        "period_end": end,
+        "provenance": FactProvenance.NATIVE,
+    }
 
 
 def _find_ytd_fact(
@@ -363,6 +354,25 @@ def _find_ytd_fact(
     return min(candidates, key=operator.itemgetter(0))[1]
 
 
+def _native_quarters_within(
+    values_by_period: dict[tuple[date, date], QuarterlyFact],
+    fiscal_start: date,
+    fiscal_end: date,
+) -> list[tuple[float, int]]:
+    """Quarter-length facts that start in the fiscal year and end before its last day.
+
+    Returns:
+        Each fact's value and length in days.
+    """
+    return [
+        (value["value"], (end - start).days)
+        for (start, end), value in values_by_period.items()
+        if MIN_QUARTER_DAYS <= (end - start).days <= MAX_QUARTER_DAYS
+        and fiscal_start <= start
+        and fiscal_start < end < fiscal_end
+    ]
+
+
 def _find_annual_minus_three_quarters(
     values_by_period: dict[tuple[date, date], QuarterlyFact],
     quarter_date: date,
@@ -385,13 +395,7 @@ def _find_annual_minus_three_quarters(
         annual_candidates,
         key=operator.itemgetter(0),
     )
-    native_periods = [
-        (value["value"], (end - start).days)
-        for (start, end), value in values_by_period.items()
-        if MIN_QUARTER_DAYS <= (end - start).days <= MAX_QUARTER_DAYS
-        and fiscal_start <= start
-        and fiscal_start < end < fiscal_end
-    ]
+    native_periods = _native_quarters_within(values_by_period, fiscal_start, fiscal_end)
     if len(native_periods) != NATIVE_QUARTERS_BEFORE_YEAR_END:
         return None
     residual = _residual_value(

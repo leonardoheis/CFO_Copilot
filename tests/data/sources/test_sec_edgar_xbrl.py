@@ -28,6 +28,8 @@ RESTATED_NATIVE_QUARTER = 13_500
 PFE_2020_Q3 = 10_277
 PFE_2020_Q4_LATEST = 41_651 - 30_224
 GOOGL_2012_Q4 = 50_175 - 35_756
+QUARTER_OF_91_DAYS = 100
+FIRST_OF_TIED_QUARTERS = 200
 ORCL_FY2018_Q4 = 39_383 - 28_579
 
 
@@ -146,6 +148,28 @@ def test_native_quarter_reports_its_own_period_end_and_rule() -> None:
 
     assert result["period_end"].iloc[0] == date(2026, 8, 2)
     assert result["provenance"].iloc[0] == FactProvenance.NATIVE
+
+
+def test_of_two_native_quarters_the_one_closest_to_91_days_wins() -> None:
+    facts = [
+        _fact("2020-07-08", "2020-09-30", 1),  # 84 days
+        _fact("2020-07-01", "2020-09-30", QUARTER_OF_91_DAYS),
+    ]
+
+    result = quarterly_facts_from_facts(facts, [date(2020, 9, 30)])
+
+    assert result["value"].iloc[0] == QUARTER_OF_91_DAYS
+
+
+def test_native_quarters_equally_close_to_91_days_keep_the_first_reported() -> None:
+    facts = [
+        _fact("2020-06-30", "2020-09-30", FIRST_OF_TIED_QUARTERS),  # 92 days
+        _fact("2020-07-02", "2020-09-30", 1),  # 90 days
+    ]
+
+    result = quarterly_facts_from_facts(facts, [date(2020, 9, 30)])
+
+    assert result["value"].iloc[0] == FIRST_OF_TIED_QUARTERS
 
 
 def test_derived_quarter_reports_the_rule_that_produced_it() -> None:

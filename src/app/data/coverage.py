@@ -138,20 +138,33 @@ def _overlap_errors(
         for value in alpha.index
         if overlap_start <= value <= overlap_end and value in sec.index
     ]
-    errors: dict[str, float] = {}
-    for field in COVERAGE_FIELDS:
-        differences: list[float] = []
-        for quarter_date in dates:
-            if field not in alpha.columns or field not in sec.columns:
-                continue
-            left = alpha.loc[quarter_date, field]
-            right = sec.loc[quarter_date, field]
-            if pd.isna(left) or pd.isna(right):
-                continue
-            denominator = max(abs(float(right)), MIN_ABSOLUTE_TOLERANCE)
-            differences.append(abs(float(left) - float(right)) / denominator)
-        errors[field] = max(differences, default=math.nan)
-    return errors
+    return {
+        field: (
+            _largest_relative_gap(alpha[field], sec[field], dates)
+            if field in alpha.columns and field in sec.columns
+            else math.nan
+        )
+        for field in COVERAGE_FIELDS
+    }
+
+
+def _largest_relative_gap(
+    alpha_values: pd.Series, sec_values: pd.Series, dates: list[pd.Timestamp]
+) -> float:
+    """Largest gap between the two sources, relative to SEC, on the dates both report.
+
+    Returns:
+        The largest relative gap, or NaN when no date has both values.
+    """
+    gaps = [
+        abs(float(left) - float(right)) / max(abs(float(right)), MIN_ABSOLUTE_TOLERANCE)
+        for left, right in (
+            (alpha_values.loc[quarter_date], sec_values.loc[quarter_date])
+            for quarter_date in dates
+        )
+        if not (pd.isna(left) or pd.isna(right))
+    ]
+    return max(gaps, default=math.nan)
 
 
 def _overlap_passes(errors: dict[str, float]) -> bool:

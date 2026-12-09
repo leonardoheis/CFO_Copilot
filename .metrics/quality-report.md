@@ -20,14 +20,10 @@ Do not edit: fix the code and commit again.
 
 | Where | CRAP | Proposed fix |
 |---|---|---|
-| [src/app/data/sources/alpha_vantage/parsing.py:105](../src/app/data/sources/alpha_vantage/parsing.py#L105) `fill_eps_from_net_income` | 10.0 | split it before it grows (complexity 10) |
-| [src/app/data/sources/sec_edgar/xbrl.py:366](../src/app/data/sources/sec_edgar/xbrl.py#L366) `_find_annual_minus_three_quarters` | 10.0 | split it before it grows (complexity 10) |
-| [src/app/data/sources/sec_edgar/xbrl.py:284](../src/app/data/sources/sec_edgar/xbrl.py#L284) `_find_native_fact` | 9.1 | test the uncovered branches (90 % covered) |
-| [src/app/data/sources/sec_edgar/xbrl.py:319](../src/app/data/sources/sec_edgar/xbrl.py#L319) `_find_ytd_fact` | 9.1 | test the uncovered branches (90 % covered) |
-| [src/app/data/coverage.py:130](../src/app/data/coverage.py#L130) `_overlap_errors` | 9.0 | split it before it grows (complexity 9) |
-| [src/app/services/features/builder.py:143](../src/app/services/features/builder.py#L143) `build` | 9.0 | split it before it grows (complexity 9) |
-| [src/app/services/statistical/models.py:63](../src/app/services/statistical/models.py#L63) `statsforecast_model` | 8.3 | test the uncovered branches (83 % covered) |
-| [src/app/services/evaluation/baselines.py:46](../src/app/services/evaluation/baselines.py#L46) `baseline_levels` | 8.1 | test the uncovered branches (88 % covered) |
-| [src/app/data/add_company.py:29](../src/app/data/add_company.py#L29) `add_company` | 8.0 | split it before it grows (complexity 8) |
-| [src/app/data/sources/sec_edgar/chains.py:124](../src/app/data/sources/sec_edgar/chains.py#L124) `_tag_chain_records` | 8.0 | split it before it grows (complexity 8) |
-| [src/app/data/sources/sec_edgar/xbrl.py:103](../src/app/data/sources/sec_edgar/xbrl.py#L103) `quarterly_facts_from_facts` | 8.0 | split it before it grows (complexity 8) |
+| [src/app/data/sources/sec_edgar/xbrl.py:310](../src/app/data/sources/sec_edgar/xbrl.py#L310) `_find_ytd_fact` | 9.1 | test the uncovered branches (90 % covered) |
+| [src/app/services/features/builder.py:143](../src/app/services/features/builder.py#L143) `build` | 9.0 | at its floor: only a split lowers it (complexity 9) |
+| [src/app/data/add_company.py:29](../src/app/data/add_company.py#L29) `add_company` | 8.0 | at its floor: only a split lowers it (complexity 8) |
+| [src/app/data/sources/sec_edgar/chains.py:124](../src/app/data/sources/sec_edgar/chains.py#L124) `_tag_chain_records` | 8.0 | at its floor: only a split lowers it (complexity 8) |
+| [src/app/data/sources/sec_edgar/xbrl.py:103](../src/app/data/sources/sec_edgar/xbrl.py#L103) `quarterly_facts_from_facts` | 8.0 | at its floor: only a split lowers it (complexity 8) |
+| [src/app/services/evaluation/baselines.py:46](../src/app/services/evaluation/baselines.py#L46) `baseline_levels` | 8.0 | at its floor: only a split lowers it (complexity 8) |
+| [src/app/services/statistical/models.py:63](../src/app/services/statistical/models.py#L63) `statsforecast_model` | 8.0 | at its floor: only a split lowers it (complexity 8) |
