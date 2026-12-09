@@ -97,7 +97,7 @@ format = "uv run --all-groups pre-commit run --all-files --verbose"
 check-coverage = "uv run coverage report --fail-under=80"
 # Quality gates: thresholds in config/quality-gates.yaml; tools are the pinned clones
 # beside this repository (docs/reviews/unclebob-quality-tools.md). Reports go to .metrics/.
-crap = ["test", "crap-report"]
+crap = ["test", "quality-gates"]
 # Full test run, then both gates + .metrics/quality-report.md; fails on a failing
 # test or a blocking gate. The commit hook runs it, so the report never reads
 # coverage from a partial run.
