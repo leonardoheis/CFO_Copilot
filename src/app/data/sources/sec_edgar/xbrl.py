@@ -285,20 +285,21 @@ def _find_native_fact(
     values_by_period: dict[tuple[date, date], QuarterlyFact],
     quarter_date: date,
 ) -> DerivedQuarter | None:
-    quarter_periods = [
-        (start, end)
-        for start, end in values_by_period
+    quarter_facts = [
+        (start, end, fact)
+        for (start, end), fact in values_by_period.items()
         if _matches_quarter(end, quarter_date)
         and MIN_QUARTER_DAYS <= (end - start).days <= MAX_QUARTER_DAYS
     ]
-    if not quarter_periods:
+    if not quarter_facts:
         return None
 
-    start, end = min(
-        quarter_periods,
-        key=lambda period: abs((period[1] - period[0]).days - TYPICAL_QUARTER_DAYS),
+    _, end, fact = min(
+        quarter_facts,
+        key=lambda candidate: abs(
+            (candidate[1] - candidate[0]).days - TYPICAL_QUARTER_DAYS
+        ),
     )
-    fact = values_by_period[start, end]
     return {
         "value": fact["value"],
         "filed": fact["filed"],

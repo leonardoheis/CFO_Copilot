@@ -497,8 +497,8 @@ def test_a_frozen_order_final_fit_refits_the_selected_order(
     for ticker, fit in fits.items():
         selected = orders.order(ticker, model=model, variable=REVENUE, history=None)
         p, q, seasonal_p, seasonal_q, _, d, seasonal_d = fit.model_["arma"]
-        assert (p, d, q) == selected.order
-        assert (seasonal_p, seasonal_d, seasonal_q) == selected.seasonal_order
+        assert selected.order == (p, d, q)
+        assert selected.seasonal_order == (seasonal_p, seasonal_d, seasonal_q)
         assert sum(name.startswith("ex_") for name in fit.model_["coef"]) == regressors
 
 

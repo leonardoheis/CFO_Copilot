@@ -20,7 +20,7 @@ Do not edit: fix the code and commit again.
 
 | Where | CRAP | Proposed fix |
 |---|---|---|
-| [src/app/data/sources/sec_edgar/xbrl.py:310](../src/app/data/sources/sec_edgar/xbrl.py#L310) `_find_ytd_fact` | 9.1 | test the uncovered branches (90 % covered) |
+| [src/app/data/sources/sec_edgar/xbrl.py:311](../src/app/data/sources/sec_edgar/xbrl.py#L311) `_find_ytd_fact` | 9.1 | test the uncovered branches (90 % covered) |
 | [src/app/services/features/builder.py:143](../src/app/services/features/builder.py#L143) `build` | 9.0 | at its floor: only a split lowers it (complexity 9) |
 | [src/app/data/add_company.py:29](../src/app/data/add_company.py#L29) `add_company` | 8.0 | at its floor: only a split lowers it (complexity 8) |
 | [src/app/data/sources/sec_edgar/chains.py:124](../src/app/data/sources/sec_edgar/chains.py#L124) `_tag_chain_records` | 8.0 | at its floor: only a split lowers it (complexity 8) |
