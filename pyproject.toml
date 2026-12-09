@@ -185,6 +185,8 @@ omit = [
 [tool.coverage.report]
 show_missing = true
 skip_covered = true
+# Exhaustiveness guards exist for mypy; no valid enum value reaches them.
+exclude_also = ["case _ as unreachable:"]
 
 
 #########################
