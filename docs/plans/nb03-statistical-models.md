@@ -492,6 +492,10 @@ early.
     - `references.bib`: statsforecast, Hyndman and Khandakar (2008) for the
       automatic ARIMA, the ETS and Theta sources, and Marcellino et al.
       (2006), which the spec cites (N5) and the bibliography lacks.
+    - *Done 2026-12-09:* all four items, plus Theta in `tab:notebooks`, the
+      "nada que seleccionar" claim, and ARIMA dropped from the models that
+      predict a transformed change. Round log: `docs/plans/thesis-update.md`,
+      2026-12-09; thesis edits in its commit `53e3a4f`.
 
 ## Verification
 

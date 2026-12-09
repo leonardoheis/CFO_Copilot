@@ -118,6 +118,65 @@ edited files to the author and wait; the author commits.
 
 ## Round log
 
+### 2026-12-09 — NB03, the statistical models
+
+Not a data round: NB03 ran on the `thesis_2026-10-30` freeze, so steps 1–3
+and the NB00/NB01 figures do not apply. Inputs: the author's run
+`run-d1f95425707e453584aaae0c96ce01d0` at `f6280f8`, finished 2026-12-08
+(two runs, records identical; harness `nb02-v1.1.0`); its records
+(`data/results/run_id=run-d1f9…`), final fits (`models/trained/nb03/`) and
+eight W&B runs (`wandb/run-20261208_0247*` to `_0256*`); spec
+`nb03-statistical-models.md` (N1–N8) and note
+`nb03-results-and-model-comparison.md`. Plan step 11 of
+`nb03-statistical-models.md`.
+
+`main.tex`, written in this round:
+
+| Location | Change |
+|---|---|
+| `tab:notebooks` | NB03 lists ETS, Theta, automatic ARIMA/SARIMA and SARIMAX |
+| Contribuciones principales | `\label{sec:contribuciones}`; a paragraph on the two statsforecast defects: #1371 reported by the author, fix #1372 by another contributor in review; `arCheck` fixed by another contributor (#1212, `e501f7d`); neither released |
+| Trabajos presentados | one item: issue #1371, open, fix in review |
+| Variable objetivo (method) and NB01b results | "ARIMA/SARIMA" dropped from the models that predict a transformed change: NB03 fits log revenue and signed levels |
+| Sin conjunto de validación | NB03's models select in-sample by AICc, not "nada que seleccionar" |
+| New `sec:met-nb03` (Metodología) | per-company fits, gaps, the models, iterated forecasts (N5), SARIMAX regressors and lag (N1, N2), order chosen once (R5), the two control models (N8), statsforecast deviations (N6, N7, AICc), missing predictions, minimum viable H, exit criterion |
+| `sec:res-nb03` | opening: units sentence ("tables × 100, text on the common scale"); `\tabcolsep` 4pt in `tab:mae-nb03` and `tab:hmv-nb03` (were 3–4 pt overfull) |
+| Acronyms | AICc, CSS, ETS, SARIMAX |
+
+Already in the working tree when the round reached Resultados (author's
+edits; checked here, not written): `sec:res-nb03` (`tab:mae-nb03`,
+`tab:salida-nb03`, `tab:ordenes-nb03`, `tab:hmv-nb03`, two figures), the
+results intro naming NB03, the NB03 exit-criterion sentence after
+`tab:notebooks`, and `figuras/nb03/` in `\graphicspath`. Checked against the
+records: pooled MAEs; `tab:ordenes-nb03` and GE's orders from the 160 saved
+SARIMAX fits (`arma` is `(p, q, P, Q, m, d, D)`); one order for every
+horizon; "ETS or Theta best in 7 of 9 sectors" (IE included); Protocol B
+0.0930 / 0.0906 / 0.5075; 80 % widths 0.177 / 0.336. All matched.
+
+`references.bib`: `garza2022statsforecast`, `hyndman2008automatic`,
+`hyndman2002state`, `assimakopoulos2000theta`, `fiorucci2016models`,
+`marcellino2006comparison` (checked on the journals' index records;
+`hyndman2002state`'s DOI built from its ScienceDirect PII), and
+`heis2026issue1371`, `beehtrix2026pr1372`, `morales2026pr1212` (GitHub,
+read 2026-12-09: #1371 and #1372 open, latest release 2.1.1). Figures:
+`figuras/nb03/` (2), byte-identical to W&B images `mae_by_sector_6` (run
+`zj2t33zy`) and `error_by_history_6` (run `dlezywiz`). Compile: 114 pages,
+no undefined references; the three overfull boxes are bibliography URLs.
+Summary for the author: `cfo-copilot-thesis/RESUMEN_NB03_MODELOS_ESTADISTICOS.md`.
+
+Status: the author committed the thesis edits as `53e3a4f` (2026-12-09);
+uncommitted there: the summary and the two status dates moved to 9 December
+after GitHub was read again. In `CFO_Copilot`: this entry and plan step 11.
+
+Open:
+
+- "Puntos fuertes y limitaciones" is still a placeholder; NB03's limits wait
+  for it: revised macro values (an upper bound), 16 origins in one regime,
+  the three failed likelihood fits.
+- When #1372 merges or a release includes `e501f7d`, update the
+  contributions paragraph, the Trabajos presentados item and the
+  `sec:met-nb03` deviations paragraph together.
+
 ### 2026-11-18 — NB02, the evaluation harness
 
 Not a data round: NB02 ran on the `thesis_2026-10-30` freeze, so steps 1–3
