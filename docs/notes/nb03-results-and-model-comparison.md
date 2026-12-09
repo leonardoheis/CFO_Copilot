@@ -401,6 +401,59 @@ are no narrower than seasonal naive's. A likely cause, not checked: the 12
 calibration origins (2019-Q2 to 2022-Q1) include 2020, so the bands they size
 are wider than the calmer test period needs.
 
+### 5.8 Reading the W&B runs
+
+NB03 logs eight runs, `nb03-statistical-{target}-{A|B}`: one per target and
+protocol. Each holds the six models and seasonal naive only; naive, drift and
+seasonal naive with growth live in NB02's runs, so the hardest revenue
+baseline is not on these charts. The sixteen figures themselves, with a
+reading of each, are embedded in section 4 of
+`src/app/playground/03_statistical_models.ipynb`.
+
+**Tables** (all on the error scale of 2.2):
+
+| Table | Holds | Read it for |
+|---|---|---|
+| `point_pooled` | MAE, median error and missing count per model and horizon (and H under B) | The numbers of 5.1, 5.2 and 5.6 |
+| `point_by_sector` | The same per sector | Where a model wins or loses |
+| `interval_pooled`, `interval_by_sector` | Coverage and width per level | 5.7 |
+| `significance` | DM against **seasonal naive only**: statistic (negative means the model is better), two-sided p | The exit test; halve p for the one-sided verdict when the statistic is negative |
+| `exit` (A) | R8's verdict per target | 5.4 |
+| `minimum_viable_history` (B) | R7's H per model | 5.6 |
+
+The model-against-model tests of 5.3 are not in W&B; they come from the
+results store.
+
+**`mae_by_sector` (Protocol A).** One heatmap per model: sectors down,
+horizons across, cell = MAE, one colour scale shared by all panels, darker =
+better. Look for two things: whether a model's panel is darker than seasonal
+naive's (it wins in that sector), and whether colour grows left to right
+(error grows with horizon). Caution: the shared scale runs from the smallest
+to the largest cell, so one bad cell bleaches the rest. On free cash flow the
+scale tops out at 1.38 (univariate-order SARIMAX, Consumer Defensive, h = 2:
+GIS's failed fit, 4.2) while the median cell is 0.02, so every other cell
+looks equally dark; EBITDA has the same problem at 0.30 (Consumer Cyclical,
+h = 3: TSLA). Read those two from `point_by_sector` instead. On revenue and
+operating income the scale is honest: the top revenue cells are SARIMAX in
+Industrials (h = 3 to 4, GE, 5.5) and Energy. At h = 1, ETS or Theta has the
+lowest MAE in 7 of 9 sectors on revenue and 6 of 9 on operating income.
+
+**`coverage_reliability` (both protocols).** One dot per model per scored
+cell (Protocol A: one per horizon; B: one per horizon and H), against each
+nominal level; the dashed line is the target. Dots on the line are calibrated
+bands, dots above over-cover (bands too wide), below under-cover. Expect
+Protocol A's dots near the line with the h = 4 revenue ones above it (5.7).
+Coverage says nothing about width: a calibrated band can still be wide, so
+read it with `interval_pooled`'s width.
+
+**`error_by_history` (Protocol B).** One panel per horizon, MAE against H
+(8, 12, 20, 40, all), one line per model. Seasonal naive is flat, since it
+uses only the last year. A model is viable at the first H where its line
+falls under seasonal naive's, and R7 needs that in every panel. At h = 1 the
+automatic models cross early; at h = 4 they never do, which is why most
+minimum viable H are "none". SARIMAX's spike at H = 20 on revenue is the
+parameter shortage of 5.6.
+
 ## 6. Pros and cons of each model
 
 | Model | Pros | Cons | Verdict |
