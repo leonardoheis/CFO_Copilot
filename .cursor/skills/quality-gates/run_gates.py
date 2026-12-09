@@ -330,9 +330,10 @@ def render_report(config: dict, crap: list[dict], dry: list[dict], near: Sequenc
         for entry in near:
             path, line = entry["location"] or (Path(entry["namespace"]), 1)
             coverage = float(entry["coverage"])
-            # Fully covered, CRAP equals complexity: no test can lower it, only a split.
+            # Fully covered, CRAP equals complexity: no test can lower it. A warning, not
+            # a request to split: the skill proposes a split only above the threshold.
             fix = (
-                f"split it before it grows (complexity {entry['complexity']})"
+                f"at its floor: only a split lowers it (complexity {entry['complexity']})"
                 if coverage == 100
                 else f"test the uncovered branches ({coverage:.0f} % covered)"
             )

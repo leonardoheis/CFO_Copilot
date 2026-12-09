@@ -130,7 +130,7 @@ def test_the_report_lists_passing_functions_near_the_threshold_with_a_fix(projec
     report = render_report(CONFIG, crap_findings(CONFIG), dry_findings(), near_threshold(CONFIG))
 
     assert "**Near the CRAP threshold** (8 ≤ CRAP ≤ 10, passing)\n" in report
-    assert "| [src/app/data/a.py:10](../src/app/data/a.py#L10) `load_all` | 10.0 | split it before it grows (complexity 10) |" in report
+    assert "| [src/app/data/a.py:10](../src/app/data/a.py#L10) `load_all` | 10.0 | at its floor: only a split lowers it (complexity 10) |" in report
     assert "| [src/app/data/a.py:14](../src/app/data/a.py#L14) `parse` | 8.0 | test the uncovered branches (88 % covered) |" in report
 
 

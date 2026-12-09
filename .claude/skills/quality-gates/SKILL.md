@@ -79,8 +79,11 @@ when a blocking gate has findings) and one line per gate, then one row per
 finding with a clickable `file:line`, the score and a proposed fix. With
 `crap.near` set, a second table lists the passing functions scoring from
 `near` up to the threshold, worst first: an early warning, never a failure.
-Its fix is "split it" when the function is fully covered (CRAP then equals its
-complexity, so no test lowers it), else "test the uncovered branches". It is
+A fully covered function there is "at its floor" (CRAP equals its complexity,
+so no test lowers it); split one only when the user picks it and the extracted
+part names a rule, never for a `match` that has one case per enum value. A
+partly covered one says "test the uncovered branches": first check the missed
+lines are reachable (an `assert_never` guard or a mypy-only check is not). It is
 deterministic, so it changes only when the findings change. Never edit it by
 hand; when asked for the report, run the task and read the file.
 
