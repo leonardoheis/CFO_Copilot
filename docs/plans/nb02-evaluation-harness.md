@@ -401,6 +401,13 @@ revenue at h = 1 and every target at h = 4.
       consolidated panels; the data itself did not change. Not re-run: the
       committed records keep `nb02-v0.1.0`, and this check is their link to
       `nb02-v1.1.0`.
+    - **Bumped to `nb02-v1.2.0` (2026-12-09), no behaviour change.** NB03
+      added to the harness and changed nothing in it: `git diff nb02-v1.1.0
+      -- src/app/services/evaluation` is 258 added lines and none removed or
+      edited. The additions are `comparison.py`, `reporting.py`, `sweep.py`,
+      `viability.py`, `BaselineForecaster.for_task` and their exports. No
+      scoring path changed, so no re-run: NB03's records keep `nb02-v1.1.0`,
+      and NB04 onwards records `nb02-v1.2.0`.
     - **Acceptance, ticked 2026-11-18:**
 
       | | Evidence |

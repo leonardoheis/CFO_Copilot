@@ -143,7 +143,7 @@ n_features: 25
 protocol: A | B
 history_len: null | 8 | 12 | 20 | 40
 horizon: 1
-harness_version: nb02-v1.1.0        # must match the frozen harness tag
+harness_version: nb02-v1.2.0        # must match the frozen harness tag
 macro_source: final_revised          # or point_in_time
 git_sha: ...
 seed: 42

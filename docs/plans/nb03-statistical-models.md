@@ -503,5 +503,8 @@ early.
 - The author runs the notebook end to end. A1–A7 hold; the cells assert what
   can be asserted (A2's 1 % bound, A4, A7).
 - `git diff nb02-v1.1.0 -- src/app/services/evaluation` shows only the new
-  `viability.py`.
+  `viability.py`. *Did not hold (2026-12-09):* NB03 also added
+  `comparison.py`, `reporting.py`, `sweep.py` and
+  `BaselineForecaster.for_task`, all additions, none edited. Recorded as
+  `nb02-v1.2.0` (NB02 plan, step 18).
 - `git status` shows nothing under `models/` but `README.md`.
