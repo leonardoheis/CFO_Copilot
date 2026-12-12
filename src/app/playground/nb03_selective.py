@@ -235,19 +235,3 @@ class CorrectedPair:
             records[_KEYS], original_keys, check_dtype=False, check_exact=True
         )
         return records
-
-    def save_verified(self, first: pd.DataFrame, repeat: pd.DataFrame) -> pd.Series:
-        """Compare both sweeps exactly and stage one set of draft records.
-
-        Returns:
-            The verified record count and draft path.
-        """
-        self._check_inputs()
-        pd.testing.assert_frame_equal(first, repeat, check_exact=True)
-        draft = (
-            self.checkpoint_directory / f"verified-{self._provenance.run_id}.parquet"
-        )
-        pending = draft.with_suffix(".pending.parquet")
-        first.to_parquet(pending, index=False)
-        pending.replace(draft)
-        return pd.Series({"verified rows": len(first), "local draft": str(draft)})

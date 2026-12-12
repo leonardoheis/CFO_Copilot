@@ -5,7 +5,7 @@ decision on how much to re-run. Code: PR #21, merged as `6bb0951`, tag
 `nb02-v1.3.0`. Previous plan: `docs/plans/nb03-remediation.md`, "After the
 merge".
 
-**Status: step 1 done (2026-12-12); next step 2, the author's run.** Branch `execution/nb03-corrected-pair`, from
+**Status: steps 1–4 done (2026-12-12); run `run-5f158621…` saved; next step 5.** Branch `execution/nb03-corrected-pair`, from
 `6bb0951`.
 
 ## Why the 2026-12-10 draft cannot be published as is
@@ -104,6 +104,18 @@ Add a short cell after C to run it.
     going further;
   - then run D, a second sweep at this commit, for A4.
 
+**Result (2026-12-12): two runs, identical.**
+- The runs:
+  - 2026-12-10, 13:10 to 14:36, folder `58910a6f02aa50aa/sweep-1`;
+  - 2026-12-12, 14:00 to 14:59, at `ec02062`, folder `ec02062680be/sweep-1`.
+- Compared their checkpoints instead of adding a method. Each holds the
+  `Evaluation`s the records are built from, so no kernel was needed.
+- 8 pieces, 24 evaluations each. Task, protocol and history matched.
+- In `scored` and `intervals`, 0 of 734,208 rows differ, with exact
+  equality (NaN equal to NaN).
+- So the 2026-12-11 edits changed no forecast, and the 2026-12-10 sweep is
+  NB03's A4 repeat run. No second sweep was run.
+
 ### 4. Save the corrected run
 
 - Append sweep 1's records to the results store under a new run ID,
@@ -112,6 +124,29 @@ Add a short cell after C to run it.
   source for the other four models.
 - Save the pair's final fits once in the model store. Use artifact names
   that cannot overwrite the original NB03 files.
+
+**How (2026-12-12):** cell D now does the save, a notebook-only change.
+- Why not in `nb03_selective.py`: a `.py` edit trips `_check_inputs`, and
+  a new commit moves the checkpoint folder. Either one means cell C sweeps
+  again for an hour.
+- Records from cell C, with run ID and commit `ec02062`.
+- Final fits under `models/trained/nb03-corrected/`, at the same orders as
+  the sweep (`nb03/` stays untouched).
+- `preflight()` runs first: HEAD is still `ec02062` and the inputs are
+  unchanged.
+- The append comes last. The store refuses a run ID it already has, so a
+  failed cell can run again.
+- After the save, delete `save_verified` from `nb03_selective.py`: D no
+  longer calls it.
+
+**Result (2026-12-12):**
+- Run `run-5f15862118424c99b7cf0d52e292e6ca`, stamped `nb02-v1.3.0` and
+  `ec02062`.
+- 550,656 records, 275,328 per model.
+- They equal the 2026-12-10 draft exactly, on every key and value column.
+- 32 final fits in `models/trained/nb03-corrected/`.
+- The newest file in the original partition `run-d1f95425…` is still from
+  2026-12-08: nothing was written there. `save_verified` is deleted.
 
 ### 5. Rebuild the affected reports
 
