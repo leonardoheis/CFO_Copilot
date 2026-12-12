@@ -1,10 +1,12 @@
 """Run and verify NB03's corrected model pair on the original evaluation keys."""
 
+import math
 from collections.abc import Callable, Mapping
 from functools import partial
 from pathlib import Path
 from typing import Final
 
+import joblib
 import pandas as pd
 
 from app.data import (
@@ -18,11 +20,14 @@ from app.data import (
 )
 from app.domain import TARGET_VARIABLES, TargetVariable
 from app.services.evaluation import (
+    Baseline,
+    ErrorComparison,
     Evaluation,
     EvaluationHarness,
     EvaluationSettings,
     ForecastTask,
     RunProvenance,
+    compare_errors,
     evaluate_horizons,
     protocol_a_splits,
 )
@@ -54,6 +59,95 @@ _KEYS: Final = [
 ]
 _ORIGINAL_NB03: Final = "run-d1f95425707e453584aaae0c96ce01d0"
 _EXPECTED_ROWS: Final = 550_656
+_CORRECTED_PAIR_RUN: Final = "run-5f15862118424c99b7cf0d52e292e6ca"
+_CORRECTED_PAIR_COMMIT: Final = "ec02062680be"
+_RECORD_VALUES: Final = [
+    "y_scaled",
+    "y_level",
+    "y_hat_scaled",
+    "y_hat_level",
+    "lower_scaled",
+    "upper_scaled",
+]
+
+type Pieces = Mapping[
+    tuple[StatisticalModel | Baseline, TargetVariable], tuple[list[Evaluation], float]
+]
+
+
+def pinned_pieces(
+    pieces: Pieces,
+    stored: pd.DataFrame,
+    provenance: RunProvenance,
+    data_freeze: str,
+) -> dict[
+    tuple[StatisticalModel | Baseline, TargetVariable], tuple[list[Evaluation], float]
+]:
+    """Swap in the corrected N8 pair; every piece must rebuild its stored records.
+
+    Returns:
+        NB03's full-run pieces with the pair from its corrected run.
+    """
+    sweep = (
+        Settings.DATA_DIRECTORY
+        / "sweeps"
+        / "nb03"
+        / "corrected-pair"
+        / data_freeze
+        / _CORRECTED_PAIR_COMMIT
+        / "sweep-1"
+    )
+    pinned = dict(pieces) | {
+        (model, variable): (
+            joblib.load(sweep / f"{model.value}_{variable.value}.joblib"),
+            math.nan,
+        )
+        for model in MODELS
+        for variable in TARGET_VARIABLES
+    }
+    for (model, variable), (evaluations, _) in pinned.items():
+        # Seasonal naive is NB02's, whose records predate run IDs.
+        source = (
+            stored["run_id"].isna()
+            if model == Baseline.SEASONAL_NAIVE
+            else stored["run_id"].eq(
+                _CORRECTED_PAIR_RUN if model in MODELS else _ORIGINAL_NB03
+            )
+        )
+        expected = stored[
+            source
+            & stored["model"].eq(model.value)
+            & stored["variable"].eq(variable.value)
+        ]
+        rebuilt = pd.concat(
+            [
+                evaluation.records(model=model.value, provenance=provenance)
+                for evaluation in evaluations
+            ],
+            ignore_index=True,
+        )
+        columns = [*_KEYS, *_RECORD_VALUES]
+        pd.testing.assert_frame_equal(
+            rebuilt[columns].sort_values(_KEYS, ignore_index=True),
+            expected[columns].sort_values(_KEYS, ignore_index=True),
+            check_dtype=False,
+            check_categorical=False,
+            check_exact=True,
+            obj=f"{model.value}, {variable.value}",
+        )
+    return pinned
+
+
+def against_reference_baseline(evaluation: Evaluation) -> ErrorComparison:
+    """Compare a model with the reference the harness scored each row against.
+
+    Returns:
+        The model's errors against its baseline to beat, on the same rows.
+    """
+    reference = evaluation.scored.assign(
+        y_hat_scaled=evaluation.scored["baseline_scaled"]
+    )
+    return compare_errors(evaluation, evaluation._replace(scored=reference))
 
 
 def _forecaster_factory(
