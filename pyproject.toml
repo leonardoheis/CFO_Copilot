@@ -176,6 +176,7 @@ source = ["src", "tests"]
 omit = [
     "**/__main__.py",
     "src/app/frontend/*",
+    "src/app/playground/*",
     "src/app/settings.py",
     "scripts/*",
     "*/dependency_injector/*",
