@@ -1,6 +1,5 @@
 """Run and verify NB03's corrected model pair on the original evaluation keys."""
 
-import hashlib
 from collections.abc import Callable, Mapping
 from functools import partial
 from pathlib import Path
@@ -15,6 +14,7 @@ from app.data import (
     data_freeze_id,
     head_commit,
     modules_edited_since,
+    uncommitted_source,
 )
 from app.domain import TARGET_VARIABLES, TargetVariable
 from app.services.evaluation import (
@@ -56,17 +56,6 @@ _ORIGINAL_NB03: Final = "run-d1f95425707e453584aaae0c96ce01d0"
 _EXPECTED_ROWS: Final = 550_656
 
 
-def _working_source_hash() -> str:
-    root = Settings.ROOT_PATH
-    digest = hashlib.sha256((root / "uv.lock").read_bytes())
-    for source in sorted((root / "src" / "app").rglob("*.py")):
-        if source.name.endswith("_nbqa_ipynb.py"):
-            continue
-        digest.update(source.relative_to(root).as_posix().encode() + b"\0")
-        digest.update(hashlib.sha256(source.read_bytes()).digest())
-    return digest.hexdigest()
-
-
 def _forecaster_factory(
     model: StatisticalModel,
     *,
@@ -101,24 +90,28 @@ class CorrectedPair:
             data_freeze=data_freeze_id(freeze),
             git_commit=head_commit(Settings.ROOT_PATH),
         )
-        self._source_sha = _working_source_hash()
 
     @property
     def checkpoint_directory(self) -> Path:
-        """Directory reserved for these frozen inputs and working source."""
+        """Directory reserved for these frozen inputs and this commit."""
         return (
             Settings.DATA_DIRECTORY
             / "sweeps"
             / "nb03"
             / "corrected-pair"
             / self._provenance.data_freeze
-            / self._source_sha[:16]
+            / self._provenance.git_commit[:12]
         )
 
     def _check_inputs(self) -> None:
         edited = modules_edited_since(CODE_LOADED_AT)
         assert not edited, f"Restart the kernel and rerun cells 0, A and B: {edited}"
-        assert _working_source_hash() == self._source_sha, "Working source changed"
+        # Records cite their commit, so the code they ran must be that commit.
+        uncommitted = uncommitted_source(Settings.ROOT_PATH)
+        assert not uncommitted, f"Commit the source first: {uncommitted}"
+        assert head_commit(Settings.ROOT_PATH) == self._provenance.git_commit, (
+            "HEAD moved; restart the kernel and rerun cells 0 and A"
+        )
         assert data_freeze_id(self._freeze) == self._provenance.data_freeze, (
             "Frozen inputs changed"
         )
@@ -255,9 +248,6 @@ class CorrectedPair:
             self.checkpoint_directory / f"verified-{self._provenance.run_id}.parquet"
         )
         pending = draft.with_suffix(".pending.parquet")
-        # Preserve the distinction between the checkout and its uncommitted code.
-        first.rename(columns={"git_commit": "base_git_commit"}).assign(
-            source_sha256=self._source_sha
-        ).to_parquet(pending, index=False)
+        first.to_parquet(pending, index=False)
         pending.replace(draft)
         return pd.Series({"verified rows": len(first), "local draft": str(draft)})
