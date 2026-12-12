@@ -1,3 +1,4 @@
+from functools import partial
 from typing import cast
 
 import numpy as np
@@ -11,6 +12,7 @@ from app.services.evaluation import EvaluationHarness, EvaluationSettings, Forec
 from app.services.features import TargetArm, TargetTransformer
 from app.services.statistical import (
     SARIMAX_REGRESSORS,
+    FitLevels,
     OrderSelection,
     StatisticalForecaster,
     StatisticalModel,
@@ -99,8 +101,16 @@ def test_one_fit_per_origin_and_history_serves_every_company_and_horizon(
     panels: dict[str, pd.DataFrame], fits: list[int]
 ) -> None:
     task = ForecastTask(variable=REVENUE, arm=TargetArm.LOG_DIFF4, horizon=1)
-    h1 = StatisticalForecaster(StatisticalModel.ETS, panels=panels, task=task)
-    h4 = h1.for_task(task.model_copy(update={"horizon": 4}))
+    cache: FitLevels = {}
+    h1, h4 = (
+        StatisticalForecaster(
+            StatisticalModel.ETS,
+            panels=panels,
+            task=task.model_copy(update={"horizon": horizon}),
+            fits=cache,
+        )
+        for horizon in (1, 4)
+    )
     test = pd.DataFrame({"ticker": list(panels), "origin_date": ORIGIN})
 
     for forecaster in (h1, h4):
@@ -121,13 +131,13 @@ def test_another_target_gets_its_own_fit(
     ebitda = ForecastTask(
         variable=TargetVariable.EBITDA, arm=TargetArm.REVENUE_SCALED_YOY, horizon=1
     )
-    forecaster = StatisticalForecaster(
-        StatisticalModel.ETS, panels=with_ebitda, task=revenue
-    )
+    cache: FitLevels = {}
     test = pd.DataFrame({"ticker": list(panels), "origin_date": ORIGIN})
 
-    forecaster.predict(test)
-    forecaster.for_task(ebitda).predict(test)
+    for task in (revenue, ebitda):
+        StatisticalForecaster(
+            StatisticalModel.ETS, panels=with_ebitda, task=task, fits=cache
+        ).predict(test)
 
     assert fits == [len(panels), len(panels)]
 
@@ -218,12 +228,19 @@ def test_the_harness_scores_every_row_under_both_protocols_from_shared_fits(
         )
     )
     task = ForecastTask(variable=REVENUE, arm=TargetArm.LOG_DIFF4, horizon=1)
-    ets = StatisticalForecaster(StatisticalModel.ETS, panels=panels, task=task)
+    cache: FitLevels = {}
+    ets_for_fold = partial(
+        StatisticalForecaster,
+        StatisticalModel.ETS,
+        panels=panels,
+        task=task,
+        fits=cache,
+    )
     dataset = harness_features(panels, task)
 
-    protocol_a = harness.evaluate(ets, dataset, panels=panels, task=task)
+    protocol_a = harness.evaluate(ets_for_fold(), dataset, panels=panels, task=task)
     protocol_b = harness.evaluate_new_companies(
-        ets.for_fold, dataset, panels=panels, task=task
+        ets_for_fold, dataset, panels=panels, task=task
     )
 
     for evaluation in (protocol_a, *protocol_b):
@@ -278,49 +295,97 @@ def test_a_frozen_order_y_hat_is_the_arm_target_of_its_forecast_level(
     np.testing.assert_allclose(y_hat, actual, atol=1e-2)
 
 
-# Regressors lagged by h leave the first h quarters without a value.
-@pytest.mark.parametrize(
-    ("model", "quarters_without_regressors"),
-    [
-        (StatisticalModel.SARIMAX, HORIZONS),
-        (StatisticalModel.SARIMAX_UNIVARIATE_ORDER, HORIZONS),
-        (StatisticalModel.ARIMA_FROZEN_ORDER, [0] * len(HORIZONS)),
-    ],
-)
-def test_a_frozen_order_model_fits_once_per_origin_history_and_horizon(
-    panels: dict[str, pd.DataFrame],
-    monkeypatch: pytest.MonkeyPatch,
-    model: StatisticalModel,
-    quarters_without_regressors: list[int],
-) -> None:
-    fitted: list[int] = []
+@pytest.fixture
+def arima_windows(monkeypatch: pytest.MonkeyPatch) -> list[np.ndarray]:
+    fitted: list[np.ndarray] = []
     refit = ARIMA.fit
 
-    def counted(self: ARIMA, y: np.ndarray, X: np.ndarray | None = None) -> ARIMA:
-        fitted.append(len(y))
+    def record_window(self: ARIMA, y: np.ndarray, X: np.ndarray | None = None) -> ARIMA:
+        fitted.append(y.copy())
         return cast("ARIMA", refit(self, y, X=X))
 
-    monkeypatch.setattr(ARIMA, "fit", counted)
+    monkeypatch.setattr(ARIMA, "fit", record_window)
+    return fitted
+
+
+# Regressors lagged by h leave the first h quarters without a value.
+@pytest.mark.parametrize("model", FROZEN_ORDER_MODELS)
+def test_a_frozen_order_model_fits_once_per_origin_history_and_horizon(
+    panels: dict[str, pd.DataFrame],
+    arima_windows: list[np.ndarray],
+    model: StatisticalModel,
+) -> None:
     task = ForecastTask(variable=REVENUE, arm=TargetArm.LOG_DIFF4, horizon=1)
-    sarimax = StatisticalForecaster(
-        model,
-        panels=panels,
-        task=task,
-        orders=OrderSelection(panels, selection_origin=SELECTION_ORIGIN),
-    )
+    cache: FitLevels = {}
+    orders = OrderSelection(panels, selection_origin=SELECTION_ORIGIN)
     test = pd.DataFrame({"ticker": list(panels), "origin_date": ORIGIN})
 
     for horizon in HORIZONS:
-        forecaster = sarimax.for_task(task.model_copy(update={"horizon": horizon}))
+        forecaster = StatisticalForecaster(
+            model,
+            panels=panels,
+            task=task.model_copy(update={"horizon": horizon}),
+            orders=orders,
+            fits=cache,
+        )
         for _ in range(2):
             forecaster.predict(test)
             forecaster.predict(test, history=8)
 
     # The 16 quarters up to the origin, less those without regressors; and the last 8.
-    per_company = [16 - trimmed for trimmed in quarters_without_regressors] + [8] * len(
-        HORIZONS
+    per_company = [16 - horizon for horizon in HORIZONS] + [8] * len(HORIZONS)
+    assert sorted(len(window) for window in arima_windows) == sorted(
+        per_company * len(panels)
     )
-    assert sorted(fitted) == sorted(per_company * len(panels))
+
+
+@pytest.mark.parametrize("horizon", HORIZONS)
+@pytest.mark.parametrize(
+    ("origin", "history"), [(ORIGIN, None), (ORIGIN, 8), (None, None)]
+)
+def test_the_univariate_pair_refits_on_the_same_quarters(
+    panels: dict[str, pd.DataFrame],
+    arima_windows: list[np.ndarray],
+    horizon: int,
+    origin: pd.Timestamp | None,
+    history: int | None,
+) -> None:
+    # The missing regressor removes the quarter that would use its lagged value.
+    panel = panels["AAA"]
+    panel.loc[panel["date"].eq(QUARTERS[8]), SARIMAX_REGRESSORS[0]] = np.nan
+    orders = OrderSelection({"AAA": panel}, selection_origin=SELECTION_ORIGIN)
+    task = ForecastTask(variable=REVENUE, arm=TargetArm.LOG_DIFF4, horizon=horizon)
+    models = (
+        StatisticalModel.SARIMAX_UNIVARIATE_ORDER,
+        StatisticalModel.ARIMA_FROZEN_ORDER,
+    )
+    for model in models:
+        forecaster = StatisticalForecaster(
+            model, panels={"AAA": panel}, task=task, orders=orders
+        )
+        if origin is None:
+            assert "AAA" in forecaster.final_fits()
+        else:
+            assert (
+                forecaster
+                .predict(
+                    pd.DataFrame({"ticker": ["AAA"], "origin_date": origin}),
+                    history=history,
+                )["y_hat"]
+                .notna()
+                .all()
+            )
+
+    window = panel if origin is None else panel[panel["date"].le(origin)]
+    if history is not None:
+        window = window.tail(history)
+    usable = window["date"].ge(QUARTERS[horizon]) & window["date"].ne(
+        QUARTERS[8 + horizon]
+    )
+    expected = np.log(window.loc[usable, REVENUE].to_numpy())
+    assert len(arima_windows) == len(models)
+    for fitted in arima_windows:
+        np.testing.assert_array_equal(fitted, expected)
 
 
 @pytest.mark.parametrize("model", REGRESSION_MODELS)

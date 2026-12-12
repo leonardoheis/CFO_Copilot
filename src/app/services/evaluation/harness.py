@@ -7,6 +7,10 @@ import pandas as pd
 from app.domain import EvaluationProtocol, Forecaster, TargetVariable
 from app.services.evaluation.baselines import Baseline, baseline_levels
 from app.services.evaluation.conformal import jackknife_half_widths, rolling_half_widths
+from app.services.evaluation.exceptions import (
+    DatasetHorizonMismatchError,
+    EvaluationError,
+)
 from app.services.evaluation.leakage import (
     LABEL_COLUMNS,
     check_held_out,
@@ -64,7 +68,7 @@ class Evaluation(NamedTuple):
     """A forecaster scored on one target, arm and horizon, under one protocol."""
 
     task: ForecastTask
-    baseline_to_beat: Baseline
+    reference_baseline: Baseline | None
     # One row per test row, missing predictions included as NaN.
     scored: pd.DataFrame
     # One row per test row and interval level: lower_scaled, upper_scaled.
@@ -75,6 +79,21 @@ class Evaluation(NamedTuple):
     protocol: EvaluationProtocol = "A"
     # Protocol B only: quarters of the held-out company's history, None for all.
     history: int | None = None
+
+    @property
+    def baseline_to_beat(self) -> Baseline:
+        """Require a selected reference for a benchmark comparison.
+
+        Returns:
+            The complete reference selected by the harness.
+
+        Raises:
+            EvaluationError: No candidate covers every scored row.
+        """
+        if self.reference_baseline is None:
+            message = "No complete baseline covers every scored row"
+            raise EvaluationError(message)
+        return self.reference_baseline
 
     def records(self, *, model: str, provenance: RunProvenance) -> pd.DataFrame:
         """Validate every scored row at every level as an ``EvaluationRecord``.
@@ -98,6 +117,18 @@ class Evaluation(NamedTuple):
             EvaluationRecord.model_validate(row | shared).model_dump()
             for row in rows.to_dict("records")
         ])
+
+
+def _require_dataset_horizon(dataset: pd.DataFrame, horizon: int) -> None:
+    origin = dataset["origin_date"]
+    target = dataset["target_date"]
+    matches = target.eq(origin + pd.offsets.QuarterEnd(horizon)).fillna(value=False)
+    if not matches.all():
+        raise DatasetHorizonMismatchError(
+            expected_horizon=horizon,
+            origin=pd.Timestamp(origin[~matches].iloc[0]),
+            target=pd.Timestamp(target[~matches].iloc[0]),
+        )
 
 
 def _predictions_at(
@@ -233,22 +264,24 @@ def _evaluation(
     scored = forecasts[forecasts["origin_date"].isin(reported_origins)].reset_index(
         drop=True
     )
-    # Every baseline competes (spec R6): naive beats both seasonal ones on
-    # the margin-like targets at h = 1. Baseline(...) because mypy 1.15
-    # (the nbqa hook) types a StrEnum's members as str.
-    baseline_to_beat = Baseline(
-        min(
-            Baseline,
-            key=lambda baseline: float(
-                (scored[f"{baseline}_scaled"] - scored["y_scaled"]).abs().mean()
-            ),
+    baseline_mae = {
+        baseline: float(
+            (scored[f"{baseline}_scaled"] - scored["y_scaled"]).abs().mean(skipna=False)
         )
+        for baseline in Baseline
+    }
+    baseline_to_beat = min(
+        (baseline for baseline, mae in baseline_mae.items() if np.isfinite(mae)),
+        key=baseline_mae.__getitem__,
+        default=None,
     )
-    scored["baseline_scaled"] = scored[f"{baseline_to_beat}_scaled"]
+    scored["baseline_scaled"] = (
+        np.nan if baseline_to_beat is None else scored[f"{baseline_to_beat}_scaled"]
+    )
     scored = scored[SCORED_COLUMNS]
     return Evaluation(
         task=task,
-        baseline_to_beat=baseline_to_beat,
+        reference_baseline=baseline_to_beat,
         scored=scored,
         intervals=intervals,
         metrics=point_metric_tables(scored, variable=task.variable),
@@ -433,7 +466,7 @@ class EvaluationHarness:
     ) -> Evaluation:
         """Score ``forecaster`` under Protocol A at its last labelled origins.
 
-        ``dataset`` is the feature dataset of the task's arm and horizon;
+        Supply features and a forecaster for the task's arm and horizon.
         ``panels`` are the companies' quarterly panels, keyed by ticker. The
         forecaster is refit at every origin and never sees a test label. It is
         also refit at the earlier origins whose errors calibrate the first
@@ -443,6 +476,7 @@ class EvaluationHarness:
             The baseline to beat, the scored test rows, their intervals, their
             metric tables and the Diebold-Mariano test against the baseline.
         """
+        _require_dataset_horizon(dataset, task.horizon)
         settings = self._settings
         splits = protocol_a_splits(
             dataset,
@@ -479,7 +513,8 @@ class EvaluationHarness:
     ) -> tuple[Evaluation, ...]:
         """Score each company as new using an unfitted forecaster per fold.
 
-        The factory must create a fresh model for each company and origin.
+        The factory must create a fresh model for the task's arm and horizon
+        for each company and origin.
         Each model is fit without its held-out company. At prediction time it
         receives features cut to that company's own history, once per
         configured length and once for its full history. The interval uses
@@ -490,6 +525,7 @@ class EvaluationHarness:
         Returns:
             One evaluation per history, shortest first, the full history last.
         """
+        _require_dataset_horizon(dataset, task.horizon)
         settings = self._settings
         histories: tuple[int | None, ...] = (*settings.histories, None)
         features = dataset.drop(columns=FULL_HISTORY_COLUMNS, errors="ignore")

@@ -3,7 +3,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from app.domain import EvaluationProtocol
+from app.domain import EvaluationProtocol, short_target_name
 from app.services.tracking.exceptions import InvalidRunNameError
 from app.settings import RANDOM_SEED
 
@@ -27,7 +27,7 @@ def run_name(
     if history_len is not None and protocol != "B":
         message = "history_len only applies to protocol B"
         raise InvalidRunNameError(message)
-    parts = [notebook, model, variable.removesuffix("_usd_m")]
+    parts = [notebook, model, short_target_name(variable)]
     if protocol is not None:
         parts.append(protocol)
     if history_len is not None:

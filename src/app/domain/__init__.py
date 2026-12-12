@@ -1,5 +1,10 @@
 from .base import BaseEntity
-from .forecast_target import TARGET_VARIABLES, EvaluationProtocol, TargetVariable
+from .forecast_target import (
+    TARGET_VARIABLES,
+    EvaluationProtocol,
+    TargetVariable,
+    short_target_name,
+)
 from .forecaster import Forecaster
 from .ml_model import MLModel
 from .prediction_input import PredictionInput
@@ -14,4 +19,5 @@ __all__ = [
     "PredictionInput",
     "PredictionOutput",
     "TargetVariable",
+    "short_target_name",
 ]

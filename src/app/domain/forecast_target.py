@@ -16,6 +16,15 @@ class TargetVariable(StrEnum):
     FREE_CASH_FLOW = "free_cash_flow_usd_m"
 
 
+def short_target_name(variable: str) -> str:
+    """Drop the financial unit suffix used in panel target columns.
+
+    Returns:
+        The target's label for models and runs.
+    """
+    return variable.removesuffix("_usd_m")
+
+
 # The forecast targets of master plan § 3.3; NB01 and NB01b run once for each.
 TARGET_VARIABLES: Final = (
     TargetVariable.REVENUE,

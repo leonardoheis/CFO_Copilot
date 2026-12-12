@@ -107,8 +107,8 @@ quarters per company is reported.
 | Theta | Automatic Theta variant |
 | AutoARIMA | Automatic (p, d, q)(P, D, Q)₄ selection; d ≤ 1 at H = 12 (N6) |
 | SARIMAX | AutoARIMA's order, plus macro regressors (R5); refits by maximum likelihood (N7) |
-| SARIMAX, univariate order | As SARIMAX, but the order is searched without the regressors (N8) |
-| ARIMA, frozen order | The univariate order alone, refit without regressors: the reference that isolates the regressors (N8) |
+| SARIMAX, univariate order | Search without regressors on R5's search window and at its selection origin. Refit on R5's horizon-specific window with the lagged regressors (N8). |
+| ARIMA, frozen order | Share the univariate order. Refit without regressors on the same R5 window, using only quarters with all regressors available at lag h (N8). |
 
 ETS, Theta and AutoARIMA forecast h = 1 to 4 from one fit per origin (the
 iterated forecast these models define). That departs from D5 (direct, one
@@ -138,9 +138,9 @@ model per horizon), which was written for the pooled ML models.
 
 ### R6 — Every test row gets a forecast
 
-A fit that fails or returns a non-finite value is a missing prediction (NB02
-R4): counted per model, target, protocol and H, never dropped silently, never
-replaced by a baseline.
+A fit that raises an exception stops the run. A non-finite forecast counts
+as a missing prediction under NB02 R4. Missing predictions stay in the scored
+rows and are counted per model, target, protocol and H.
 
 A company with fewer quarters in its window than the model can fit is such a
 missing prediction, for that company alone: 7 for ETS, 4 for Theta, 1 for
@@ -435,6 +435,11 @@ Accepted 2026-12-07, after Checkpoint 2 had scored SARIMAX on the test rows.
   - R5's SARIMAX stays the registered model: R8's verdict is its verdict.
   - The two models of this decision are reported beside it, for every
     target, protocol and H, whatever their results; never in its place.
+- **Historical evidence.** The calibration table below and Checkpoint 2's
+  72 % attribution were measured before R1 and R2 of the
+  [NB03 remediation](nb03-remediation.md) aligned the refit and search
+  windows for the N8 pair. The corrected pair's test-row results are the
+  evidence for the remediated comparison.
 - **First evidence outside the test rows.** Before the full run, the three
   are compared on revenue at h = 1 on the calibration origins, which are
   refit but never scored (2019-Q2 to 2022-Q1, 720 rows, none missing;

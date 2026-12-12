@@ -146,8 +146,9 @@ def test_a_univariate_order_is_autoarimas_on_the_series_alone(
     panels: dict[str, pd.DataFrame], model: StatisticalModel
 ) -> None:
     panel = panels["AAA"]
-    # No lagged regressor is read, so the window keeps the panel's first quarter.
-    y = np.log(panel.loc[panel["date"].le(SELECTION_ORIGIN), REVENUE].to_numpy())
+    # The shared search window excludes the first quarter, which has no lagged value.
+    window = panel[panel["date"].le(SELECTION_ORIGIN)].iloc[1:]
+    y = np.log(window[REVENUE].to_numpy())
     orders = OrderSelection(panels, selection_origin=SELECTION_ORIGIN)
 
     refit = (
@@ -162,26 +163,31 @@ def test_a_univariate_order_is_autoarimas_on_the_series_alone(
     )
 
 
-def test_the_univariate_order_models_share_one_search(
-    panels: dict[str, pd.DataFrame], monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("history", [None, 20])
+def test_the_univariate_models_share_one_search_on_the_sarimax_quarters(
+    panels: dict[str, pd.DataFrame],
+    monkeypatch: pytest.MonkeyPatch,
+    history: int | None,
 ) -> None:
-    searched: list[int] = []
+    panel = panels["AAA"]
+    panel.loc[panel["date"].eq(SELECTION_QUARTERS[15]), SARIMAX_REGRESSORS[0]] = np.nan
+    searched: list[tuple[np.ndarray, bool]] = []
     search = AutoARIMA.fit
 
     def counted(
         self: AutoARIMA, y: np.ndarray, X: np.ndarray | None = None
     ) -> AutoARIMA:
-        searched.append(len(y))
+        searched.append((y.copy(), X is not None))
         return cast("AutoARIMA", search(self, y, X=X))
 
     monkeypatch.setattr(AutoARIMA, "fit", counted)
     orders = OrderSelection(panels, selection_origin=SELECTION_ORIGIN)
 
     for model in (SARIMAX, *UNIVARIATE_ORDER_MODELS, *UNIVARIATE_ORDER_MODELS):
-        orders.order("AAA", model=model, variable=REVENUE, history=None)
+        orders.order("AAA", model=model, variable=REVENUE, history=history)
 
-    # SARIMAX's window drops the first quarter, which has no lagged regressor.
-    assert sorted(searched) == [29, 30]
+    assert [has_regressors for _, has_regressors in searched] == [True, False]
+    np.testing.assert_array_equal(searched[1][0], searched[0][0])
 
 
 def test_a_window_whose_css_estimate_is_nonstationary_still_refits() -> None:

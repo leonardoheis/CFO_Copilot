@@ -2,9 +2,35 @@ from dataclasses import dataclass
 
 import pandas as pd
 
+from app.data.dates import QUARTERS_PER_YEAR
+
 
 class EvaluationError(Exception):
     """Base error for the evaluation harness."""
+
+
+@dataclass
+class DatasetHorizonMismatchError(EvaluationError):
+    """Raised when a dataset row's dates disagree with the task horizon."""
+
+    expected_horizon: int
+    origin: pd.Timestamp
+    target: pd.Timestamp
+
+    def __str__(self) -> str:
+        gap = "unknown"
+        if pd.notna(self.origin) and pd.notna(self.target):
+            quarters = (
+                (self.target.year - self.origin.year) * QUARTERS_PER_YEAR
+                + self.target.quarter
+                - self.origin.quarter
+            )
+            gap = f"h={quarters}"
+        return (
+            f"Dataset row {self.origin.date()} to {self.target.date()} "
+            f"(quarter gap {gap}) does not align with "
+            f"task horizon h={self.expected_horizon}"
+        )
 
 
 @dataclass
