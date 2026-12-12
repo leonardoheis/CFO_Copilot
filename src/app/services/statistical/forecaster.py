@@ -1,5 +1,5 @@
+import logging
 from collections.abc import Mapping
-from copy import copy
 from typing import Self
 
 import numpy as np
@@ -31,8 +31,9 @@ from app.services.statistical.sarimax import (
 )
 from app.services.statistical.series import fitting_series
 
-# Forecast levels by (target, origin, history, SARIMAX's horizon), shared by a
-# forecaster's copies.
+logger = logging.getLogger(__name__)
+
+# Forecast levels by (target, origin, history, frozen-order model's horizon).
 type FitLevels = dict[
     tuple[TargetVariable, pd.Timestamp, int | None, int | None], pd.Series
 ]
@@ -46,19 +47,17 @@ def _refit_window(
     origin: pd.Timestamp,
     history: int | None,
 ) -> RegressionWindow:
+    window = regression_window(
+        panel,
+        variable=task.variable,
+        origin=origin,
+        history=history,
+        horizon=task.horizon,
+    )
     if REGRESSOR_USE[model].in_refits:
-        return regression_window(
-            panel,
-            variable=task.variable,
-            origin=origin,
-            history=history,
-            horizon=task.horizon,
-        )
-    series = fitting_series(
-        panel, variable=task.variable, origin=origin, history=history
-    ).series
-    # statsforecast fits a zero-column X as no regressors at all.
-    return RegressionWindow(series, pd.DataFrame(index=series.index))
+        return window
+    # The N8 pair differs only in regressors. StatsForecast accepts zero-column X.
+    return RegressionWindow(window.series, window.regressors[[]])
 
 
 class StatisticalForecaster:
@@ -66,9 +65,14 @@ class StatisticalForecaster:
 
     Usage::
 
-        ets = StatisticalForecaster(StatisticalModel.ETS, panels=panels, task=task)
-        harness.evaluate(ets, dataset, panels=panels, task=task)
-        harness.evaluate_new_companies(ets.for_fold, dataset, panels=panels, task=task)
+        fits: FitLevels = {}
+
+        def ets_for(task: ForecastTask) -> StatisticalForecaster:
+            return StatisticalForecaster(
+                StatisticalModel.ETS, panels=panels, task=task, fits=fits
+            )
+
+        evaluate_horizons(harness, ets_for, datasets, panels=panels, task=task)
     """
 
     def __init__(
@@ -89,28 +93,6 @@ class StatisticalForecaster:
         self._orders = orders
         self._levels_by_fit: FitLevels = {} if fits is None else fits
 
-    def for_fold(self) -> Self:
-        """Copy for one Protocol B fold, sharing the fits made so far.
-
-        Returns:
-            A new forecaster with the same model, panels, task and fits.
-        """
-        return copy(self)
-
-    def for_task(self, task: ForecastTask) -> Self:
-        """Copy for another horizon or arm, sharing the fits made so far.
-
-        Returns:
-            A new forecaster scoring ``task`` from the same fits.
-        """
-        return type(self)(
-            self._model,
-            panels=self._panels,
-            task=task,
-            orders=self._orders,
-            fits=self._levels_by_fit,
-        )
-
     def _levels(self, origin: pd.Timestamp, history: int | None) -> pd.Series:
         # SARIMAX's regressors are lagged by the horizon: one fit per horizon (N2).
         orders = self._orders
@@ -129,6 +111,15 @@ class StatisticalForecaster:
             self._levels_by_fit[key] = levels.where(np.isfinite(levels))
         return self._levels_by_fit[key]
 
+    def _warn_short_company(self, ticker: str, origin: pd.Timestamp) -> None:
+        logger.warning(
+            "Skipping %s with short history for model %s, target %s, origin %s",
+            ticker,
+            self._model.value,
+            self._task.variable.value,
+            origin.date(),
+        )
+
     def _refit_every_company(
         self, orders: OrderSelection, origin: pd.Timestamp, history: int | None
     ) -> pd.Series:
@@ -144,6 +135,7 @@ class StatisticalForecaster:
                 history=history,
             )
             if len(series) < MINIMUM_FIT_QUARTERS[self._model]:
+                self._warn_short_company(ticker, origin)
                 continue
             # From the last reported quarter, which may precede the origin.
             quarters = pd.date_range(series.index[-1], target_quarter, freq="QE")[1:]
@@ -168,17 +160,17 @@ class StatisticalForecaster:
         self, origin: pd.Timestamp, history: int | None
     ) -> pd.Series:
         variable = self._task.variable
-        series_by_ticker = {
-            ticker: fitting_series(
+        fittable = []
+        for ticker, panel in self._panels.items():
+            series = fitting_series(
                 panel, variable=variable, origin=origin, history=history
             ).series
-            for ticker, panel in self._panels.items()
-        }
-        fittable = [
-            pd.DataFrame({"unique_id": ticker, "ds": series.index, "y": series})
-            for ticker, series in series_by_ticker.items()
-            if len(series) >= MINIMUM_FIT_QUARTERS[self._model]
-        ]
+            if len(series) < MINIMUM_FIT_QUARTERS[self._model]:
+                self._warn_short_company(ticker, origin)
+                continue
+            fittable.append(
+                pd.DataFrame({"unique_id": ticker, "ds": series.index, "y": series})
+            )
         if not fittable:
             return pd.Series(dtype=float)
         model = statsforecast_model(
@@ -212,7 +204,6 @@ class StatisticalForecaster:
                     panel, variable=variable, origin=last_quarter
                 ).series
                 regressors = None
-                model = statsforecast_model(self._model, target_family(variable))
             else:
                 series, regressors = _refit_window(
                     panel,
@@ -221,14 +212,20 @@ class StatisticalForecaster:
                     origin=last_quarter,
                     history=None,
                 )
-                model = self._orders.order(
+            if len(series) < MINIMUM_FIT_QUARTERS[self._model]:
+                self._warn_short_company(ticker, last_quarter)
+                continue
+            model = (
+                statsforecast_model(self._model, target_family(variable))
+                if self._orders is None
+                else self._orders.order(
                     ticker, model=self._model, variable=variable, history=None
                 ).arima()
-            if len(series) >= MINIMUM_FIT_QUARTERS[self._model]:
-                fits[ticker] = model.fit(
-                    series.to_numpy(),
-                    X=None if regressors is None else regressors.to_numpy(),
-                )
+            )
+            fits[ticker] = model.fit(
+                series.to_numpy(),
+                X=None if regressors is None else regressors.to_numpy(),
+            )
         return fits
 
     def fit(self, _train: pd.DataFrame, /) -> Self:

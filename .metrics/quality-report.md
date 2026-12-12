@@ -25,5 +25,5 @@ Do not edit: fix the code and commit again.
 | [src/app/data/add_company.py:29](../src/app/data/add_company.py#L29) `add_company` | 8.0 | at its floor: only a split lowers it (complexity 8) |
 | [src/app/data/sources/sec_edgar/chains.py:124](../src/app/data/sources/sec_edgar/chains.py#L124) `_tag_chain_records` | 8.0 | at its floor: only a split lowers it (complexity 8) |
 | [src/app/data/sources/sec_edgar/xbrl.py:103](../src/app/data/sources/sec_edgar/xbrl.py#L103) `quarterly_facts_from_facts` | 8.0 | at its floor: only a split lowers it (complexity 8) |
-| [src/app/services/evaluation/baselines.py:46](../src/app/services/evaluation/baselines.py#L46) `baseline_levels` | 8.0 | at its floor: only a split lowers it (complexity 8) |
+| [src/app/services/evaluation/baselines.py:45](../src/app/services/evaluation/baselines.py#L45) `baseline_levels` | 8.0 | at its floor: only a split lowers it (complexity 8) |
 | [src/app/services/statistical/models.py:63](../src/app/services/statistical/models.py#L63) `statsforecast_model` | 8.0 | at its floor: only a split lowers it (complexity 8) |

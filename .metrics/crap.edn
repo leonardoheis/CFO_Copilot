@@ -13,16 +13,18 @@
   {:name "_same_basis_quarter", :namespace "app.data.sources.sec_edgar.xbrl", :complexity 7, :coverage 100.0, :crap 7.0}
   {:name "_rejected_accessions", :namespace "app.data.sources.sec_edgar.xbrl_facts", :complexity 7, :coverage 100.0, :crap 7.0}
   {:name "_transformed", :namespace "app.services.diagnostics.transform_comparison", :complexity 7, :coverage 100.0, :crap 7.0}
+  {:name "_group_metrics", :namespace "app.services.evaluation.metrics", :complexity 7, :coverage 100.0, :crap 7.0}
   {:name "_held_out_predictions", :namespace "app.services.evaluation.harness", :complexity 6, :coverage 87.5, :crap 6.0703}
   {:name "data_freeze_id", :namespace "app.data.provenance", :complexity 6, :coverage 100.0, :crap 6.0}
   {:name "modules_edited_since", :namespace "app.data.provenance", :complexity 6, :coverage 100.0, :crap 6.0}
   {:name "read", :namespace "app.data.results_store.ResultsStore", :complexity 6, :coverage 100.0, :crap 6.0}
   {:name "_run", :namespace "app.data.runner", :complexity 4, :coverage 50.0, :crap 6.0}
   {:name "sec_tickers", :namespace "app.data.sources.sec_edgar.parsing", :complexity 6, :coverage 100.0, :crap 6.0}
-  {:name "_group_metrics", :namespace "app.services.evaluation.metrics", :complexity 6, :coverage 100.0, :crap 6.0}
+  {:name "metric_tables", :namespace "app.services.evaluation.reporting", :complexity 6, :coverage 100.0, :crap 6.0}
   {:name "make", :namespace "app.services.features.transforms.TargetTransformer", :complexity 6, :coverage 100.0, :crap 6.0}
   {:name "reconstruct", :namespace "app.services.features.transforms.TargetTransformer", :complexity 6, :coverage 100.0, :crap 6.0}
   {:name "target_for", :namespace "app.services.features.transforms.TargetTransformer", :complexity 6, :coverage 100.0, :crap 6.0}
+  {:name "final_fits", :namespace "app.services.statistical.forecaster.StatisticalForecaster", :complexity 6, :coverage 100.0, :crap 6.0}
   {:name "_missing_dates", :namespace "app.data.coverage", :complexity 5, :coverage 83.3333, :crap 5.1157}
   {:name "merge_cash_flow", :namespace "app.data.sources.alpha_vantage.parsing", :complexity 5, :coverage 83.3333, :crap 5.1157}
   {:name "reingest_batch", :namespace "app.data.batch", :complexity 5, :coverage 87.5, :crap 5.0488}
@@ -39,18 +41,16 @@
   {:name "_yoy_change", :namespace "app.services.diagnostics.correlation", :complexity 5, :coverage 100.0, :crap 5.0}
   {:name "diagnose", :namespace "app.services.diagnostics.series.SeriesDiagnostician", :complexity 5, :coverage 100.0, :crap 5.0}
   {:name "check_no_look_ahead", :namespace "app.services.evaluation.leakage", :complexity 5, :coverage 100.0, :crap 5.0}
-  {:name "metric_tables", :namespace "app.services.evaluation.reporting", :complexity 5, :coverage 100.0, :crap 5.0}
   {:name "_levels", :namespace "app.services.statistical.forecaster.StatisticalForecaster", :complexity 5, :coverage 100.0, :crap 5.0}
-  {:name "final_fits", :namespace "app.services.statistical.forecaster.StatisticalForecaster", :complexity 5, :coverage 100.0, :crap 5.0}
   {:name "run_name", :namespace "app.services.tracking.config", :complexity 5, :coverage 100.0, :crap 5.0}
   {:name "fetch_quarterly_financials", :namespace "app.data.sources.sec_edgar.source.SecEdgarSource", :complexity 4, :coverage 75.0, :crap 4.25}
-  {:name "_refit_every_company", :namespace "app.services.statistical.forecaster.StatisticalForecaster", :complexity 4, :coverage 75.0, :crap 4.25}
   {:name "normalize_tickers", :namespace "app.data.companies._CompanyConfig", :complexity 3, :coverage 50.0, :crap 4.125}
   {:name "run_probe", :namespace "app.data.coverage_runner", :complexity 3, :coverage 50.0, :crap 4.125}
   {:name "row_for_date", :namespace "app.data.sources.alpha_vantage.parsing", :complexity 3, :coverage 50.0, :crap 4.125}
   {:name "_read_cache", :namespace "app.data.sources.alpha_vantage.source", :complexity 3, :coverage 50.0, :crap 4.125}
   {:name "_get_json", :namespace "app.data.sources.alpha_vantage.source.AlphaVantageSource", :complexity 3, :coverage 50.0, :crap 4.125}
   {:name "reject_empty_tags", :namespace "app.data.sources.sec_edgar.concepts.ConceptSpec", :complexity 3, :coverage 50.0, :crap 4.125}
+  {:name "__str__", :namespace "app.services.evaluation.exceptions.DatasetHorizonMismatchError", :complexity 3, :coverage 50.0, :crap 4.125}
   {:name "_report", :namespace "app.data.batch", :complexity 4, :coverage 100.0, :crap 4.0}
   {:name "_history_ticker", :namespace "app.data.companies", :complexity 4, :coverage 100.0, :crap 4.0}
   {:name "_to_domain_market", :namespace "app.data.companies", :complexity 4, :coverage 100.0, :crap 4.0}
@@ -74,9 +74,12 @@
   {:name "_findings", :namespace "app.services.diagnostics.audit.OutlierRegister", :complexity 4, :coverage 100.0, :crap 4.0}
   {:name "_exclusions_row", :namespace "app.services.diagnostics.decisions", :complexity 4, :coverage 100.0, :crap 4.0}
   {:name "_pooling_row", :namespace "app.services.diagnostics.decisions.DecisionTableBuilder", :complexity 4, :coverage 100.0, :crap 4.0}
+  {:name "diebold_mariano", :namespace "app.services.evaluation.metrics", :complexity 4, :coverage 100.0, :crap 4.0}
   {:name "_interval_is_ordered", :namespace "app.services.evaluation.models.EvaluationRecord", :complexity 4, :coverage 100.0, :crap 4.0}
   {:name "on_error_scale", :namespace "app.services.evaluation.scale", :complexity 4, :coverage 100.0, :crap 4.0}
   {:name "target_growth", :namespace "app.services.features.transforms", :complexity 4, :coverage 100.0, :crap 4.0}
+  {:name "_fit_every_company", :namespace "app.services.statistical.forecaster.StatisticalForecaster", :complexity 4, :coverage 100.0, :crap 4.0}
+  {:name "_refit_every_company", :namespace "app.services.statistical.forecaster.StatisticalForecaster", :complexity 4, :coverage 100.0, :crap 4.0}
   {:name "create_examples", :namespace "app.utils.exampler.ExamplerMixIn", :complexity 2, :coverage 33.3333, :crap 3.1852}
   {:name "merge_balance_sheet", :namespace "app.data.sources.alpha_vantage.parsing", :complexity 3, :coverage 75.0, :crap 3.1406}
   {:name "_wait_for_rate_limit", :namespace "app.data.sources.alpha_vantage.source.AlphaVantageSource", :complexity 3, :coverage 75.0, :crap 3.1406}
@@ -122,8 +125,9 @@
   {:name "differencing_order", :namespace "app.services.diagnostics.series.SeriesDiagnostician", :complexity 3, :coverage 100.0, :crap 3.0}
   {:name "_fitted_lambdas", :namespace "app.services.diagnostics.transform_comparison", :complexity 3, :coverage 100.0, :crap 3.0}
   {:name "_usable", :namespace "app.services.diagnostics.transform_comparison.TransformComparer", :complexity 3, :coverage 100.0, :crap 3.0}
+  {:name "compare_errors", :namespace "app.services.evaluation.comparison", :complexity 3, :coverage 100.0, :crap 3.0}
+  {:name "_evaluation", :namespace "app.services.evaluation.harness", :complexity 3, :coverage 100.0, :crap 3.0}
   {:name "_own_scales", :namespace "app.services.evaluation.harness", :complexity 3, :coverage 100.0, :crap 3.0}
-  {:name "diebold_mariano", :namespace "app.services.evaluation.metrics", :complexity 3, :coverage 100.0, :crap 3.0}
   {:name "_history_belongs_to_protocol_b", :namespace "app.services.evaluation.models.EvaluationRecord", :complexity 3, :coverage 100.0, :crap 3.0}
   {:name "log_evaluation_run", :namespace "app.services.evaluation.reporting", :complexity 3, :coverage 100.0, :crap 3.0}
   {:name "truncate_history", :namespace "app.services.evaluation.splits", :complexity 3, :coverage 100.0, :crap 3.0}
@@ -133,7 +137,6 @@
   {:name "check", :namespace "app.services.features.leakage.LookaheadGuard", :complexity 3, :coverage 100.0, :crap 3.0}
   {:name "assemble", :namespace "app.services.features.service.FeatureService", :complexity 3, :coverage 100.0, :crap 3.0}
   {:name "__init__", :namespace "app.services.statistical.forecaster.StatisticalForecaster", :complexity 3, :coverage 100.0, :crap 3.0}
-  {:name "_fit_every_company", :namespace "app.services.statistical.forecaster.StatisticalForecaster", :complexity 3, :coverage 100.0, :crap 3.0}
   {:name "order", :namespace "app.services.statistical.sarimax.OrderSelection", :complexity 3, :coverage 100.0, :crap 3.0}
   {:name "fitting_series", :namespace "app.services.statistical.series", :complexity 3, :coverage 100.0, :crap 3.0}
   {:name "_login_when_online", :namespace "app.services.tracking.wandb_tracker.WandbTracker", :complexity 3, :coverage 100.0, :crap 3.0}
@@ -258,8 +261,8 @@
   {:name "compare", :namespace "app.services.diagnostics.transform_comparison.TransformComparer", :complexity 2, :coverage 100.0, :crap 2.0}
   {:name "_baseline_is_a_candidate", :namespace "app.services.diagnostics.transform_comparison.TransformPolicy", :complexity 2, :coverage 100.0, :crap 2.0}
   {:name "_drift_per_quarter", :namespace "app.services.evaluation.baselines", :complexity 2, :coverage 100.0, :crap 2.0}
+  {:name "__init__", :namespace "app.services.evaluation.baselines.BaselineForecaster", :complexity 2, :coverage 100.0, :crap 2.0}
   {:name "_targets", :namespace "app.services.evaluation.baselines.BaselineForecaster", :complexity 2, :coverage 100.0, :crap 2.0}
-  {:name "compare_errors", :namespace "app.services.evaluation.comparison", :complexity 2, :coverage 100.0, :crap 2.0}
   {:name "rolling_half_widths", :namespace "app.services.evaluation.conformal", :complexity 2, :coverage 100.0, :crap 2.0}
   {:name "miss_rates", :namespace "app.services.evaluation.conformal._ScoredErrors", :complexity 2, :coverage 100.0, :crap 2.0}
   {:name "coverage_reliability_figure", :namespace "app.services.evaluation.figures", :complexity 2, :coverage 100.0, :crap 2.0}
@@ -268,6 +271,8 @@
   {:name "_held_out_forecasts", :namespace "app.services.evaluation.harness", :complexity 2, :coverage 100.0, :crap 2.0}
   {:name "_intervals", :namespace "app.services.evaluation.harness", :complexity 2, :coverage 100.0, :crap 2.0}
   {:name "_jackknife_intervals", :namespace "app.services.evaluation.harness", :complexity 2, :coverage 100.0, :crap 2.0}
+  {:name "_require_dataset_horizon", :namespace "app.services.evaluation.harness", :complexity 2, :coverage 100.0, :crap 2.0}
+  {:name "baseline_to_beat", :namespace "app.services.evaluation.harness.Evaluation", :complexity 2, :coverage 100.0, :crap 2.0}
   {:name "check_held_out", :namespace "app.services.evaluation.leakage", :complexity 2, :coverage 100.0, :crap 2.0}
   {:name "_by_group", :namespace "app.services.evaluation.metrics", :complexity 2, :coverage 100.0, :crap 2.0}
   {:name "_interval_group_metrics", :namespace "app.services.evaluation.metrics", :complexity 2, :coverage 100.0, :crap 2.0}
@@ -282,8 +287,6 @@
   {:name "protocol_a_splits", :namespace "app.services.evaluation.splits", :complexity 2, :coverage 100.0, :crap 2.0}
   {:name "protocol_b_splits", :namespace "app.services.evaluation.splits", :complexity 2, :coverage 100.0, :crap 2.0}
   {:name "evaluate_horizons", :namespace "app.services.evaluation.sweep", :complexity 2, :coverage 100.0, :crap 2.0}
-  {:name "for_fold", :namespace "app.services.evaluation.sweep.TaskForecaster", :complexity 1, :coverage 0.0, :crap 2.0}
-  {:name "for_task", :namespace "app.services.evaluation.sweep.TaskForecaster", :complexity 1, :coverage 0.0, :crap 2.0}
   {:name "minimum_viable_history", :namespace "app.services.evaluation.viability", :complexity 2, :coverage 100.0, :crap 2.0}
   {:name "_static_features", :namespace "app.services.features.builder", :complexity 2, :coverage 100.0, :crap 2.0}
   {:name "training_rows", :namespace "app.services.features.service", :complexity 2, :coverage 100.0, :crap 2.0}
@@ -344,7 +347,6 @@
   {:name "_upper_case_tickers", :namespace "app.data.ingestion_defects.IngestionDefects", :complexity 1, :coverage 100.0, :crap 1.0}
   {:name "missing_value_ledger", :namespace "app.data.missing", :complexity 1, :coverage 100.0, :crap 1.0}
   {:name "__init__", :namespace "app.data.model_store.ModelStore", :complexity 1, :coverage 100.0, :crap 1.0}
-  {:name "load", :namespace "app.data.model_store.ModelStore", :complexity 1, :coverage 100.0, :crap 1.0}
   {:name "path_for", :namespace "app.data.model_store.ModelStore", :complexity 1, :coverage 100.0, :crap 1.0}
   {:name "save", :namespace "app.data.model_store.ModelStore", :complexity 1, :coverage 100.0, :crap 1.0}
   {:name "_iso_dates", :namespace "app.data.panel_store", :complexity 1, :coverage 100.0, :crap 1.0}
@@ -393,6 +395,7 @@
   {:name "fetch_index_return_panel", :namespace "app.data.sources.yfinance_source.source.YfinanceSource", :complexity 1, :coverage 100.0, :crap 1.0}
   {:name "fetch_market_panel", :namespace "app.data.sources.yfinance_source.source.YfinanceSource", :complexity 1, :coverage 100.0, :crap 1.0}
   {:name "__init__", :namespace "app.data.sweep_store.SweepStore", :complexity 1, :coverage 100.0, :crap 1.0}
+  {:name "short_target_name", :namespace "app.domain.forecast_target", :complexity 1, :coverage 100.0, :crap 1.0}
   {:name "configure_container", :namespace "app.injections.bootstrap", :complexity 1, :coverage 100.0, :crap 1.0}
   {:name "_empty_register", :namespace "app.services.diagnostics.audit", :complexity 1, :coverage 100.0, :crap 1.0}
   {:name "_entries", :namespace "app.services.diagnostics.audit", :complexity 1, :coverage 100.0, :crap 1.0}
@@ -462,10 +465,7 @@
   {:name "__init__", :namespace "app.services.diagnostics.transform_comparison.TransformComparer", :complexity 1, :coverage 100.0, :crap 1.0}
   {:name "_level_dependence", :namespace "app.services.diagnostics.transform_comparison.TransformComparer", :complexity 1, :coverage 100.0, :crap 1.0}
   {:name "_scores", :namespace "app.services.diagnostics.transform_comparison.TransformComparer", :complexity 1, :coverage 100.0, :crap 1.0}
-  {:name "__init__", :namespace "app.services.evaluation.baselines.BaselineForecaster", :complexity 1, :coverage 100.0, :crap 1.0}
   {:name "fit", :namespace "app.services.evaluation.baselines.BaselineForecaster", :complexity 1, :coverage 100.0, :crap 1.0}
-  {:name "for_fold", :namespace "app.services.evaluation.baselines.BaselineForecaster", :complexity 1, :coverage 100.0, :crap 1.0}
-  {:name "for_task", :namespace "app.services.evaluation.baselines.BaselineForecaster", :complexity 1, :coverage 100.0, :crap 1.0}
   {:name "predict", :namespace "app.services.evaluation.baselines.BaselineForecaster", :complexity 1, :coverage 100.0, :crap 1.0}
   {:name "jackknife_half_widths", :namespace "app.services.evaluation.conformal", :complexity 1, :coverage 100.0, :crap 1.0}
   {:name "from_frame", :namespace "app.services.evaluation.conformal._ScoredErrors", :complexity 1, :coverage 100.0, :crap 1.0}
@@ -475,7 +475,6 @@
   {:name "__str__", :namespace "app.services.evaluation.exceptions.UndefinedMetricError", :complexity 1, :coverage 100.0, :crap 1.0}
   {:name "_bounds", :namespace "app.services.evaluation.harness", :complexity 1, :coverage 100.0, :crap 1.0}
   {:name "_company_rows", :namespace "app.services.evaluation.harness", :complexity 1, :coverage 100.0, :crap 1.0}
-  {:name "_evaluation", :namespace "app.services.evaluation.harness", :complexity 1, :coverage 100.0, :crap 1.0}
   {:name "_held_out_rows", :namespace "app.services.evaluation.harness", :complexity 1, :coverage 100.0, :crap 1.0}
   {:name "_mase_scales", :namespace "app.services.evaluation.harness", :complexity 1, :coverage 100.0, :crap 1.0}
   {:name "_new_company_evaluation", :namespace "app.services.evaluation.harness", :complexity 1, :coverage 100.0, :crap 1.0}
@@ -520,9 +519,8 @@
   {:name "save_model", :namespace "app.services.helper", :complexity 1, :coverage 100.0, :crap 1.0}
   {:name "model", :namespace "app.services.prediction.service.PredictionService", :complexity 1, :coverage 100.0, :crap 1.0}
   {:name "_target", :namespace "app.services.statistical.forecaster.StatisticalForecaster", :complexity 1, :coverage 100.0, :crap 1.0}
+  {:name "_warn_short_company", :namespace "app.services.statistical.forecaster.StatisticalForecaster", :complexity 1, :coverage 100.0, :crap 1.0}
   {:name "fit", :namespace "app.services.statistical.forecaster.StatisticalForecaster", :complexity 1, :coverage 100.0, :crap 1.0}
-  {:name "for_fold", :namespace "app.services.statistical.forecaster.StatisticalForecaster", :complexity 1, :coverage 100.0, :crap 1.0}
-  {:name "for_task", :namespace "app.services.statistical.forecaster.StatisticalForecaster", :complexity 1, :coverage 100.0, :crap 1.0}
   {:name "predict", :namespace "app.services.statistical.forecaster.StatisticalForecaster", :complexity 1, :coverage 100.0, :crap 1.0}
   {:name "_searched_order", :namespace "app.services.statistical.sarimax", :complexity 1, :coverage 100.0, :crap 1.0}
   {:name "lagged_regressors", :namespace "app.services.statistical.sarimax", :complexity 1, :coverage 100.0, :crap 1.0}

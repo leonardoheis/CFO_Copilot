@@ -266,3 +266,16 @@ def test_a_missing_prediction_voids_the_diebold_mariano_test(
 
     assert np.isnan(test.statistic)
     assert np.isnan(test.p_value)
+
+
+def test_a_missing_baseline_prediction_voids_the_diebold_mariano_test(
+    scored: pd.DataFrame,
+) -> None:
+    scored.loc[2, "baseline_scaled"] = np.nan
+
+    test = diebold_mariano(scored, horizon=1)
+
+    origins = 2
+    assert test.origins == origins
+    assert np.isnan(test.statistic)
+    assert np.isnan(test.p_value)

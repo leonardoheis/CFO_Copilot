@@ -8,6 +8,7 @@ from app.domain import Forecaster, TargetVariable
 from app.services.evaluation import (
     Baseline,
     BaselineForecaster,
+    BaselineTargets,
     ForecastTask,
     baseline_levels,
     reconstruct_on_error_scale,
@@ -206,43 +207,53 @@ def test_a_company_without_a_panel_gets_no_prediction(panel: pd.DataFrame) -> No
     assert np.isnan(y_hat[11])
 
 
-def test_baseline_folds_share_panel_calculations(
-    panel: pd.DataFrame, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("history", [8, None])
+def test_targets_are_computed_once_per_task_and_history_across_folds(
+    panel: pd.DataFrame, monkeypatch: pytest.MonkeyPatch, history: int | None
 ) -> None:
     calculate_levels = Mock(wraps=baseline_levels)
     monkeypatch.setattr(
         "app.services.evaluation.baselines.baseline_levels", calculate_levels
     )
-    baseline = BaselineForecaster(
-        Baseline.DRIFT,
-        panels={"AAA": panel},
-        task=ForecastTask(
-            variable=TargetVariable.REVENUE, arm=TargetArm.LOG_DIFF1, horizon=1
-        ),
+    task = ForecastTask(
+        variable=TargetVariable.REVENUE, arm=TargetArm.LOG_DIFF1, horizon=1
     )
-    first, second = baseline.for_fold(), baseline.for_fold()
+    targets: BaselineTargets = {}
+    first, second = (
+        BaselineForecaster(
+            Baseline.DRIFT, panels={"AAA": panel}, task=task, targets=targets
+        )
+        for _ in range(2)
+    )
     test = panel.rename(columns={"date": "origin_date"})
 
     assert first is not second
     pd.testing.assert_frame_equal(
-        first.predict(test, history=8),
-        second.predict(test, history=8),
+        first.predict(test, history=history),
+        second.predict(test, history=history),
         check_exact=True,
     )
     assert calculate_levels.call_count == 1
 
 
-def test_a_baseline_for_another_task_predicts_as_one_built_for_it(
+def test_baseline_targets_in_a_shared_cache_are_specific_to_the_task(
     panel: pd.DataFrame,
 ) -> None:
     h1 = ForecastTask(
         variable=TargetVariable.REVENUE, arm=TargetArm.LOG_DIFF1, horizon=1
     )
     h4 = h1.model_copy(update={"horizon": 4})
-    drift = BaselineForecaster(Baseline.DRIFT, panels={"AAA": panel}, task=h1)
+    targets: BaselineTargets = {}
+    drift_h1 = BaselineForecaster(
+        Baseline.DRIFT, panels={"AAA": panel}, task=h1, targets=targets
+    )
+    drift_h4 = BaselineForecaster(
+        Baseline.DRIFT, panels={"AAA": panel}, task=h4, targets=targets
+    )
     test = panel.rename(columns={"date": "origin_date"})
+    drift_h1.predict(test)
 
-    y_hat = drift.for_task(h4).predict(test)
+    y_hat = drift_h4.predict(test)
 
     built_for_h4 = BaselineForecaster(Baseline.DRIFT, panels={"AAA": panel}, task=h4)
-    pd.testing.assert_frame_equal(y_hat, built_for_h4.predict(test))
+    pd.testing.assert_frame_equal(y_hat, built_for_h4.predict(test), check_exact=True)

@@ -1,19 +1,22 @@
 from functools import partial
-from typing import Self, override
+from typing import Self, TypedDict, Unpack, override
 
 import numpy as np
 import pandas as pd
 import pytest
 from pydantic import ValidationError
 
-from app.domain import Forecaster, TargetVariable
+from app.domain import EvaluationProtocol, Forecaster, TargetVariable
 from app.services.evaluation import (
     Baseline,
     BaselineForecaster,
+    DatasetHorizonMismatchError,
+    EvaluationError,
     EvaluationHarness,
     EvaluationSettings,
     ForecastTask,
     RunProvenance,
+    metric_tables,
 )
 from app.services.features import TargetArm
 from tests.services.evaluation.conftest import (
@@ -30,6 +33,13 @@ from tests.services.evaluation.conftest import (
 
 # Protocol B's histories: the settings' four, then all of it.
 HISTORIES = (8, 12, 20, 40, None)
+
+
+class BaselineOptions(TypedDict):
+    variable: TargetVariable
+    horizon: int
+    baseline: Baseline
+    history: int | None
 
 
 class RecordingForecaster(Forecaster):
@@ -76,6 +86,38 @@ class SilentOnOneCompany(Forecaster):
 @pytest.fixture
 def dataset(panels: dict[str, pd.DataFrame]) -> pd.DataFrame:
     return harness_features(panels)
+
+
+@pytest.mark.parametrize("protocol", ["A", "B"])
+@pytest.mark.parametrize("mixed", [False, True])
+def test_a_dataset_of_another_horizon_is_refused(
+    harness: EvaluationHarness,
+    panels: dict[str, pd.DataFrame],
+    protocol: EvaluationProtocol,
+    *,
+    mixed: bool,
+) -> None:
+    other_horizon = 2
+    other_task = TASK.model_copy(update={"horizon": other_horizon})
+    if mixed:
+        dataset = harness_features(panels)
+        last_row = dataset.index[-1]
+        # Even an unlabelled row outside the scored origins must match the task.
+        dataset.loc[last_row, "target_date"] = dataset.loc[
+            last_row, "origin_date"
+        ] + pd.offsets.QuarterEnd(other_horizon)
+    else:
+        dataset = harness_features(panels, other_task)
+
+    score = (
+        partial(harness.evaluate, SpyForecaster())
+        if protocol == "A"
+        else partial(harness.evaluate_new_companies, SpyForecaster)
+    )
+    with pytest.raises(
+        DatasetHorizonMismatchError, match=r"quarter gap h=2.*task horizon h=1"
+    ):
+        score(dataset, panels=panels, task=TASK)
 
 
 def test_every_company_is_scored_at_each_of_the_last_labelled_origins(
@@ -358,10 +400,13 @@ def test_a_new_company_s_drift_runs_only_over_the_history_it_has(
     dataset: pd.DataFrame,
     panels: dict[str, pd.DataFrame],
 ) -> None:
-    drift = BaselineForecaster(Baseline.DRIFT, panels=panels, task=TASK)
-
     evaluations = harness.evaluate_new_companies(
-        drift.for_fold, dataset, panels=panels, task=TASK
+        partial(
+            BaselineForecaster, Baseline.DRIFT, panels=panels, task=TASK, targets={}
+        ),
+        dataset,
+        panels=panels,
+        task=TASK,
     )
 
     eight_quarters, all_history = (
@@ -450,3 +495,58 @@ def test_a_company_with_a_zero_error_scale_does_not_break_the_others(
 def test_a_task_refuses_an_arm_its_variable_cannot_use() -> None:
     with pytest.raises(ValidationError, match="cannot be forecast in the"):
         ForecastTask(variable=TargetVariable.EBITDA, arm=TargetArm.LOG_DIFF4, horizon=1)
+
+
+@pytest.mark.parametrize("protocol", ["A", "B"])
+@pytest.mark.parametrize("complete_reference", [True, False])
+def test_only_a_complete_reference_can_be_selected(
+    harness: EvaluationHarness,
+    panels: dict[str, pd.DataFrame],
+    monkeypatch: pytest.MonkeyPatch,
+    protocol: EvaluationProtocol,
+    *,
+    complete_reference: bool,
+) -> None:
+    def reference_predictions(
+        panel: pd.DataFrame, **options: Unpack[BaselineOptions]
+    ) -> pd.Series:
+        next_levels = panel[REVENUE].shift(-options["horizon"])
+        baseline = options["baseline"]
+        if complete_reference and baseline is Baseline.NAIVE:
+            return next_levels * 1.1
+        # Every other candidate has a lower MAE if its missing row is dropped.
+        first_reported_origin = QUARTERS[-N_ORIGINS - 1]
+        return (next_levels * 1.01).where(~panel["date"].eq(first_reported_origin))
+
+    monkeypatch.setattr(
+        "app.services.evaluation.harness.baseline_levels", reference_predictions
+    )
+    dataset = harness_features(panels)
+    evaluation = (
+        harness.evaluate(SpyForecaster(), dataset, panels=panels, task=TASK)
+        if protocol == "A"
+        else harness.evaluate_new_companies(
+            SpyForecaster, dataset, panels=panels, task=TASK
+        )[0]
+    )
+
+    expected = Baseline.NAIVE if complete_reference else None
+    assert evaluation.reference_baseline is expected
+    pooled = evaluation.metrics.pooled.iloc[0]
+    assert pooled["missing"] == 0
+    assert np.isfinite(
+        pooled[["mae", "rmse", "mase", "mape"]].to_numpy(dtype=float)
+    ).all()
+    reported = metric_tables([("model", evaluation)])["point_pooled"]
+    assert reported["baseline_to_beat"].iloc[0] == (
+        expected.value if expected is not None else "no complete baseline"
+    )
+    if complete_reference:
+        assert np.isfinite(pooled["oos_r2"])
+    else:
+        with pytest.raises(EvaluationError, match="No complete baseline"):
+            _ = evaluation.baseline_to_beat
+        assert evaluation.scored["baseline_scaled"].isna().all()
+        assert np.isnan(pooled["oos_r2"])
+        assert np.isnan(evaluation.significance.statistic)
+        assert np.isnan(evaluation.significance.p_value)

@@ -406,8 +406,15 @@ revenue at h = 1 and every target at h = 4.
       -- src/app/services/evaluation` is 258 added lines and none removed or
       edited. The additions are `comparison.py`, `reporting.py`, `sweep.py`,
       `viability.py`, `BaselineForecaster.for_task` and their exports. No
-      scoring path changed, so no re-run: NB03's records keep `nb02-v1.1.0`,
-      and NB04 onwards records `nb02-v1.2.0`.
+      scoring path changed, so the original NB03 records keep `nb02-v1.1.0`.
+    - **Bumped to `nb02-v1.3.0` (2026-12-11).** The
+      [NB03 remediation](nb03-remediation.md) updates the forecaster
+      interface, rejects datasets with mismatched horizons and voids
+      comparisons with incomplete references. The A9 check confirmed
+      finite predictions in all 1,101,312 archived NB02 baseline records,
+      and all 384 archived NB02 score rows matched the recalculated
+      metrics. The published NB02 scores and their `nb02-v0.1.0`
+      provenance are retained. Future evaluations use the new default.
     - **Acceptance, ticked 2026-11-18:**
 
       | | Evidence |

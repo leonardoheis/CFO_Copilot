@@ -322,6 +322,10 @@ early.
       constant and the regressors carry the level.
     - Freezing the order at 2017-12-31 (D → C): about 27 % of the gap; C
       wins on 36 of 60 companies.
+    - The 72 % attribution and N8's calibration table predate R1 and R2 of
+      the [NB03 remediation](nb03-remediation.md). The corrected N8 pair's
+      test-row results are the evidence for the comparison after those
+      changes.
   - *Decided 2026-12-07 (spec N8):* R5 stays the registered SARIMAX; two
     models are added beside it, SARIMAX on the univariate order and its
     reference, the same order without regressors (step 7b). The

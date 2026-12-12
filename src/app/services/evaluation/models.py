@@ -46,10 +46,8 @@ class EvaluationSettings(BaseModel):
     # the company has 1 to 4 of its own, too few to trust alone (spec R8).
     scale_prior_errors: int = Field(default=8, ge=0)
     seed: int = RANDOM_SEED
-    # Bumped 2026-12-01 (plan, step 18): v1.0.0 plus the Protocol B forecaster
-    # factory and run IDs, scoring unchanged. The NB02 records carry
-    # nb02-v0.1.0 from before the first bump.
-    harness_version: str = "nb02-v1.2.0"
+    # NB02 plan step 18 documents compatibility with the saved baseline scores.
+    harness_version: str = "nb02-v1.3.0"
 
 
 class RunProvenance(BaseModel):

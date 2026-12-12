@@ -1,5 +1,4 @@
 from collections.abc import Mapping
-from copy import copy
 from enum import StrEnum
 from typing import Self, assert_never
 
@@ -79,8 +78,13 @@ def baseline_levels(
     return pd.Series(np.exp(forecast), index=panel.index) if positive else forecast
 
 
+type BaselineTargets = dict[tuple[ForecastTask, int | None], pd.Series]
+
+
 class BaselineForecaster:
     """A baseline behind the ``Forecaster`` interface, so it is scored like a model.
+
+    Share ``targets`` among forecasters for the same baseline rule and panels.
 
     Usage::
 
@@ -95,33 +99,19 @@ class BaselineForecaster:
         *,
         panels: Mapping[str, pd.DataFrame],
         task: ForecastTask,
+        targets: BaselineTargets | None = None,
     ) -> None:
         self._baseline = baseline
         self._panels = panels
         self._task = task
-        self._targets_by_history: dict[int | None, pd.Series] = {}
-
-    def for_fold(self) -> "BaselineForecaster":
-        """Copy a fixed-rule baseline for one fold while retaining its targets.
-
-        Returns:
-            A new forecaster sharing only the panel inputs and their cached targets.
-        """
-        return copy(self)
-
-    def for_task(self, task: ForecastTask) -> "BaselineForecaster":
-        """Copy for another horizon or arm.
-
-        Returns:
-            A new forecaster of the same baseline scoring ``task``.
-        """
-        return BaselineForecaster(self._baseline, panels=self._panels, task=task)
+        self._targets_by_task: BaselineTargets = {} if targets is None else targets
 
     def _targets(self, history: int | None) -> pd.Series:
-        if history not in self._targets_by_history:
-            task = self._task
+        task = self._task
+        key = (task, history)
+        if key not in self._targets_by_task:
             transformer = TargetTransformer(arm=task.arm, horizon=task.horizon)
-            self._targets_by_history[history] = pd.concat([
+            self._targets_by_task[key] = pd.concat([
                 pd.Series(
                     transformer.target_for(
                         panel[task.variable],
@@ -138,7 +128,7 @@ class BaselineForecaster:
                 )
                 for panel in self._panels.values()
             ])
-        return self._targets_by_history[history]
+        return self._targets_by_task[key]
 
     def fit(self, _train: pd.DataFrame, /) -> Self:
         """Learn nothing: a baseline is a fixed rule over each company's history.

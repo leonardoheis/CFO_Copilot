@@ -8,6 +8,7 @@ repos:
     rev: v0.10.0
     hooks:
     -   id: pre-commit-update
+        args: ["--exclude", "pylint"]
 
 -   repo: https://github.com/pre-commit/pre-commit-hooks
     rev: "v6.0.0"

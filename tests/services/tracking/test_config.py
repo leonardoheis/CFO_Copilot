@@ -12,6 +12,14 @@ from app.services.tracking import InvalidRunNameError, RunConfig, run_name
             "nb01-eda-revenue",
         ),
         (
+            {"notebook": "nb00", "model": "ingest", "variable": "panel"},
+            "nb00-ingest-panel",
+        ),
+        (
+            {"notebook": "nb01", "model": "autoeda", "variable": "drift"},
+            "nb01-autoeda-drift",
+        ),
+        (
             {
                 "notebook": "nb04",
                 "model": "lgbm_resid",

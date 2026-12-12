@@ -95,10 +95,12 @@ def _group_metrics(rows: pd.DataFrame, variable: TargetVariable) -> PointMetrics
         )
     # Campbell and Thompson (2008): r2_score would compare with the mean of y.
     # A baseline with no error leaves nothing to explain, so R² is undefined.
-    baseline_mse = float(mean_squared_error(y, rows["baseline_scaled"]))
+    baseline = rows["baseline_scaled"]
     oos_r2 = np.nan
-    if baseline_mse > 0:
-        oos_r2 = 1 - float(mean_squared_error(y, y_hat)) / baseline_mse
+    if np.isfinite(baseline).all():
+        baseline_mse = float(mean_squared_error(y, baseline))
+        if baseline_mse > 0:
+            oos_r2 = 1 - float(mean_squared_error(y, y_hat)) / baseline_mse
     return PointMetrics(
         rows=len(rows),
         missing=0,
@@ -209,11 +211,12 @@ def diebold_mariano(scored: pd.DataFrame, *, horizon: int) -> DieboldMarianoTest
     y = scored["y_scaled"]
     origin = scored["origin_date"]
     model_errors = (scored["y_hat_scaled"] - y).abs()
-    model_mae = model_errors.groupby(origin).mean()
-    baseline_mae = (scored["baseline_scaled"] - y).abs().groupby(origin).mean()
-    origins = len(model_mae)
-    if model_errors.isna().any():
+    baseline_errors = (scored["baseline_scaled"] - y).abs()
+    origins = int(origin.nunique())
+    if model_errors.isna().any() or not np.isfinite(baseline_errors).all():
         return DieboldMarianoTest(origins=origins, statistic=np.nan, p_value=np.nan)
+    model_mae = model_errors.groupby(origin).mean()
+    baseline_mae = baseline_errors.groupby(origin).mean()
     if model_mae.equals(baseline_mae):
         return DieboldMarianoTest(origins=origins, statistic=0.0, p_value=1.0)
     # An MAE's absolute error against zero is the MAE itself, so the test

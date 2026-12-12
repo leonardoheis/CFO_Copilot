@@ -6,6 +6,7 @@ from app.domain import EvaluationProtocol
 from app.services.evaluation import (
     Baseline,
     BaselineForecaster,
+    BaselineTargets,
     EvaluationHarness,
     evaluate_horizons,
     log_evaluation_run,
@@ -45,9 +46,15 @@ def tables(
     Returns:
         The labelled tables by name.
     """
-    naive = BaselineForecaster(Baseline.SEASONAL_NAIVE, panels=panels, task=TASK)
+    targets: BaselineTargets = {}
     steps = evaluate_horizons(
-        harness, naive, {1: harness_features(panels)}, panels=panels, task=TASK
+        harness,
+        lambda task: BaselineForecaster(
+            Baseline.SEASONAL_NAIVE, panels=panels, task=task, targets=targets
+        ),
+        {1: harness_features(panels)},
+        panels=panels,
+        task=TASK,
     )
     return metric_tables(
         ("seasonal_naive", evaluation) for step in steps for evaluation in step

@@ -1,6 +1,7 @@
 from pathlib import Path
 from typing import cast
 
+import joblib
 import numpy as np
 from statsforecast.models import ARIMA
 
@@ -20,11 +21,10 @@ def test_a_saved_model_loads_back_and_forecasts_the_same(tmp_path: Path) -> None
     }
     store = ModelStore(directory=tmp_path)
 
-    store.save(fits, notebook="nb03", family="arima", variable=REVENUE, horizon=2)
-    loaded = cast(
-        "dict[str, ARIMA]",
-        store.load(notebook="nb03", family="arima", variable=REVENUE, horizon=2),
+    path = store.save(
+        fits, notebook="nb03", family="arima", variable=REVENUE, horizon=2
     )
+    loaded = cast("dict[str, ARIMA]", joblib.load(path))
 
     assert loaded.keys() == fits.keys()
     for ticker, fit in fits.items():
