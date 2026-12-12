@@ -9,24 +9,24 @@ _STYLE: Final = "whitegrid"
 
 
 def mae_by_sector_figure(by_sector: pd.DataFrame, *, title: str) -> Figure:
-    """One heatmap per baseline: MAE by sector and horizon, on one colour scale.
+    """One heatmap per model: MAE by sector and horizon, on one colour scale.
 
-    ``by_sector`` holds ``baseline, sector, horizon, mae`` for one target.
+    ``by_sector`` holds ``model, sector, horizon, mae`` for one target.
 
     Returns:
-        The figure, one panel per baseline in the order they appear.
+        The figure, one panel per model in the order they appear.
     """
-    baselines = list(dict.fromkeys(by_sector["baseline"]))
+    models = list(dict.fromkeys(by_sector["model"]))
     with sns.axes_style(_STYLE):
         figure, axes = plt.subplots(
             1,
-            len(baselines),
-            figsize=(4 * len(baselines), 5),
+            len(models),
+            figsize=(4 * len(models), 5),
             sharey=True,
             squeeze=False,
         )
-        for panel, baseline in zip(axes[0], baselines, strict=True):
-            table = by_sector[by_sector["baseline"] == baseline].pivot_table(
+        for panel, model in zip(axes[0], models, strict=True):
+            table = by_sector[by_sector["model"] == model].pivot_table(
                 index="sector", columns="horizon", values="mae"
             )
             sns.heatmap(
@@ -39,16 +39,16 @@ def mae_by_sector_figure(by_sector: pd.DataFrame, *, title: str) -> Figure:
                 cbar=False,
                 ax=panel,
             )
-            panel.set(title=baseline, xlabel="horizon", ylabel="")
+            panel.set(title=model, xlabel="horizon", ylabel="")
         figure.suptitle(title)
         figure.set_layout_engine("tight")
     return figure
 
 
 def coverage_reliability_figure(pooled: pd.DataFrame, *, title: str) -> Figure:
-    """Empirical coverage at each nominal level, one point per run of a baseline.
+    """Empirical coverage at each nominal level, one point per run of a model.
 
-    ``pooled`` holds ``baseline, level, coverage``; a dashed line marks each
+    ``pooled`` holds ``model, level, coverage``; a dashed line marks each
     nominal level, so a point above it over-covers.
 
     Returns:
@@ -57,9 +57,7 @@ def coverage_reliability_figure(pooled: pd.DataFrame, *, title: str) -> Figure:
     levels = sorted(pooled["level"].unique())
     with sns.axes_style(_STYLE):
         figure, axes = plt.subplots(figsize=(7, 5))
-        sns.stripplot(
-            pooled, x="level", y="coverage", hue="baseline", dodge=True, ax=axes
-        )
+        sns.stripplot(pooled, x="level", y="coverage", hue="model", dodge=True, ax=axes)
         for position, level in enumerate(levels):
             axes.hlines(
                 level, position - 0.4, position + 0.4, colors="grey", linestyles="--"
@@ -72,7 +70,7 @@ def coverage_reliability_figure(pooled: pd.DataFrame, *, title: str) -> Figure:
 def error_by_history_figure(pooled: pd.DataFrame, *, title: str) -> Figure:
     """Protocol B MAE against the quarters of history, one panel per horizon.
 
-    ``pooled`` holds ``baseline, horizon, history, mae``, with the histories
+    ``pooled`` holds ``model, horizon, history, mae``, with the histories
     in the order they should read, shortest first.
 
     Returns:
@@ -88,7 +86,7 @@ def error_by_history_figure(pooled: pd.DataFrame, *, title: str) -> Figure:
                 pooled[pooled["horizon"] == horizon],
                 x="history",
                 y="mae",
-                hue="baseline",
+                hue="model",
                 marker="o",
                 sort=False,
                 legend=horizon == horizons[-1],

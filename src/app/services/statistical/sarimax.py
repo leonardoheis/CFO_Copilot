@@ -172,8 +172,12 @@ class OrderSelection:
     def _search_alone(
         self, panel: pd.DataFrame, variable: TargetVariable, history: int | None
     ) -> ArimaOrder:
-        series = fitting_series(
-            panel, variable=variable, origin=self._selection_origin, history=history
+        series = regression_window(
+            panel,
+            variable=variable,
+            origin=self._selection_origin,
+            history=history,
+            horizon=1,
         ).series
         return _searched_order(
             statsforecast_model(

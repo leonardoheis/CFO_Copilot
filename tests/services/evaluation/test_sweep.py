@@ -4,11 +4,19 @@ import pytest
 from app.services.evaluation import (
     Baseline,
     BaselineForecaster,
+    BaselineTargets,
     Evaluation,
     EvaluationHarness,
+    ForecastTask,
     evaluate_horizons,
 )
-from tests.services.evaluation.conftest import TASK, harness_features
+from tests.services.evaluation.conftest import (
+    CALIBRATION_WINDOW,
+    N_ORIGINS,
+    TASK,
+    SpyForecaster,
+    harness_features,
+)
 
 HORIZONS = (1, 2)
 # Protocol B's histories: the settings' four, then all of it.
@@ -28,8 +36,46 @@ def steps(
         horizon: harness_features(panels, TASK.model_copy(update={"horizon": horizon}))
         for horizon in HORIZONS
     }
-    naive = BaselineForecaster(Baseline.SEASONAL_NAIVE, panels=panels, task=TASK)
-    return list(evaluate_horizons(harness, naive, datasets, panels=panels, task=TASK))
+    targets: BaselineTargets = {}
+    return list(
+        evaluate_horizons(
+            harness,
+            lambda task: BaselineForecaster(
+                Baseline.SEASONAL_NAIVE, panels=panels, task=task, targets=targets
+            ),
+            datasets,
+            panels=panels,
+            task=TASK,
+        )
+    )
+
+
+def test_a_forecaster_with_only_fit_and_predict_is_swept(
+    harness: EvaluationHarness, panels: dict[str, pd.DataFrame]
+) -> None:
+    tasks = [TASK.model_copy(update={"horizon": horizon}) for horizon in HORIZONS]
+    datasets = {task.horizon: harness_features(panels, task) for task in tasks}
+    received: list[ForecastTask] = []
+
+    def forecaster_for(task: ForecastTask) -> SpyForecaster:
+        received.append(task)
+        return SpyForecaster()
+
+    steps = list(
+        evaluate_horizons(harness, forecaster_for, datasets, panels=panels, task=TASK)
+    )
+
+    assert [{evaluation.protocol for evaluation in step} for step in steps] == [
+        {"A"},
+        {"B"},
+    ] * len(HORIZONS)
+    assert received == [
+        task
+        for task in tasks
+        for _ in range(
+            1 + len(panels) * (N_ORIGINS + CALIBRATION_WINDOW + task.horizon - 1)
+        )
+    ]
 
 
 def test_each_horizon_is_scored_under_protocol_a_then_every_history(

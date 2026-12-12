@@ -39,7 +39,8 @@ def metric_tables(
 
     Returns:
         The tables by name; each row names its model, target, horizon,
-        protocol and history ("" under Protocol A, "all" for the full one).
+        protocol, history ("" in Protocol A, "all" for full history in B),
+        and the selected baseline or "no complete baseline".
     """
     labelled: dict[str, list[pd.DataFrame]] = {name: [] for name in METRIC_TABLES}
     for model, evaluation in evaluations:
@@ -48,6 +49,7 @@ def metric_tables(
             "variable": evaluation.task.variable.value,
             "horizon": evaluation.task.horizon,
             "protocol": evaluation.protocol,
+            "baseline_to_beat": evaluation.reference_baseline or "no complete baseline",
             "history": ""
             if evaluation.protocol == "A"
             else str(evaluation.history or "all"),
@@ -76,22 +78,17 @@ def log_evaluation_run(
     }
     for name, table in of_run.items():
         run.log_table(name, table)
-    # The figures name their series "baseline", the role they had in NB02.
-    plotted = {
-        name: table.rename(columns={"model": "baseline"})
-        for name, table in of_run.items()
-    }
     run.log_figure(
         "coverage_reliability",
-        coverage_reliability_figure(plotted["interval_pooled"], title=title),
+        coverage_reliability_figure(of_run["interval_pooled"], title=title),
     )
     if protocol == "A":
         run.log_figure(
             "mae_by_sector",
-            mae_by_sector_figure(plotted["point_by_sector"], title=title),
+            mae_by_sector_figure(of_run["point_by_sector"], title=title),
         )
     else:
         run.log_figure(
             "error_by_history",
-            error_by_history_figure(plotted["point_pooled"], title=title),
+            error_by_history_figure(of_run["point_pooled"], title=title),
         )

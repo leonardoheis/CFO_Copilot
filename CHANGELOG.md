@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v0.12.1 (2026-12-12)
+
+### Bug Fixes
+
+- **nb03**: Align the N8 pair's windows and harden the harness seams
+  ([`13aeb26`](https://github.com/leonardoheis/CFO_Copilot/commit/13aeb269c47a020afdd00fb108c584b1bcfe5e31))
+
+
 ## v0.12.0 (2026-12-09)
 
 ### Bug Fixes

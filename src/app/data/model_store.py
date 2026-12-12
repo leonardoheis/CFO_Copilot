@@ -2,7 +2,7 @@ from pathlib import Path
 
 import joblib
 
-from app.domain import TargetVariable
+from app.domain import TargetVariable, short_target_name
 
 
 class ModelStore:
@@ -25,8 +25,8 @@ class ModelStore:
         Returns:
             The model's file under the notebook's folder.
         """
-        # The variable as W&B's run names give it (tracking.run_name): "revenue".
-        name = f"model_{family}_{variable.removesuffix('_usd_m')}_h{horizon}.joblib"
+        target = short_target_name(variable)
+        name = f"model_{family}_{target}_h{horizon}.joblib"
         return self._directory / notebook / name
 
     def save(
@@ -49,17 +49,3 @@ class ModelStore:
         path.parent.mkdir(parents=True, exist_ok=True)
         joblib.dump(model, path)
         return path
-
-    def load(
-        self, *, notebook: str, family: str, variable: TargetVariable, horizon: int
-    ) -> object:
-        """Read the model ``save`` wrote under the same names.
-
-        Returns:
-            The saved object.
-        """
-        return joblib.load(
-            self.path_for(
-                notebook=notebook, family=family, variable=variable, horizon=horizon
-            )
-        )

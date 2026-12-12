@@ -1,12 +1,13 @@
 from typing import Final
 
+import numpy as np
 from pydantic import BaseModel, ConfigDict
 from scipy.stats import t as student_t
 
 from app.services.evaluation.harness import Evaluation
 from app.services.evaluation.metrics import diebold_mariano
 
-SIGNIFICANCE_LEVEL: Final = 0.05
+_SIGNIFICANCE_LEVEL: Final = 0.05
 
 
 class ErrorComparison(BaseModel):
@@ -18,6 +19,7 @@ class ErrorComparison(BaseModel):
     missing: int
     mae: float
     against_mae: float
+    against_missing: int
     change: float
     dm_statistic: float
     p_two_sided: float
@@ -29,8 +31,6 @@ class ErrorComparison(BaseModel):
 def compare_errors(
     evaluation: Evaluation,
     other: Evaluation,
-    *,
-    significance_level: float = SIGNIFICANCE_LEVEL,
 ) -> ErrorComparison:
     """Diebold-Mariano with HLN's correction, one-sided for the first model.
 
@@ -47,7 +47,13 @@ def compare_errors(
     test = diebold_mariano(scored, horizon=evaluation.task.horizon)
     pooled = evaluation.metrics.pooled.iloc[0]
     mae = float(pooled["mae"])
-    against_mae = float((scored["baseline_scaled"] - scored["y_scaled"]).abs().mean())
+    baseline = scored["baseline_scaled"]
+    against_missing = int((~np.isfinite(baseline)).sum())
+    against_mae = (
+        np.nan
+        if against_missing
+        else float((baseline - scored["y_scaled"]).abs().mean())
+    )
     # statsmodels' test is two-sided only; HLN's statistic is Student's t
     # with origins - 1 degrees of freedom.
     p_one_sided = float(student_t.cdf(test.statistic, df=test.origins - 1))
@@ -56,9 +62,10 @@ def compare_errors(
         missing=int(pooled["missing"]),
         mae=mae,
         against_mae=against_mae,
+        against_missing=against_missing,
         change=mae / against_mae - 1,
         dm_statistic=test.statistic,
         p_two_sided=test.p_value,
         p_one_sided=p_one_sided,
-        beats=bool(mae < against_mae and p_one_sided < significance_level),
+        beats=bool(mae < against_mae and p_one_sided < _SIGNIFICANCE_LEVEL),
     )

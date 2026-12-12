@@ -1,7 +1,8 @@
-from .baselines import Baseline, BaselineForecaster, baseline_levels
-from .comparison import SIGNIFICANCE_LEVEL, ErrorComparison, compare_errors
+from .baselines import Baseline, BaselineForecaster, BaselineTargets, baseline_levels
+from .comparison import ErrorComparison, compare_errors
 from .conformal import jackknife_half_widths, rolling_half_widths
 from .exceptions import (
+    DatasetHorizonMismatchError,
     EvaluationError,
     EvaluationLeakageError,
     TooFewOriginsError,
@@ -49,13 +50,14 @@ from .splits import (
     protocol_b_splits,
     truncate_history,
 )
-from .sweep import TaskForecaster, evaluate_horizons
+from .sweep import evaluate_horizons
 from .viability import minimum_viable_history
 
 __all__ = [
-    "SIGNIFICANCE_LEVEL",
     "Baseline",
     "BaselineForecaster",
+    "BaselineTargets",
+    "DatasetHorizonMismatchError",
     "DieboldMarianoTest",
     "ErrorComparison",
     "Evaluation",
@@ -73,7 +75,6 @@ __all__ = [
     "RunLog",
     "RunProvenance",
     "Split",
-    "TaskForecaster",
     "TooFewOriginsError",
     "UndefinedMetricError",
     "baseline_levels",
