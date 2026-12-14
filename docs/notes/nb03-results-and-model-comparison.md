@@ -8,6 +8,12 @@ records (`data/results/`) and the notebook's outputs. Sections 4 and 5 add
 analysis run on the same records outside the notebook (2026-12-08); the
 failed-fit count in 4.3 refits the stored windows.
 
+**The N8 pair was re-run on 2026-12-12** (run `run-5f15862118424c99b7cf0d52e292e6ca`,
+`nb02-v1.3.0`), after the [NB03 remediation](../specs/nb03-remediation.md)
+aligned its windows. Sections 3 to 6 keep the original run's numbers for the
+pair; section 10 gives the corrected ones. Sections 1 and 5.4 state the
+corrected conclusions.
+
 ## 1. The answer in five lines
 
 1. **ETS is the best model so far.** Lowest Protocol A error in 12 of the 16
@@ -24,7 +30,8 @@ failed-fit count in 4.3 refits the stored windows.
    but not significantly.
 5. **The macro regressors add nothing.** With the order held fixed, adding
    GDP, CPI and the fed funds rate never improves the forecast, and at h = 4 it
-   makes it significantly worse on three of four targets.
+   makes it significantly worse on two of four targets (corrected pair,
+   section 10; three in the original run).
 
 ## 2. How the experiment works (what you must be able to explain)
 
@@ -312,12 +319,19 @@ SARIMAX against seasonal naive, h = 1:
 | EBITDA | 0.0163 | 0.0164 | −0.7 % | 0.43 | Does not beat |
 | Free cash flow | 0.0195 | 0.0200 | −2.6 % | 0.19 | Does not beat |
 
+**Revenue against its baseline to beat** (R8; computed 2026-12-12, missing
+until then): SARIMAX 0.0812 against seasonal naive with growth's 0.0574,
++41.5 %, DM +7.87, p one-sided 1.0. SARIMAX beats seasonal naive on revenue
+but loses clearly to the harder baseline.
+
 **The documented reason it does not beat seasonal naive on three targets**
 (R8 asks for one):
 
 1. *Searching the order with the regressors picks worse orders.* The same
    regressors on the order searched without them (univariate-order SARIMAX)
-   beat seasonal naive on revenue, operating income and EBITDA (p ≤ 0.005).
+   beat seasonal naive on revenue and operating income (corrected pair,
+   p ≤ 0.001). EBITDA did too in the original run (p = 0.005); in the
+   corrected run one failed fit hides it (section 10).
    At Checkpoint 2 this explained about 72 % of SARIMAX's gap to AutoARIMA on
    revenue; GE alone went from an error of 0.91 to 0.11. AICc on about 50
    quarters with three extra coefficients tends to drop the difference or the
@@ -409,6 +423,12 @@ seasonal naive with growth live in NB02's runs, so the hardest revenue
 baseline is not on these charts. The sixteen figures themselves, with a
 reading of each, are embedded in section 4 of
 `src/app/playground/03_statistical_models.ipynb`.
+
+Eight more runs, `nb03-statistical-corrected-{target}-{A|B}` (2026-12-14),
+hold the same tables and figures rebuilt with the corrected N8 pair. Protocol
+A runs add the pair's final fits as `model_…_corrected` artifacts; revenue A
+adds `against_baseline_to_beat`, R8 against seasonal naive with growth. The
+original runs are untouched.
 
 **Tables** (all on the error scale of 2.2):
 
@@ -542,3 +562,57 @@ parameter shortage of 5.6.
   section 4 in the thesis, and apply the rule from NB04 on, where it is
   decided before scoring.
 - The plan's step 11 (thesis): use sections 2, 5 and 7 of this note.
+
+## 10. The corrected N8 pair (2026-12-12)
+
+The remediation fitted both N8 models on R5's window, with the univariate
+order searched there too. The other models, the baselines and the test rows
+are unchanged. Run `run-5f158621…` repeats the 2026-12-10 sweep exactly (A4).
+Numbers from its checkpoints, Protocol A.
+
+**MAE, corrected (original run in brackets):**
+
+| h | Model | Revenue | Op. income | EBITDA | FCF |
+|---|---|---|---|---|---|
+| 1 | SARIMAX, univariate order | 0.0611 (0.0597) | 0.0136 (0.0135) | **0.0772** (0.0136) | 0.0198 (0.0200) |
+| 1 | ARIMA, frozen order | 0.0602 (0.0587) | 0.0134 (0.0133) | 0.0131 (0.0131) | 0.0197 (0.0196) |
+| 4 | SARIMAX, univariate order | 0.1228 (0.1227) | 0.0203 (0.0206) | 0.0204 (0.0206) | 0.0236 (0.0239) |
+| 4 | ARIMA, frozen order | 0.0961 (0.0983) | 0.0172 (0.0173) | 0.0172 (0.0172) | 0.0214 (0.0218) |
+
+**What macro adds** (one-sided HLN–DM p):
+
+| | Revenue | Op. income | EBITDA | FCF |
+|---|---|---|---|---|
+| h = 1, univariate SARIMAX better | 0.71 | 0.69 | 0.84 | 0.59 |
+| h = 4, frozen ARIMA better | 0.057 | **0.034** | **0.024** | 0.054 |
+
+The conclusion stands: the regressors never improve the forecast, and a year
+ahead they make it worse (now significant on two targets, three before).
+
+**Against seasonal naive at h = 1** (one-sided p): univariate SARIMAX beats
+it on revenue (0.000) and operating income (0.001), not EBITDA (0.82) or FCF
+(0.38). The frozen ARIMA beats it on revenue, operating income and EBITDA
+(p ≤ 0.001), not FCF (0.29). Companies worse than seasonal naive:
+univariate SARIMAX 13, 21, 21, 31; frozen ARIMA 8, 14, 12, 24.
+
+**Missing predictions:** unchanged; one, univariate SARIMAX on FCF in
+Protocol B. **Minimum viable H (R7):** unchanged.
+
+**Failed fits (section 4), univariate SARIMAX:**
+
+| Target, h | Company, origin | Actual | Forecast | Share of the cell's error | Status |
+|---|---|---|---|---|---|
+| EBITDA, h = 1 | BMY, 2024-Q1 | USD 5.2 bn | USD −2.75 **trillion** | 82 % | New |
+| EBITDA, h = 3 | TSLA, 2023-Q4 and 2022-Q4 | USD 3.8 bn, 2.7 bn | USD 2.5 trillion, −1.3 trillion | 70 % | Unchanged |
+| FCF, h = 2 | GIS, 2025-Q2 | — | — | — | Gone: MAE 0.0212, was 0.2044 |
+
+- BMY: the corrected search picks AR(3)×SAR(1), where the original picked
+  AR(1)×SAR(1). With the three regressors, maximum likelihood ends on the
+  boundary (ar1 = −1, ar2 = ar3 = sar1 = 1, σ² = 1.1 × 10¹³). The same
+  order without regressors forecasts 4,065; the original order with them,
+  3,852. The data is normal (EBITDA 4,067, then 5,180).
+- Without the BMY row, EBITDA h = 1 has an MAE of 0.0136, as before.
+- **Reported as is** (decided with the author 2026-12-12), like section 4's
+  fits: the rule that a failed likelihood counts as missing applies from
+  NB04 (section 9). The thesis must not quote this cell without the note.
+- 4.3's failed-likelihood count was not repeated for the corrected pair.

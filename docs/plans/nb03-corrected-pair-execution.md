@@ -5,8 +5,8 @@ decision on how much to re-run. Code: PR #21, merged as `6bb0951`, tag
 `nb02-v1.3.0`. Previous plan: `docs/plans/nb03-remediation.md`, "After the
 merge".
 
-**Status: steps 1–5 done (2026-12-12); reports rebuilt from pinned runs; next step 6 (W&B, with approval).** Branch `execution/nb03-corrected-pair`, from
-`6bb0951`.
+**Status: steps 1–7 done (2026-12-14); next step 8 (verification and
+handover).** Branch `execution/nb03-corrected-pair`, from `6bb0951`.
 
 ## Why the 2026-12-10 draft cannot be published as is
 
@@ -240,6 +240,14 @@ Exit table, Protocol A, h = 1 (MAE; ✓ = beats seasonal naive):
 - To stay under pylint's 600-line limit for the notebook, cell D's body
   moved, unchanged, into `CorrectedPair.save`.
 
+**Result (2026-12-14):** published with the author's approval, from
+`c784771`; outputs saved in `089cf8c`.
+- 8 runs, `nb03-statistical-corrected-{target}-{A|B}-20261214T…`, all
+  synced. W&B could not save the notebook's code history (no `nbformat`);
+  the tables, figures and artifacts are complete.
+- The re-run cells' tables equal the previous commit's. Only the
+  provenance banner, timings and the W&B log changed.
+
 ### 7. Docs
 
 - **NB03 spec R1:** the N8 pair carries `nb02-v1.3.0` and the new run ID.
@@ -251,6 +259,21 @@ Exit table, Protocol A, h = 1 (MAE; ✓ = beats seasonal naive):
 - **`docs/specs/nb03-remediation.md`:** close the open decision. Only the
   pair's run was replaced, and step 3 decided whether D was needed.
 - This plan: the outcome of each step, with numbers.
+
+**Result (2026-12-14):**
+- NB03 spec R1 is amended with both runs and harness versions.
+- NB03 spec N8 gains the corrected test-row table and the BMY note. The
+  calibration table keeps its note.
+- The results note keeps the original run's sections and adds section 10,
+  the corrected pair. Its conclusions change in two places:
+  - at h = 4 the regressors are significantly worse on two targets, not
+    three (operating income p = 0.034, EBITDA 0.024);
+  - the univariate SARIMAX no longer beats seasonal naive on EBITDA at
+    h = 1, because of BMY's failed fit.
+- Section 5.4 of the note adds R8's revenue verdict against seasonal naive
+  with growth, and 5.8 adds the corrected W&B runs.
+- The remediation spec records the decision and both tags (`d054a78`,
+  `6bb0951`).
 
 ### 8. Verification and handover
 
