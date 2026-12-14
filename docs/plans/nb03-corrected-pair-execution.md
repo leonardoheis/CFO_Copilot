@@ -5,7 +5,7 @@ decision on how much to re-run. Code: PR #21, merged as `6bb0951`, tag
 `nb02-v1.3.0`. Previous plan: `docs/plans/nb03-remediation.md`, "After the
 merge".
 
-**Status: steps 1–4 done (2026-12-12); run `run-5f158621…` saved; next step 5.** Branch `execution/nb03-corrected-pair`, from
+**Status: steps 1–5 done (2026-12-12); reports rebuilt from pinned runs; next step 6 (W&B, with approval).** Branch `execution/nb03-corrected-pair`, from
 `6bb0951`.
 
 ## Why the 2026-12-10 draft cannot be published as is
@@ -168,6 +168,50 @@ Stop on a missing source or a duplicate evaluation key. Refresh:
 Where a quantity cannot be rebuilt from records alone (for example MASE,
 without its per-row scale), keep the published table and say so in the
 cell.
+
+**How (2026-12-12):** the tables read each run's checkpoints, not records,
+so every quantity is rebuilt, MASE included. Commit `72c5d46`.
+- Cell 9 names the original run's sweep folder, so cell 11 loads and fits
+  nothing.
+- `pinned_pieces` swaps in the corrected pair. Every piece must rebuild its
+  source's stored records exactly: `run-5f158621…`, `run-d1f95425…`, or
+  NB02's seasonal naive. All 28 pass.
+- Cells 22 and 23 refuse to store records or save fits from pinned
+  checkpoints.
+
+**Result (2026-12-12):**
+
+Exit table, Protocol A, h = 1 (MAE; ✓ = beats seasonal naive):
+
+| Target | Univariate-order SARIMAX | Frozen-order ARIMA | Change from the original run |
+|---|---|---|---|
+| Revenue | 0.0611 ✓ | 0.0602 ✓ | +0.0014 / +0.0015 |
+| Operating income | 0.0136 ✓ | 0.0134 ✓ | +0.0001 / +0.0001 |
+| EBITDA | **0.0772 ✗** | 0.0131 ✓ | **+0.0636** / 0.0000 |
+| Free cash flow | 0.0198 | 0.0197 | −0.0002 / +0.0001 |
+
+- **N8, what the regressors add** (univariate SARIMAX against frozen
+  ARIMA): never significant. p one-sided 0.71, 0.69, 0.84, 0.59.
+- **R8, revenue against seasonal naive with growth:** SARIMAX 0.0812
+  against 0.0574 (+41.5 %), DM +7.87, p one-sided 1.0. SARIMAX loses.
+- **R7, minimum viable history:** unchanged.
+- **N5:** the free cash flow h = 2 spike of univariate SARIMAX (10.2×) is
+  gone. EBITDA's TSLA spike at h = 3 stays, with MAE 0.0632 against 0.0630.
+- **EBITDA h = 1 is one failed fit, reported as is (decided with the
+  author).**
+  - BMY, origin 2024-03-31: forecast −60.48 against an actual of 0.11 on
+    the error scale. Without this row the MAE is 0.0136, as before.
+  - The corrected search picks AR(3)×SAR(1) for BMY, where the original
+    picked AR(1)×SAR(1).
+  - With the three regressors, maximum likelihood ends at ar1 = −1,
+    ar2 = ar3 = sar1 = 1, with σ² = 1.1 × 10¹³. A normal fit here has
+    σ² ≈ 2 × 10⁵.
+  - The forecast is −2,753,829 USD m. The actual is 5,180.
+  - The same order without regressors forecasts 4,065. The original order
+    with regressors forecasts 3,852.
+  - The data is normal: EBITDA was 4,067 then 5,180. The fit is the
+    failure: spec N7's non-stationary estimate, which statsforecast
+    accepts.
 
 ### 6. W&B (with the author's approval)
 
