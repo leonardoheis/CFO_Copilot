@@ -3,22 +3,26 @@
 import math
 from collections.abc import Callable, Mapping
 from functools import partial
+from itertools import product
 from pathlib import Path
-from typing import Final
+from typing import Final, NamedTuple
 
 import joblib
+import matplotlib.pyplot as plt
 import pandas as pd
 
 from app.data import (
     CODE_LOADED_AT,
     FeatureStore,
+    ModelStore,
+    ResultsStore,
     SweepStore,
     data_freeze_id,
     head_commit,
     modules_edited_since,
     uncommitted_source,
 )
-from app.domain import TARGET_VARIABLES, TargetVariable
+from app.domain import TARGET_VARIABLES, EvaluationProtocol, TargetVariable
 from app.services.evaluation import (
     Baseline,
     ErrorComparison,
@@ -29,6 +33,7 @@ from app.services.evaluation import (
     RunProvenance,
     compare_errors,
     evaluate_horizons,
+    log_evaluation_run,
     protocol_a_splits,
 )
 from app.services.features import default_arm
@@ -38,6 +43,7 @@ from app.services.statistical import (
     StatisticalForecaster,
     StatisticalModel,
 )
+from app.services.tracking import RunConfig, WandbTracker, run_name
 from app.settings import Settings
 
 MODELS: Final = (
@@ -61,6 +67,7 @@ _ORIGINAL_NB03: Final = "run-d1f95425707e453584aaae0c96ce01d0"
 _EXPECTED_ROWS: Final = 550_656
 _CORRECTED_PAIR_RUN: Final = "run-5f15862118424c99b7cf0d52e292e6ca"
 _CORRECTED_PAIR_COMMIT: Final = "ec02062680be"
+_CORRECTED_FITS: Final = "nb03-corrected"
 _RECORD_VALUES: Final = [
     "y_scaled",
     "y_level",
@@ -136,6 +143,92 @@ def pinned_pieces(
             obj=f"{model.value}, {variable.value}",
         )
     return pinned
+
+
+class CorrectedReport(NamedTuple):
+    """NB03's tables rebuilt with the corrected N8 pair (plan step 5)."""
+
+    tables: Mapping[str, pd.DataFrame]
+    exit_table: pd.DataFrame
+    viable_history: pd.DataFrame
+    # R8: revenue against its baseline to beat, seasonal naive with growth.
+    revenue_growth: pd.DataFrame
+
+
+def _stored_harness_label() -> str:
+    """Name the harness behind each part of the corrected report, from stored runs.
+
+    Returns:
+        The N8 pair's, the other NB03 models' and the baselines' harness versions.
+    """
+    stored = (
+        pd
+        .read_parquet(
+            Settings.DATA_DIRECTORY / "results", columns=["run_id", "harness_version"]
+        )
+        .astype({"run_id": object})
+        .drop_duplicates()
+    )
+    assert not stored["run_id"].duplicated().any(), "A run mixes harness versions"
+    harness = stored.set_index("run_id")["harness_version"]
+    return (
+        f"{harness[_CORRECTED_PAIR_RUN]} (N8 pair); "
+        f"{harness[_ORIGINAL_NB03]} (other NB03 models); "
+        # NB02's baseline records predate run IDs.
+        f"{harness[harness.index.isna()].iloc[0]} (baselines)"
+    )
+
+
+def log_corrected_runs(
+    tracker: WandbTracker,
+    report: CorrectedReport,
+    records: pd.DataFrame,
+    models: ModelStore,
+) -> None:
+    """Log the corrected report as new W&B runs beside NB03's original runs."""
+    harness_label = _stored_harness_label()
+    protocols: tuple[EvaluationProtocol, ...] = ("A", "B")
+    for variable, protocol in product(TARGET_VARIABLES, protocols):
+        of_run = records["variable"].eq(variable) & records["protocol"].eq(protocol)
+        with tracker.start_run(
+            run_name(
+                notebook="nb03",
+                model="statistical-corrected",
+                variable=variable.value,
+                protocol=protocol,
+            ),
+            RunConfig(
+                panel_size=records["ticker"].nunique(),
+                n_rows=int(of_run.sum()),
+                target_variable=variable.value,
+                target_transform=default_arm(variable).value,
+                protocol=protocol,
+                harness_version=harness_label,
+            ),
+            job_type="evaluation",
+        ) as run:
+            log_evaluation_run(run, report.tables, variable=variable, protocol=protocol)
+            if protocol == "B":
+                run.log_table(
+                    "minimum_viable_history",
+                    report.viable_history[
+                        report.viable_history["variable"].eq(variable)
+                    ],
+                )
+            else:
+                exit_rows = report.exit_table["variable"].eq(variable)
+                run.log_table("exit", report.exit_table[exit_rows])
+                if variable is TargetVariable.REVENUE:
+                    run.log_table("against_baseline_to_beat", report.revenue_growth)
+                for model, horizon in product(MODELS, HORIZONS):
+                    path = models.path_for(
+                        notebook=_CORRECTED_FITS,
+                        family=model.value,
+                        variable=variable,
+                        horizon=horizon,
+                    )
+                    run.log_model(f"{path.stem}_corrected", path)
+        plt.close("all")
 
 
 def against_reference_baseline(evaluation: Evaluation) -> ErrorComparison:
@@ -329,3 +422,44 @@ class CorrectedPair:
             records[_KEYS], original_keys, check_dtype=False, check_exact=True
         )
         return records
+
+    def save(
+        self, records: pd.DataFrame, *, results: ResultsStore, models: ModelStore
+    ) -> pd.Series:
+        """Save the pair's final fits, then store its records as one run (plan step 4).
+
+        Returns:
+            The run ID, commit, harness, stored record count and fit count.
+        """
+        self.preflight()
+        fits = []
+        for variable in TARGET_VARIABLES:
+            longest = self._features.read(variable.value, max(HORIZONS))
+            orders = self._orders(longest, self._panels)
+            for model, horizon in product(MODELS, HORIZONS):
+                task = ForecastTask(
+                    variable=variable, arm=default_arm(variable), horizon=horizon
+                )
+                fits.append(
+                    models.save(
+                        StatisticalForecaster(
+                            model, panels=self._panels, task=task, orders=orders
+                        ).final_fits(),
+                        notebook=_CORRECTED_FITS,
+                        family=model.value,
+                        variable=variable,
+                        horizon=horizon,
+                    )
+                )
+        # Last: the store refuses a run ID it already holds, so a failed save can rerun.
+        results.append(records)
+        run_id = records["run_id"].iloc[0]
+        stored = results.read(run_id=run_id)
+        assert len(stored) == len(records), "Stored record count differs"
+        return pd.Series({
+            "run ID": run_id,
+            "git commit": records["git_commit"].iloc[0],
+            "harness": records["harness_version"].iloc[0],
+            "stored records": len(stored),
+            "final fits": len(fits),
+        })

@@ -219,6 +219,27 @@ Exit table, Protocol A, h = 1 (MAE; ✓ = beats seasonal naive):
   names that mark them corrected.
 - Never overwrite the original runs.
 
+**How (2026-12-14):** a new cell at the end of section 3 calls
+`log_corrected_runs`.
+- It logs one run per target and protocol, in the groups
+  `nb03-statistical-corrected-{target}-{A|B}`. The originals are in
+  `nb03-statistical-…`.
+- Each run gets section 2's tables and figures, built with the corrected
+  pair.
+- Protocol A runs add:
+  - the exit table;
+  - that target's 8 corrected final fits, as `model_…_corrected`
+    artifacts, 32 in all. These names leave the original artifacts'
+    `latest` alias where it is;
+  - for revenue only, R8 against seasonal naive with growth.
+- Protocol B runs add minimum viable history.
+- `harness_version` names all three harnesses behind the tables, read
+  from the stored runs rather than typed in code: `nb02-v1.3.0 (N8 pair);
+  nb02-v1.1.0 (other NB03 models); nb02-v0.1.0 (baselines)`. The settings
+  default only says what the next run will use.
+- To stay under pylint's 600-line limit for the notebook, cell D's body
+  moved, unchanged, into `CorrectedPair.save`.
+
 ### 7. Docs
 
 - **NB03 spec R1:** the N8 pair carries `nb02-v1.3.0` and the new run ID.
