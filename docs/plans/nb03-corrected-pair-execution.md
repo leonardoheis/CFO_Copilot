@@ -5,8 +5,7 @@ decision on how much to re-run. Code: PR #21, merged as `6bb0951`, tag
 `nb02-v1.3.0`. Previous plan: `docs/plans/nb03-remediation.md`, "After the
 merge".
 
-**Status: steps 1–7 done (2026-12-14); next step 8 (verification and
-handover).** Branch `execution/nb03-corrected-pair`, from `6bb0951`.
+**Status: done (2026-12-14); waiting for the PR.** Branch `execution/nb03-corrected-pair`, from `6bb0951`.
 
 ## Why the 2026-12-10 draft cannot be published as is
 
@@ -284,3 +283,19 @@ Exit table, Protocol A, h = 1 (MAE; ✓ = beats seasonal naive):
   `run_id=run-d1f95425…`.
 - **Stop.** Summarise and ask for commit approval. Then, separately, ask
   about pushing, the PR and the W&B publication.
+
+**Result (2026-12-14), at `541aae0`:**
+- `uv run poe check`: 924 passed, 1 xfailed.
+- Notebook against `6bb0951`, by cell ID: no cell removed. Outputs
+  changed only in cells re-run by this plan:
+  - setup and cells A to D (steps 2 and 4);
+  - `SMOKE = False` through N5 (step 5);
+  - the W&B cell (step 6).
+- Visible changes are in cells C and D, the provenance banner, the exit
+  table and N5. Minimum viable H is unchanged. Elsewhere only execution
+  counts and timings changed. The two "Pinned" guard cells changed source
+  only.
+- `data/results`: the only change is the new run's two files. The
+  original run's partition has no change in git and no file newer than
+  2026-12-08.
+- NB02's notebook and records are unchanged.
