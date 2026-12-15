@@ -1,10 +1,9 @@
 import hashlib
+import importlib
 import sys
 import time
 from pathlib import Path
 from typing import Final
-
-from git import Repo
 
 from app.data.exceptions import FeaturesNotFoundError, PanelNotFoundError
 from app.data.panel_store import PanelStore
@@ -71,7 +70,9 @@ def uncommitted_source(repository: Path) -> list[str]:
     """
     # git, not file bytes: line endings and the release bump of __init__.py and
     # uv.lock must not make committed code look different (NB03 execution plan).
-    status: str = Repo(repository).git.status(
+    # Imported on use: GitPython needs the git program, which the image lacks.
+    git = importlib.import_module("git")
+    status: str = git.Repo(repository).git.status(
         "--porcelain", "--untracked-files=all", "--", "src/app", "uv.lock"
     )
     paths = (line[3:] for line in status.splitlines())

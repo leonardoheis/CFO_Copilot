@@ -1,5 +1,7 @@
 import importlib
 import os
+import runpy
+import sys
 import time
 from pathlib import Path
 
@@ -10,6 +12,7 @@ from app.data import (
     data_freeze_id,
     head_commit,
     modules_edited_since,
+    provenance,
     uncommitted_source,
 )
 from app.data.exceptions import FeaturesNotFoundError, PanelNotFoundError
@@ -186,3 +189,14 @@ def test_notebooks_and_docs_are_not_source(repository: Path) -> None:
     uncommitted = uncommitted_source(repository)
 
     assert uncommitted == []
+
+
+def test_provenance_loads_where_git_is_not_installed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The production image has no git, and GitPython fails to import without it.
+    monkeypatch.setitem(sys.modules, "git", None)
+
+    loaded = runpy.run_path(str(provenance.__file__))
+
+    assert "head_commit" in loaded
