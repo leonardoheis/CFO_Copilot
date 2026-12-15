@@ -2,6 +2,17 @@
 
 <!-- version list -->
 
+## v0.13.0 (2026-12-15)
+
+### Features
+
+- **data**: Add the corrected N8 pair's results
+  ([`2c3f979`](https://github.com/leonardoheis/CFO_Copilot/commit/2c3f9791a6ee9549e3198a0cacc7dfd9c619aa97))
+
+- **provenance**: Require committed source before NB03's corrected run
+  ([`ec02062`](https://github.com/leonardoheis/CFO_Copilot/commit/ec02062680be7de5eb253801362b457b14c872f3))
+
+
 ## v0.12.1 (2026-12-12)
 
 ### Bug Fixes
