@@ -210,14 +210,14 @@ step in this remediation.
 ## Versioning
 
 - **`nb02-v1.2.0`** is the harness NB03 merged with (`d054a78`). This spec
-  does not change it. The tag still waits for the author's go-ahead.
+  does not change it. Tagged on `d054a78`.
 - **`nb02-v1.3.0`**: R4 to R7 change the harness interface and its handling
   of missing references. A9 covers the published comparisons. By the
   project's precedent (v1.1.0, the per-fold factory), that is
   a minor bump:
   - the settings default becomes `nb02-v1.3.0`;
   - the tag goes on this branch's merge commit, with the author's
-    permission;
+    permission (done: `6bb0951`);
   - a major version is kept for a change in what is scored.
 - R1 and R2 change NB03's models, not the harness. They do not move its
   version. The re-run's records show them through their commit.
@@ -259,3 +259,15 @@ step in this remediation.
   - The corrected N8 pair's test-row results are the evidence for the comparison.
 - **2026-12-10, R7 keeps the model store's path rule.** The container
   test uses it as the artifact-name contract. Only the store's load goes.
+- **2026-12-12, only the pair's run was replaced, with one new sweep.**
+  Executed by `docs/plans/nb03-corrected-pair-execution.md`.
+  - The sweep at `ec02062` equals the 2026-12-10 sweep exactly: 0 of
+    734,208 scored and interval rows differ. The 2026-12-10 sweep is the A4
+    repeat, so the second sweep at the same commit was not run.
+  - The 2026-12-10 sweep ran on code edited the next day. The exact match
+    shows those edits change no forecast, as A9 predicted.
+  - Stored as `run-5f15862118424c99b7cf0d52e292e6ca`: 550,656 records on
+    the original keys. The original run's partition was not written.
+  - The other four models, the baselines and NB02 have no new records.
+    Every reporting table is rebuilt from the stored runs' checkpoints. Each
+    piece is checked against its stored records before use.

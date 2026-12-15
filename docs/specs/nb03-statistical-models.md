@@ -80,6 +80,16 @@ carry the harness version, the data freeze, the commit and the run ID.
 `nb02-v1.1.0` scores exactly as `nb02-v1.0.0`: on 2026-12-01 its baseline
 run matched the committed NB02 records value for value (NB02 plan, step 18).
 
+Amended 2026-12-12 by the [NB03 remediation](nb03-remediation.md):
+- The N8 pair was re-run after its R1 and R2. Its records carry
+  `nb02-v1.3.0` and run `run-5f15862118424c99b7cf0d52e292e6ca`, at commit
+  `ec02062`.
+- ETS, Theta, AutoARIMA and R5's SARIMAX keep `nb02-v1.1.0` and run
+  `run-d1f95425707e453584aaae0c96ce01d0`.
+- `nb02-v1.3.0` changes the harness interface and voids comparisons with a
+  missing reference. It scores no published row differently (remediation
+  A9).
+
 ### R2 — Per-company fits, on the error scale's series
 
 - Each model fits one company's own series, never other companies' quarters
@@ -462,6 +472,27 @@ Accepted 2026-12-07, after Checkpoint 2 had scored SARIMAX on the test rows.
     2020's GDP swings, where macro data had the most to offer.
   - Neither result changes the decision above: both models are scored in
     the full run and reported as stated.
+- **Corrected test-row results** (run `run-5f158621…`, 2026-12-12; Protocol
+  A). The univariate SARIMAX is never significantly better than the frozen
+  ARIMA:
+
+  | | Revenue | Operating income | EBITDA | Free cash flow |
+  |---|---|---|---|---|
+  | MAE h = 1, univariate SARIMAX | 0.0611 | 0.0136 | 0.0772 | 0.0198 |
+  | MAE h = 1, frozen ARIMA | 0.0602 | 0.0134 | 0.0131 | 0.0197 |
+  | p, SARIMAX better, h = 1 | 0.71 | 0.69 | 0.84 | 0.59 |
+  | p, ARIMA better, h = 4 | 0.057 | **0.034** | **0.024** | 0.054 |
+
+  - p is one-sided HLN–DM. At h = 4 the regressors make the forecast
+    significantly worse on two targets.
+  - **EBITDA h = 1 is one failed fit, reported as is.** BMY, origin
+    2024-Q1: the fit with regressors ends on the boundary (ar1 = −1,
+    ar2 = ar3 = sar1 = 1, σ² = 1.1 × 10¹³). It forecasts −2,753,829 USD m
+    against an actual 5,180, which is 82 % of the cell's error. Without that
+    row the MAE is 0.0136. The same order without regressors, and the
+    original order with them, forecast 4,065 and 3,852. It is a third
+    estimator failure, beside N6 and N7: finite, so R6 does not count it as
+    missing.
 - **Rejected: replacing R5's search.** It is what the test rows favour,
   hence the one change they cannot justify.
 - **Rejected: AutoARIMA as the reference.** It also searches its order at

@@ -1,15 +1,30 @@
 import importlib
 import os
+import runpy
+import sys
 import time
 from pathlib import Path
 
 import pytest
+from git import Repo
 
-from app.data import data_freeze_id, head_commit, modules_edited_since
+from app.data import (
+    data_freeze_id,
+    head_commit,
+    modules_edited_since,
+    provenance,
+    uncommitted_source,
+)
 from app.data.exceptions import FeaturesNotFoundError, PanelNotFoundError
 
 COMMIT = "0123456789abcdef0123456789abcdef01234567"
 STALE_PACKAGE = "stale_kernel_probe"
+COMMITTED_FILES = (
+    "src/app/module.py",
+    "src/app/playground/notebook.ipynb",
+    "docs/notes.md",
+    "uv.lock",
+)
 
 
 @pytest.fixture
@@ -129,3 +144,59 @@ def test_a_module_edited_after_it_was_loaded_is_named(
     assert modules_edited_since(loaded_at, package=STALE_PACKAGE) == [
         f"{STALE_PACKAGE}.baselines"
     ]
+
+
+@pytest.fixture
+def repository(tmp_path: Path) -> Path:
+    for name in COMMITTED_FILES:
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("committed\n", encoding="utf-8")
+    repo = Repo.init(tmp_path)
+    with repo.config_writer() as config:
+        config.set_value("user", "name", "test")
+        config.set_value("user", "email", "test@example.invalid")
+        config.set_value("commit", "gpgsign", "false")
+    repo.git.add(all=True)
+    repo.git.commit(message="base", quiet=True)
+    return tmp_path
+
+
+def test_a_clean_checkout_has_no_uncommitted_source(repository: Path) -> None:
+    assert uncommitted_source(repository) == []
+
+
+@pytest.mark.parametrize(
+    "changed",
+    ["src/app/module.py", "src/app/services/new_module.py", "uv.lock"],
+)
+def test_edited_or_new_code_and_the_lockfile_are_uncommitted_source(
+    repository: Path, changed: str
+) -> None:
+    path = repository / changed
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("edited\n", encoding="utf-8")
+
+    uncommitted = uncommitted_source(repository)
+
+    assert uncommitted == [changed]
+
+
+def test_notebooks_and_docs_are_not_source(repository: Path) -> None:
+    for name in ("src/app/playground/notebook.ipynb", "docs/notes.md"):
+        (repository / name).write_text("outputs rewritten\n", encoding="utf-8")
+
+    uncommitted = uncommitted_source(repository)
+
+    assert uncommitted == []
+
+
+def test_provenance_loads_where_git_is_not_installed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The production image has no git, and GitPython fails to import without it.
+    monkeypatch.setitem(sys.modules, "git", None)
+
+    loaded = runpy.run_path(str(provenance.__file__))
+
+    assert "head_commit" in loaded

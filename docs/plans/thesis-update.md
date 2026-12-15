@@ -118,6 +118,33 @@ edited files to the author and wait; the author commits.
 
 ## Round log
 
+### 2026-12-14 — NB03, the corrected N8 pair's provenance
+
+Not a data round. Inputs: run `run-5f15862118424c99b7cf0d52e292e6ca`
+(`nb02-v1.3.0`, `ec02062`) and `docs/plans/nb03-corrected-pair-execution.md`.
+The author had written `sec:res-nb03` from the 2026-12-10 draft. Its
+records equal the stored run exactly (plan step 4), so no number changed.
+
+`main.tex`:
+
+| Location | Change |
+|---|---|
+| `sec:met-nb03` | the controls' re-run harness: `nb02-v1.3.0`, not `nb02-v1.2.0` |
+| `cap:resultados` intro | re-run on 10 and 12 December |
+| `sec:res-nb03`, opening | the 12 December sweep reproduced the 10 December records and is the published one; harness `nb02-v1.3.0` and what it changes; commit `ec02062` and the run ID. The draft's base commit, working-tree fingerprint and run ID are removed: never published |
+| `sec:res-nb03`, exit result | R8 against SNaive-G: +41.5 %, DM 7.87, p one-sided 1.0 (was MAEs only) |
+| `fig:clasificacion-nb03` caption | "identical records on 10 and 12 December" |
+| Whole file (author's request) | "log-verosimilitud" → `\textit{log-likelihood}` (5) and "máxima verosimilitud" → `\textit{maximum likelihood}` (4); articles unchanged |
+
+Checked, not changed: `tab:mae-nb03`, the N8 p-values, the BMY and GIS
+paragraphs, `tab:hmv-nb03`. The two NB03 PNGs are the author's renderings;
+their values match the corrected W&B revenue runs (`6oc3jjm4`, `3uh5hftc`).
+Compile: 117 pages, no undefined references; the three overfull boxes are
+bibliography URLs.
+
+Open, unchanged: "Puntos fuertes y limitaciones" is still a placeholder; the
+statsforecast #1372 / `e501f7d` follow-up.
+
 ### 2026-12-09 — NB03, the statistical models
 
 Not a data round: NB03 ran on the `thesis_2026-10-30` freeze, so steps 1–3

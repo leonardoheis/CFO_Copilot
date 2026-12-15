@@ -12,6 +12,7 @@ from app.data.provenance import (
     data_freeze_id,
     head_commit,
     modules_edited_since,
+    uncommitted_source,
 )
 from app.data.report_store import ReportStore
 from app.data.results_store import ResultsStore
@@ -36,5 +37,6 @@ __all__ = [
     "merge_panel",
     "missing_value_ledger",
     "modules_edited_since",
+    "uncommitted_source",
     "write_panel",
 ]

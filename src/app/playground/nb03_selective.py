@@ -1,29 +1,39 @@
 """Run and verify NB03's corrected model pair on the original evaluation keys."""
 
-import hashlib
+import math
 from collections.abc import Callable, Mapping
 from functools import partial
+from itertools import product
 from pathlib import Path
-from typing import Final
+from typing import Final, NamedTuple
 
+import joblib
+import matplotlib.pyplot as plt
 import pandas as pd
 
 from app.data import (
     CODE_LOADED_AT,
     FeatureStore,
+    ModelStore,
+    ResultsStore,
     SweepStore,
     data_freeze_id,
     head_commit,
     modules_edited_since,
+    uncommitted_source,
 )
-from app.domain import TARGET_VARIABLES, TargetVariable
+from app.domain import TARGET_VARIABLES, EvaluationProtocol, TargetVariable
 from app.services.evaluation import (
+    Baseline,
+    ErrorComparison,
     Evaluation,
     EvaluationHarness,
     EvaluationSettings,
     ForecastTask,
     RunProvenance,
+    compare_errors,
     evaluate_horizons,
+    log_evaluation_run,
     protocol_a_splits,
 )
 from app.services.features import default_arm
@@ -33,6 +43,7 @@ from app.services.statistical import (
     StatisticalForecaster,
     StatisticalModel,
 )
+from app.services.tracking import RunConfig, WandbTracker, run_name
 from app.settings import Settings
 
 MODELS: Final = (
@@ -54,17 +65,182 @@ _KEYS: Final = [
 ]
 _ORIGINAL_NB03: Final = "run-d1f95425707e453584aaae0c96ce01d0"
 _EXPECTED_ROWS: Final = 550_656
+_CORRECTED_PAIR_RUN: Final = "run-5f15862118424c99b7cf0d52e292e6ca"
+_CORRECTED_PAIR_COMMIT: Final = "ec02062680be"
+_CORRECTED_FITS: Final = "nb03-corrected"
+_RECORD_VALUES: Final = [
+    "y_scaled",
+    "y_level",
+    "y_hat_scaled",
+    "y_hat_level",
+    "lower_scaled",
+    "upper_scaled",
+]
+
+type Pieces = Mapping[
+    tuple[StatisticalModel | Baseline, TargetVariable], tuple[list[Evaluation], float]
+]
 
 
-def _working_source_hash() -> str:
-    root = Settings.ROOT_PATH
-    digest = hashlib.sha256((root / "uv.lock").read_bytes())
-    for source in sorted((root / "src" / "app").rglob("*.py")):
-        if source.name.endswith("_nbqa_ipynb.py"):
-            continue
-        digest.update(source.relative_to(root).as_posix().encode() + b"\0")
-        digest.update(hashlib.sha256(source.read_bytes()).digest())
-    return digest.hexdigest()
+def pinned_pieces(
+    pieces: Pieces,
+    stored: pd.DataFrame,
+    provenance: RunProvenance,
+    data_freeze: str,
+) -> dict[
+    tuple[StatisticalModel | Baseline, TargetVariable], tuple[list[Evaluation], float]
+]:
+    """Swap in the corrected N8 pair; every piece must rebuild its stored records.
+
+    Returns:
+        NB03's full-run pieces with the pair from its corrected run.
+    """
+    sweep = (
+        Settings.DATA_DIRECTORY
+        / "sweeps"
+        / "nb03"
+        / "corrected-pair"
+        / data_freeze
+        / _CORRECTED_PAIR_COMMIT
+        / "sweep-1"
+    )
+    pinned = dict(pieces) | {
+        (model, variable): (
+            joblib.load(sweep / f"{model.value}_{variable.value}.joblib"),
+            math.nan,
+        )
+        for model in MODELS
+        for variable in TARGET_VARIABLES
+    }
+    for (model, variable), (evaluations, _) in pinned.items():
+        # Seasonal naive is NB02's, whose records predate run IDs.
+        source = (
+            stored["run_id"].isna()
+            if model == Baseline.SEASONAL_NAIVE
+            else stored["run_id"].eq(
+                _CORRECTED_PAIR_RUN if model in MODELS else _ORIGINAL_NB03
+            )
+        )
+        expected = stored[
+            source
+            & stored["model"].eq(model.value)
+            & stored["variable"].eq(variable.value)
+        ]
+        rebuilt = pd.concat(
+            [
+                evaluation.records(model=model.value, provenance=provenance)
+                for evaluation in evaluations
+            ],
+            ignore_index=True,
+        )
+        columns = [*_KEYS, *_RECORD_VALUES]
+        pd.testing.assert_frame_equal(
+            rebuilt[columns].sort_values(_KEYS, ignore_index=True),
+            expected[columns].sort_values(_KEYS, ignore_index=True),
+            check_dtype=False,
+            check_categorical=False,
+            check_exact=True,
+            obj=f"{model.value}, {variable.value}",
+        )
+    return pinned
+
+
+class CorrectedReport(NamedTuple):
+    """NB03's tables rebuilt with the corrected N8 pair (plan step 5)."""
+
+    tables: Mapping[str, pd.DataFrame]
+    exit_table: pd.DataFrame
+    viable_history: pd.DataFrame
+    # R8: revenue against its baseline to beat, seasonal naive with growth.
+    revenue_growth: pd.DataFrame
+
+
+def _stored_harness_label() -> str:
+    """Name the harness behind each part of the corrected report, from stored runs.
+
+    Returns:
+        The N8 pair's, the other NB03 models' and the baselines' harness versions.
+    """
+    stored = (
+        pd
+        .read_parquet(
+            Settings.DATA_DIRECTORY / "results", columns=["run_id", "harness_version"]
+        )
+        .astype({"run_id": object})
+        .drop_duplicates()
+    )
+    assert not stored["run_id"].duplicated().any(), "A run mixes harness versions"
+    harness = stored.set_index("run_id")["harness_version"]
+    return (
+        f"{harness[_CORRECTED_PAIR_RUN]} (N8 pair); "
+        f"{harness[_ORIGINAL_NB03]} (other NB03 models); "
+        # NB02's baseline records predate run IDs.
+        f"{harness[harness.index.isna()].iloc[0]} (baselines)"
+    )
+
+
+def log_corrected_runs(
+    tracker: WandbTracker,
+    report: CorrectedReport,
+    records: pd.DataFrame,
+    models: ModelStore,
+) -> None:
+    """Log the corrected report as new W&B runs beside NB03's original runs."""
+    harness_label = _stored_harness_label()
+    protocols: tuple[EvaluationProtocol, ...] = ("A", "B")
+    for variable, protocol in product(TARGET_VARIABLES, protocols):
+        of_run = records["variable"].eq(variable) & records["protocol"].eq(protocol)
+        with tracker.start_run(
+            run_name(
+                notebook="nb03",
+                model="statistical-corrected",
+                variable=variable.value,
+                protocol=protocol,
+            ),
+            RunConfig(
+                panel_size=records["ticker"].nunique(),
+                n_rows=int(of_run.sum()),
+                target_variable=variable.value,
+                target_transform=default_arm(variable).value,
+                protocol=protocol,
+                harness_version=harness_label,
+            ),
+            job_type="evaluation",
+        ) as run:
+            log_evaluation_run(run, report.tables, variable=variable, protocol=protocol)
+            if protocol == "B":
+                run.log_table(
+                    "minimum_viable_history",
+                    report.viable_history[
+                        report.viable_history["variable"].eq(variable)
+                    ],
+                )
+            else:
+                exit_rows = report.exit_table["variable"].eq(variable)
+                run.log_table("exit", report.exit_table[exit_rows])
+                if variable is TargetVariable.REVENUE:
+                    run.log_table("against_baseline_to_beat", report.revenue_growth)
+                for model, horizon in product(MODELS, HORIZONS):
+                    path = models.path_for(
+                        notebook=_CORRECTED_FITS,
+                        family=model.value,
+                        variable=variable,
+                        horizon=horizon,
+                    )
+                    run.log_model(f"{path.stem}_corrected", path)
+        plt.close("all")
+
+
+def against_reference_baseline(evaluation: Evaluation) -> ErrorComparison:
+    """Compare a model with the reference the harness scored each row against.
+
+    Returns:
+        The model's errors against its baseline to beat, on the same rows.
+    """
+    reference = evaluation.scored.assign(
+        y_hat_scaled=evaluation.scored["baseline_scaled"]
+    )
+    return compare_errors(evaluation, evaluation._replace(scored=reference))
 
 
 def _forecaster_factory(
@@ -101,24 +277,28 @@ class CorrectedPair:
             data_freeze=data_freeze_id(freeze),
             git_commit=head_commit(Settings.ROOT_PATH),
         )
-        self._source_sha = _working_source_hash()
 
     @property
     def checkpoint_directory(self) -> Path:
-        """Directory reserved for these frozen inputs and working source."""
+        """Directory reserved for these frozen inputs and this commit."""
         return (
             Settings.DATA_DIRECTORY
             / "sweeps"
             / "nb03"
             / "corrected-pair"
             / self._provenance.data_freeze
-            / self._source_sha[:16]
+            / self._provenance.git_commit[:12]
         )
 
     def _check_inputs(self) -> None:
         edited = modules_edited_since(CODE_LOADED_AT)
         assert not edited, f"Restart the kernel and rerun cells 0, A and B: {edited}"
-        assert _working_source_hash() == self._source_sha, "Working source changed"
+        # Records cite their commit, so the code they ran must be that commit.
+        uncommitted = uncommitted_source(Settings.ROOT_PATH)
+        assert not uncommitted, f"Commit the source first: {uncommitted}"
+        assert head_commit(Settings.ROOT_PATH) == self._provenance.git_commit, (
+            "HEAD moved; restart the kernel and rerun cells 0 and A"
+        )
         assert data_freeze_id(self._freeze) == self._provenance.data_freeze, (
             "Frozen inputs changed"
         )
@@ -243,21 +423,43 @@ class CorrectedPair:
         )
         return records
 
-    def save_verified(self, first: pd.DataFrame, repeat: pd.DataFrame) -> pd.Series:
-        """Compare both sweeps exactly and stage one set of draft records.
+    def save(
+        self, records: pd.DataFrame, *, results: ResultsStore, models: ModelStore
+    ) -> pd.Series:
+        """Save the pair's final fits, then store its records as one run (plan step 4).
 
         Returns:
-            The verified record count and draft path.
+            The run ID, commit, harness, stored record count and fit count.
         """
-        self._check_inputs()
-        pd.testing.assert_frame_equal(first, repeat, check_exact=True)
-        draft = (
-            self.checkpoint_directory / f"verified-{self._provenance.run_id}.parquet"
-        )
-        pending = draft.with_suffix(".pending.parquet")
-        # Preserve the distinction between the checkout and its uncommitted code.
-        first.rename(columns={"git_commit": "base_git_commit"}).assign(
-            source_sha256=self._source_sha
-        ).to_parquet(pending, index=False)
-        pending.replace(draft)
-        return pd.Series({"verified rows": len(first), "local draft": str(draft)})
+        self.preflight()
+        fits = []
+        for variable in TARGET_VARIABLES:
+            longest = self._features.read(variable.value, max(HORIZONS))
+            orders = self._orders(longest, self._panels)
+            for model, horizon in product(MODELS, HORIZONS):
+                task = ForecastTask(
+                    variable=variable, arm=default_arm(variable), horizon=horizon
+                )
+                fits.append(
+                    models.save(
+                        StatisticalForecaster(
+                            model, panels=self._panels, task=task, orders=orders
+                        ).final_fits(),
+                        notebook=_CORRECTED_FITS,
+                        family=model.value,
+                        variable=variable,
+                        horizon=horizon,
+                    )
+                )
+        # Last: the store refuses a run ID it already holds, so a failed save can rerun.
+        results.append(records)
+        run_id = records["run_id"].iloc[0]
+        stored = results.read(run_id=run_id)
+        assert len(stored) == len(records), "Stored record count differs"
+        return pd.Series({
+            "run ID": run_id,
+            "git commit": records["git_commit"].iloc[0],
+            "harness": records["harness_version"].iloc[0],
+            "stored records": len(stored),
+            "final fits": len(fits),
+        })

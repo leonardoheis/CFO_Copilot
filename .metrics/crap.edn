@@ -100,6 +100,7 @@
   {:name "_require_columns", :namespace "app.data.panel_store", :complexity 3, :coverage 100.0, :crap 3.0}
   {:name "_require_complete_macro_values", :namespace "app.data.panel_store", :complexity 3, :coverage 100.0, :crap 3.0}
   {:name "load_consolidated", :namespace "app.data.panel_store.PanelStore", :complexity 3, :coverage 100.0, :crap 3.0}
+  {:name "uncommitted_source", :namespace "app.data.provenance", :complexity 3, :coverage 100.0, :crap 3.0}
   {:name "_margin", :namespace "app.data.sources.alpha_vantage.parsing", :complexity 3, :coverage 100.0, :crap 3.0}
   {:name "merge_income", :namespace "app.data.sources.alpha_vantage.parsing", :complexity 3, :coverage 100.0, :crap 3.0}
   {:name "reported_period_end", :namespace "app.data.sources.alpha_vantage.parsing", :complexity 3, :coverage 100.0, :crap 3.0}

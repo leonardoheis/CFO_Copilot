@@ -1,4 +1,5 @@
 import hashlib
+import importlib
 import sys
 import time
 from pathlib import Path
@@ -59,6 +60,23 @@ def head_commit(repository: Path) -> str:
         return loose.read_text(encoding="utf-8").strip()
     packed = (git / "packed-refs").read_text(encoding="utf-8").splitlines()
     return next(line.split()[0] for line in packed if line.endswith(f" {ref}"))
+
+
+def uncommitted_source(repository: Path) -> list[str]:
+    """Name the code under ``src/app``, and ``uv.lock``, that differs from HEAD.
+
+    Returns:
+        Their paths relative to ``repository``, sorted; empty on a clean checkout.
+    """
+    # git, not file bytes: line endings and the release bump of __init__.py and
+    # uv.lock must not make committed code look different (NB03 execution plan).
+    # Imported on use: GitPython needs the git program, which the image lacks.
+    git = importlib.import_module("git")
+    status: str = git.Repo(repository).git.status(
+        "--porcelain", "--untracked-files=all", "--", "src/app", "uv.lock"
+    )
+    paths = (line[3:] for line in status.splitlines())
+    return sorted(path for path in paths if path.endswith(".py") or path == "uv.lock")
 
 
 def modules_edited_since(moment: float, package: str = "app") -> list[str]:

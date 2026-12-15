@@ -62,13 +62,14 @@ wheels = [
 
 [[package]]
 name = "app"
-version = "0.12.1"
+version = "0.13.0"
 source = { editable = "." }
 dependencies = [
     { name = "click" },
     { name = "dependency-injector" },
     { name = "fastapi" },
     { name = "fredapi" },
+    { name = "gitpython" },
     { name = "httpx" },
     { name = "joblib" },
     { name = "matplotlib" },
@@ -130,6 +131,7 @@ requires-dist = [
     { name = "dependency-injector", specifier = ">=4.48.1" },
     { name = "fastapi", specifier = "==0.116.1" },
     { name = "fredapi", specifier = ">=0.5.2" },
+    { name = "gitpython", specifier = ">=3.1.45" },
     { name = "httpx", specifier = ">=0.28.1" },
     { name = "joblib", specifier = ">=1.5.1" },
     { name = "matplotlib", specifier = ">=3.10" },
