@@ -17,7 +17,7 @@ orchestrates, as NB03's does.
 **Spec:** [`docs/specs/nb04-ml-models.md`](../specs/nb04-ml-models.md),
 accepted 2026-12-15, amended 2026-12-16 with the Optuna check (R12).
 
-**Status:** not started.
+**Status:** in progress.
 
 ## Global Constraints
 
@@ -122,13 +122,15 @@ Checkpoint 1 replaces them.
   - `task_rows(dataset: pd.DataFrame, *, panels: Mapping[str, pd.DataFrame], task: ForecastTask) -> pd.DataFrame`
   - `with_shuffled_macro(rows: pd.DataFrame, *, seed: int) -> pd.DataFrame`
 
-- [ ] **Step 1: Write the failing tests**, on the `panels` fixture's two
-  companies:
+- [x] **Step 1: Write the failing tests**, on two companies from `make_panel`
+  and the real feature builder (the `panels` fixture has no macro columns):
   - `test_the_anchor_is_naive_s_forecast_in_the_arm`: for `log_diff4` at h = 1,
     `naive_anchor` equals log revenue at the origin minus log revenue three
     quarters earlier; for `log_diff1` it is 0.
   - `test_the_anchor_reads_nothing_after_the_origin`: `LookaheadGuard.check`
-    passes on `task_rows(...)[["naive_anchor"]]` at origins 8, 12 and 15.
+    passes on `task_rows(...)[["naive_anchor"]]` at origins 8, 12 and 15, in
+    `log_diff4`: in the default arm the origin's revenue cancels out, so a leak
+    would not show.
   - `test_every_arm_keeps_the_default_arm_s_rows`: with `log_diff1`,
     `y.notna()` equals the input's `y.notna()`, and `y` is log revenue at the
     target minus log revenue at the origin.
@@ -138,15 +140,18 @@ Checkpoint 1 replaces them.
     row at a given origin; the set of macro rows is the original one; the order
     differs; `real_rate` still equals `fed_funds − cpi_yoy`; the same seed gives
     the same order; no other column changes.
-- [ ] **Step 2: Run** `uv run pytest tests/services/tabular/test_dataset.py`.
+- [x] **Step 2: Run** `uv run pytest tests/services/tabular/test_dataset.py`.
   Create the functions with their signatures and `return dataset` first, so the
   failures are assertions and not import errors.
-- [ ] **Step 3: Implement.** The anchor is
+- [x] **Step 3: Implement.** The anchor is
   `BaselineForecaster(Baseline.NAIVE, panels=panels, task=task).predict(dataset)["y_hat"]`.
   The arm's target is `TargetTransformer.make` per panel, set to NaN where the
   stored `y` is NaN.
-- [ ] **Step 4: Run the tests; expect PASS.**
-- [ ] **Step 5: Propose the commit** `feat(nb04): build the rows of one task`.
+- [x] **Step 4: Run the tests; expect PASS.** Checked on the 16 frozen files too:
+  the default arm's target equals the stored one exactly, every arm has the same
+  labelled rows, and only EBITDA lacks anchors (1, 2 and 2 labelled rows at
+  h = 1, 2 and 3).
+- [x] **Step 5: Propose the commit** `feat(nb04): build the rows of one task`.
 
 ### Task 2: Feature columns by group
 
