@@ -232,3 +232,7 @@ wandb/
 # Model weights and trained models: gigabytes of binaries, versioned in W&B.
 models/*
 !models/README.md
+# The quality gates rebuild both at every commit; quality-report.md and mutate/
+# stay in git.
+.metrics/crap.edn
+.metrics/dry.edn
