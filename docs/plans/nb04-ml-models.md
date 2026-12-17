@@ -1,0 +1,577 @@
+# NB04 ML models — Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Score pooled LightGBM, Ridge and ElasticNet through the frozen NB02
+harness, with the variants that explain their results.
+
+**Architecture:** A new package, `src/app/services/tabular/`, holds one
+`Forecaster` that tunes and fits any of three learners inside the training rows
+the harness gives it. Variants differ only in their data: the feature columns,
+the company grouping, the target arm or the macro order. The notebook
+orchestrates, as NB03's does.
+
+**Tech Stack:** LightGBM 4.7, scikit-learn 1.7, statsmodels (Holm), Optuna 5.1
+(development only), the NB02 harness at `nb02-v1.3.0`.
+
+**Spec:** [`docs/specs/nb04-ml-models.md`](../specs/nb04-ml-models.md),
+accepted 2026-12-15, amended 2026-12-16 with the Optuna check (R12).
+
+**Status:** not started.
+
+## Global Constraints
+
+- `harness_version` stays `nb02-v1.3.0`. Nothing that scores a forecast changes.
+- Inputs come from the freeze `data/backups/thesis_2026-10-30/` only. The
+  feature files are never rewritten.
+- **No test error is looked at before Checkpoint 2.** Development runs use rows
+  whose target date is on or before 2017-12-31.
+- Seed 42 (`RANDOM_SEED`).
+- No `# noqa`, `# nosec`, `# type: ignore[no-any-return]` or `@staticmethod`;
+  mypy strict; names over comments (`CLAUDE.md`).
+- Red, green, refactor, with the given / when / then layout. Each task ends
+  with `uv run poe check` green.
+- **The author runs every notebook cell and approves every commit and push.**
+  "Propose the commit" means: summarize, then wait. Commits that contain the
+  notebook use `SKIP=pre-commit-update,nbstripout`.
+- CatBoost is not installed (spec R11).
+- Optuna runs in the rehearsal only, and produces no registered result
+  (spec R12).
+
+## Review Focus
+
+Cases the spec implies that a first version would likely miss. Each is tested
+in the task named.
+
+1. **A company whose feature is missing in every row** (UNH, UNP: gross margin).
+   In a local linear model the whole column is empty: the fit must still work
+   and forecast (Task 3).
+2. **A revenue arm defined on more rows than the default.** Every arm must train
+   and score on the same rows (Task 1).
+3. **A held-out company at H = 8**, with five features blank that its training
+   rows have: every row still gets a finite forecast (Task 4).
+4. **A sector absent from the training rows**, or a target quarter not seen
+   there: a forecast, not an error (Task 3).
+5. **An interrupted 5-hour run:** it resumes by piece, and never mixes pieces
+   from two commits (Task 9).
+
+## Layout
+
+| File | Holds |
+|---|---|
+| `src/app/services/tabular/dataset.py` | The rows of one task: arm target, naive anchor, shuffled macro |
+| `src/app/services/tabular/features.py` | Feature columns by ablation group |
+| `src/app/services/tabular/learners.py` | `LightGbmLearner`, `RidgeLearner`, `ElasticNetLearner` and their settings |
+| `src/app/services/tabular/grouping.py` | Which companies share a model |
+| `src/app/services/tabular/forecaster.py` | `TabularForecaster`: tuning, fitting, predicting |
+| `src/app/services/tabular/variants.py` | The registered models and R7's variants, by name |
+| `src/app/services/tabular/optuna_learner.py` | The Optuna search that checks LightGBM's grid (spec R12) |
+| `src/app/services/tabular/explanation.py` | SHAP values by feature group and sector |
+| `src/app/services/evaluation/comparison.py` | Adds Holm's correction and the comparison with stored records |
+| `src/app/playground/04_ml_models.ipynb` | The runs and the reports |
+
+`app.injections` does not import `tabular`, so the API never loads LightGBM
+(spec R10). The notebook builds the forecasters, as NB03 does.
+
+## Estimated machine time
+
+**Six evaluations run at once, each LightGBM fit on one thread.** Measured
+2026-12-16 on the author's laptop (6 cores, 12 threads), one tuned LightGBM on
+4,532 rows, times only:
+
+| At once | Threads each | Time per tuned fit | Protocol B's 28,320 fits |
+|---|---|---|---|
+| 1 | 4 | 0.87 s | 6.8 h |
+| **6** | **1** | **0.40 s** | **3.1 h** |
+| 10 | 1 | 0.31 s | 2.4 h |
+| 12 | 1 | 0.27 s | 2.1 h |
+
+Six leaves half of the threads free for other work. One and four threads gave
+identical forecasts. **The GPU is not used:** on these rows LightGBM 4.6.0 took
+1.3 to 1.4 s for 400 trees on the RTX A4000 against 0.4 s on the CPU, and the
+4.7.0 Windows package has no GPU support.
+
+Measured 2026-12-15: a tuned pooled LightGBM takes about 0.6 s per origin, 60
+local ones 12 s. Measured 2026-12-16: an Optuna search of 50 trials takes 6.5
+to 15.8 s per fit on the rehearsal's rows.
+
+The estimates below leave out the harness's own work and any slowdown from heat.
+Checkpoint 1 replaces them.
+
+| Run | Time, six at once |
+|---|---|
+| Optuna check, rehearsal only | under 25 min, its time one at a time on 4 threads (108 fits) |
+| LightGBM, Protocol B | about 3 to 3.5 h |
+| LightGBM variants, Protocol A | about 1 h |
+| Ridge and ElasticNet | not measured with this tuning; Checkpoint 1 times them |
+| A7's repeat | about 1 h for Protocol A again, plus about 40 min for one Protocol B horizon run alone |
+
+---
+
+### Task 1: The rows of one task
+
+**Files:**
+- Create: `src/app/services/tabular/__init__.py`, `src/app/services/tabular/dataset.py`
+- Test: `tests/services/tabular/__init__.py`, `tests/services/tabular/test_dataset.py`
+
+**Interfaces:**
+- Consumes: `BaselineForecaster`, `Baseline.NAIVE`, `ForecastTask`,
+  `TargetTransformer`, `MACRO_COLUMNS`.
+- Produces:
+  - `NAIVE_ANCHOR: Final = "naive_anchor"`
+  - `task_rows(dataset: pd.DataFrame, *, panels: Mapping[str, pd.DataFrame], task: ForecastTask) -> pd.DataFrame`
+  - `with_shuffled_macro(rows: pd.DataFrame, *, seed: int) -> pd.DataFrame`
+
+- [ ] **Step 1: Write the failing tests**, on the `panels` fixture's two
+  companies:
+  - `test_the_anchor_is_naive_s_forecast_in_the_arm`: for `log_diff4` at h = 1,
+    `naive_anchor` equals log revenue at the origin minus log revenue three
+    quarters earlier; for `log_diff1` it is 0.
+  - `test_the_anchor_reads_nothing_after_the_origin`: `LookaheadGuard.check`
+    passes on `task_rows(...)[["naive_anchor"]]` at origins 8, 12 and 15.
+  - `test_every_arm_keeps_the_default_arm_s_rows`: with `log_diff1`,
+    `y.notna()` equals the input's `y.notna()`, and `y` is log revenue at the
+    target minus log revenue at the origin.
+  - `test_the_default_arm_keeps_its_stored_target`: `y` is unchanged, exactly.
+  - `test_the_regime_is_removed`: `seasonality_regime` is not a column.
+  - `test_shuffled_macro_moves_whole_quarters`: every company has the same macro
+    row at a given origin; the set of macro rows is the original one; the order
+    differs; `real_rate` still equals `fed_funds − cpi_yoy`; the same seed gives
+    the same order; no other column changes.
+- [ ] **Step 2: Run** `uv run pytest tests/services/tabular/test_dataset.py`.
+  Create the functions with their signatures and `return dataset` first, so the
+  failures are assertions and not import errors.
+- [ ] **Step 3: Implement.** The anchor is
+  `BaselineForecaster(Baseline.NAIVE, panels=panels, task=task).predict(dataset)["y_hat"]`.
+  The arm's target is `TargetTransformer.make` per panel, set to NaN where the
+  stored `y` is NaN.
+- [ ] **Step 4: Run the tests; expect PASS.**
+- [ ] **Step 5: Propose the commit** `feat(nb04): build the rows of one task`.
+
+### Task 2: Feature columns by group
+
+**Files:**
+- Create: `src/app/services/tabular/features.py`
+- Test: `tests/services/tabular/test_features.py`
+
+**Interfaces:**
+- Consumes: `feature_groups_by_column()`, `NAIVE_ANCHOR`.
+- Produces:
+  - `AblationGroup(StrEnum)`: `OWN_HISTORY`, `MARGINS`, `MACRO`, `REAL_RATE`,
+    `ADDED_MACRO`, `TARGET_QUARTER`, `SECTOR`, `FLAGS`, `NAIVE_ANCHOR`
+  - `ABLATION_COLUMNS: Final[Mapping[AblationGroup, tuple[str, ...]]]`
+  - `model_features(without: AblationGroup | None = None) -> tuple[str, ...]`
+
+- [ ] **Step 1: Write the failing tests:**
+  - `test_the_registered_models_use_every_feature_but_the_regime`: the columns
+    are `feature_groups_by_column()` without `seasonality_regime`, plus
+    `naive_anchor`.
+  - `test_removing_macro_also_removes_the_real_rate`: none of `MACRO_COLUMNS`,
+    nor `real_rate`, remains.
+  - `test_the_added_macro_group_is_the_three_d24_series`:
+    `("yield_spread_10y2y", "mfg_confidence", "sp500_return_lag1")`.
+  - `test_every_feature_belongs_to_a_group`: the union of `ABLATION_COLUMNS`
+    equals `model_features()`.
+- [ ] **Step 2: Run; expect assertion failures.**
+- [ ] **Step 3: Implement**, deriving the columns from
+  `feature_groups_by_column()`.
+- [ ] **Step 4: Run; expect PASS.**
+- [ ] **Step 5: Propose the commit** `feat(nb04): name the feature groups`.
+
+### Task 3: The three learners
+
+**Files:**
+- Create: `src/app/services/tabular/learners.py`
+- Modify: `pyproject.toml` (`uv add lightgbm`), `uv.lock`
+- Test: `tests/services/tabular/test_learners.py`
+
+**Interfaces:**
+- Produces:
+  - `FittedLearner(Protocol)`: `predict(rows: pd.DataFrame) -> np.ndarray` and
+    `converged: bool`, always true except for an ElasticNet that used all its
+    iterations
+  - `Learner(Protocol)`:
+    `trial_forecasts(training: pd.DataFrame, validation: pd.DataFrame) -> pd.DataFrame`
+    (one row per validation row, one column per candidate setting) and
+    `fit(training: pd.DataFrame, setting: Hashable) -> FittedLearner`
+  - `LightGbmSetting(NamedTuple)`: `leaves: int, minimum_leaf: int, trees: int, shrinkage: float`
+  - `LightGbmLearner(features, *, minimum_leaves: tuple[int, ...] = (20,))`
+  - `RidgeLearner(features)`, setting `penalty: float`
+  - `ElasticNetLearner(features)`, setting `ElasticNetSetting(NamedTuple)`:
+    `l1_ratio: float, penalty_share: float`
+
+**Values:**
+
+| Learner | Candidates | Fixed |
+|---|---|---|
+| LightGBM | leaves 7, 31; trees 25, 50, 100, 200, 400; shrinkage 0.25, 0.5, 0.75, 1 | `objective="regression_l1"`, `learning_rate=0.05`, `random_state=RANDOM_SEED`, `deterministic=True`, `force_row_wise=True`, `verbosity=-1`, `n_jobs=1` |
+| Ridge | 15 penalties, `np.logspace(-2, 5, 15)` | — |
+| ElasticNet | l1 ratio 0.1, 0.5, 0.9; 20 penalty shares, `np.logspace(0, -3, 20)`, of the smallest penalty that zeroes every coefficient | `max_iter=10_000` |
+
+- [ ] **Step 1: Add the dependency:** `uv add lightgbm`. Run
+  `uv run poe typecheck`. If LightGBM ships no types, add it to the existing
+  `[[tool.mypy.overrides]]` list.
+- [ ] **Step 2: Write the failing tests:**
+  - `test_lightgbm_learns_a_threshold_a_line_cannot` and
+    `test_ridge_learns_a_linear_effect`, on 400 synthetic rows: each validation
+    MAE is under half of predicting zero.
+  - `test_a_smaller_shrinkage_scales_the_forecast`: at equal trees and leaves,
+    the 0.5 column is exactly half the 1.0 column.
+  - `test_fewer_trees_match_a_shorter_fit`: the 50-tree trial column equals the
+    forecast of a 50-tree fit on the same rows (`approx`).
+  - `test_the_linear_models_fill_with_the_training_median`: changing the rows
+    being forecast does not change the value used to fill them.
+  - `test_a_feature_missing_in_every_row_is_accepted`, for all three learners:
+    finite forecasts (Review Focus 1).
+  - `test_an_unseen_sector_is_forecast`, for all three (Review Focus 4).
+  - `test_a_penalty_share_of_one_keeps_only_the_mean`: ElasticNet's forecast is
+    the training mean.
+  - `test_a_fit_that_runs_out_of_iterations_says_so`: ElasticNet with
+    `max_iter` patched to 1 has `converged` False and a finite forecast.
+- [ ] **Step 3: Run; expect assertion failures** (stubs first, as in Task 1).
+- [ ] **Step 4: Implement.**
+  - LightGBM fits 400 trees once per leaf setting and reads the smaller counts
+    with `predict(num_iteration=...)`. It receives missing values as they are.
+    `sector` stays a pandas category.
+  - The linear learners share one scikit-learn `ColumnTransformer`:
+    `SimpleImputer(strategy="median", keep_empty_features=True)` and
+    `StandardScaler` for numbers;
+    `OneHotEncoder(handle_unknown="ignore")` for `sector` and
+    `target_quarter`. It keeps only the columns in `features`.
+  - ElasticNet's trials use `enet_path`, its final fit `ElasticNet`.
+- [ ] **Step 5: Run; expect PASS.**
+- [ ] **Step 6: Propose the commit** `feat(nb04): add the LightGBM, Ridge and ElasticNet learners`.
+
+### Task 4: The forecaster
+
+**Files:**
+- Create: `src/app/services/tabular/grouping.py`, `src/app/services/tabular/forecaster.py`
+- Test: `tests/services/tabular/test_grouping.py`, `tests/services/tabular/test_forecaster.py`
+
+**Interfaces:**
+- Consumes: `Learner`, `FittedLearner`.
+- Produces:
+  - `Grouping(StrEnum)`: `ALL`, `SECTOR`, `VOLATILITY`, `COMPANY`
+  - `company_groups(training: pd.DataFrame, grouping: Grouping) -> pd.Series`
+    (group label by ticker)
+  - `Choice(NamedTuple)`: `origin: pd.Timestamp, training_rows: int, setting: Hashable, converged: bool`
+  - `TabularForecaster(learner: Learner, *, grouping: Grouping = Grouping.ALL, choices: list[Choice] | None = None)`,
+    a `Forecaster`. `choices` is shared by a run's folds, as NB03 shares `fits`.
+
+**Rules:**
+- Validation rows: those whose `target_date` is among the last four distinct
+  target dates of `train`, whatever the company.
+- One setting per fit, for every group: the lowest mean absolute error over all
+  the groups' validation rows together. A tie goes to the first candidate.
+- After choosing, each group refits on all its training rows.
+- Volatility groups: three equal groups by the rank of each company's standard
+  deviation of `growth_yoy_lag1` over the training rows.
+- A non-finite forecast becomes NaN.
+
+- [ ] **Step 1: Write the failing tests**, with a recording learner where the
+  test is about which rows are used:
+  - `test_the_last_four_target_quarters_validate`: the trial's training rows
+    contain none of them, and the refit contains them all.
+  - `test_the_setting_with_the_lowest_pooled_error_wins`: two groups prefer
+    different settings; the one with the lower joint error is used for both.
+  - `test_each_company_is_forecast_by_its_own_group`.
+  - `test_volatility_groups_read_only_the_training_rows`: adding later rows
+    outside `training` changes no group; six companies give groups of two.
+  - `test_a_non_finite_forecast_is_missing`.
+  - `test_each_fit_records_its_choice`: origin, row count, setting, and whether
+    every group's fit converged.
+  - `test_both_protocols_score_every_row`: through `harness.evaluate` and
+    `harness.evaluate_new_companies` with a real Ridge learner; no row is
+    missing at H = 8 (Review Focus 3).
+  - `test_a_held_out_company_never_reaches_a_learner`: no call to the recording
+    learner contains the ticker being scored (spec A3).
+- [ ] **Step 2: Run; expect assertion failures.**
+- [ ] **Step 3: Implement.** `sector` and `ticker` come from the rows.
+- [ ] **Step 4: Run; expect PASS.**
+- [ ] **Step 5: Propose the commit** `feat(nb04): tune and fit inside the training rows`.
+
+### Task 5: Registered models and variants
+
+**Files:**
+- Create: `src/app/services/tabular/variants.py`
+- Test: `tests/services/tabular/test_variants.py`
+
+**Interfaces:**
+- Consumes: everything above.
+- Produces:
+  - `TabularModel(StrEnum)`: `LIGHTGBM`, `RIDGE`, `ELASTICNET`
+  - `Variant(BaseModel, frozen)`: `model: TabularModel`,
+    `grouping: Grouping = ALL`, `without: AblationGroup | None = None`,
+    `macro_seed: int | None = None`, `arm: TargetArm | None = None`
+    (None is the default arm); property `name: str`; methods
+    `rows(dataset, *, panels, task) -> pd.DataFrame` and
+    `forecaster(choices: list[Choice] | None = None) -> TabularForecaster`
+  - `REGISTERED: Final[tuple[Variant, ...]]`
+  - `explaining_variants(variable: TargetVariable) -> tuple[Variant, ...]`
+
+**Names** (the `model` value in the records): the registered models are
+`lightgbm`, `ridge`, `elasticnet`. A variant adds what it changes:
+`lightgbm_by_sector`, `lightgbm_by_volatility`, `lightgbm_local`,
+`lightgbm_without_macro`, `lightgbm_macro_shuffled_1` to `_5`,
+`lightgbm_log_diff1`.
+
+- [ ] **Step 1: Write the failing tests:**
+  - `test_three_models_are_registered_on_every_feature_and_company`.
+  - `test_the_variants_explain_lightgbm_and_ridge`: per model, 3 groupings, 9
+    ablations and 5 shuffles, plus 2 arms for revenue: 38 variants for revenue,
+    34 for each other target.
+  - `test_each_variant_changes_one_thing`.
+  - `test_names_are_unique_and_never_a_registered_name`.
+  - `test_local_lightgbm_may_use_a_smaller_leaf`: its candidates include a
+    minimum leaf of 5 beside 20; no other variant's do.
+- [ ] **Step 2: Run; expect assertion failures.**
+- [ ] **Step 3: Implement.**
+- [ ] **Step 4: Run; expect PASS.**
+- [ ] **Step 5: Propose the commit** `feat(nb04): register the models and their variants`.
+
+### Task 6: The registered tests and ETS
+
+**Files:**
+- Modify: `src/app/services/evaluation/comparison.py`, `src/app/services/evaluation/__init__.py`
+- Test: `tests/services/evaluation/test_comparison.py`
+
+**Interfaces:**
+- Produces:
+  - `holm_verdicts(comparisons: Mapping[TargetVariable, ErrorComparison]) -> pd.DataFrame`:
+    indexed by target, with `mae`, `against_mae`, `p_one_sided`, `p_holm` and
+    `beats` (lower MAE and `p_holm` < 0.05)
+  - `compare_with_records(evaluation: Evaluation, records: pd.DataFrame) -> ErrorComparison`:
+    against one stored model's Protocol A records for the same task
+
+- [ ] **Step 1: Write the failing tests:**
+  - `test_holm_s_correction_matches_the_hand_worked_values`: p of 0.01, 0.02,
+    0.03 and 0.04 become 0.04, 0.06, 0.06 and 0.06, so only the first beats.
+  - `test_a_lower_p_with_a_higher_error_does_not_beat`.
+  - `test_a_comparison_with_records_equals_one_with_their_evaluation`: the
+    records of an evaluation give the same `ErrorComparison` as
+    `compare_errors` with that evaluation.
+  - `test_records_of_another_horizon_are_refused`: `EvaluationError`.
+- [ ] **Step 2: Run; expect assertion failures.**
+- [ ] **Step 3: Implement** with `statsmodels.stats.multitest.multipletests(method="holm")`.
+  Records repeat each forecast once per interval level: keep one level.
+- [ ] **Step 4: Run; expect PASS.**
+- [ ] **Step 5: Propose the commit** `feat(evaluation): correct registered tests and compare with stored records`.
+
+### Task 7: SHAP values, and the image still starts
+
+**Files:**
+- Create: `src/app/services/tabular/explanation.py`
+- Test: `tests/services/tabular/test_explanation.py`, `tests/api/test_app_imports.py`
+
+**Interfaces:**
+- Produces:
+  - `contributions_by_sector(model: LGBMRegressor, rows: pd.DataFrame, features: Sequence[str]) -> pd.DataFrame`:
+    mean absolute contribution, one row per sector, one column per feature
+
+- [ ] **Step 1: Write the failing tests:**
+  - `test_contributions_and_the_base_value_sum_to_the_forecast`.
+  - `test_a_feature_the_model_ignores_contributes_nothing`.
+  - `test_the_api_starts_without_lightgbm`: in a subprocess,
+    `sys.modules["lightgbm"] = None`, then importing `app.api.app` succeeds. It
+    passes at once; prove it by importing `lightgbm` at the top of
+    `app/services/__init__.py`, watching it fail, and reverting.
+- [ ] **Step 2: Run; expect assertion failures for the first two.**
+- [ ] **Step 3: Implement** with LightGBM's own `predict(pred_contrib=True)`
+  (TreeSHAP). The `shap` package is not added.
+- [ ] **Step 4: Run; expect PASS.**
+- [ ] **Step 5: Build and start the image** (spec A9), with Docker Desktop
+  running: `uv run poe docker-build`, then `uv run poe docker-run`, then
+  `curl http://localhost:8000/health`. Expected: HTTP 200. Also run
+  `docker run --rm app python -c "import lightgbm"` and record the result here:
+  if it fails on `libgomp.so.1`, NB09 must install it before serving LightGBM.
+- [ ] **Step 6: Propose the commit** `feat(nb04): explain LightGBM by sector`.
+
+### Task 8: The Optuna check's learner
+
+**Files:**
+- Create: `src/app/services/tabular/optuna_learner.py`
+- Modify: `pyproject.toml` (`uv add --group dev optuna`), `uv.lock`
+- Test: `tests/services/tabular/test_optuna_learner.py`
+
+The `dev` group reaches the tests and CI, and not the production image.
+
+**Interfaces:**
+- Consumes: the `Learner` protocol, so `TabularForecaster` needs no change.
+- Produces:
+  - `OptunaSetting(NamedTuple)`: `leaves: int, learning_rate: float, minimum_leaf: int, feature_share: float, row_share: float, l1: float, l2: float, trees: int, shrinkage: float`
+  - `OptunaLightGbmLearner(features, *, trials: int = 50)`, a
+    `Learner`. `tabular/__init__.py` does not re-export it, so importing
+    `app.services.tabular` never needs Optuna.
+
+**Values:**
+
+| Setting | Search range |
+|---|---|
+| leaves | 4 to 63, log scale |
+| learning rate | 0.01 to 0.2, log scale |
+| minimum leaf | 5 to 100, log scale |
+| feature share, row share | 0.5 to 1 (rows resampled at every tree) |
+| L1 and L2 penalties | 0.001 to 10, log scale |
+| trees, shrinkage | the grid's values, all read from each trial's one 400-tree fit |
+
+Everything else is fixed as in Task 3. Sampler: `TPESampler(seed=RANDOM_SEED)`,
+trials one after another.
+
+- [ ] **Step 1: Add the dependency.** Run `uv run poe typecheck`; treat a missing
+  type package as in Task 3, step 1.
+- [ ] **Step 2: Write the failing tests**, with 3 trials on Task 3's synthetic
+  rows:
+  - `test_every_trial_offers_every_tree_count_and_shrinkage`: 60 distinct
+    settings, one column each.
+  - `test_the_search_is_repeatable`: two calls give identical columns and
+    forecasts.
+  - `test_a_trial_matches_a_fit_of_its_setting`: a trial's column equals the
+    forecast of `fit(training, setting)` on the same rows (`approx`).
+  - `test_the_tabular_package_does_not_need_optuna`: in a subprocess,
+    `sys.modules["optuna"] = None`, then importing `app.services.tabular`
+    succeeds. It passes at once; prove it as in Task 7, step 1.
+- [ ] **Step 3: Run; expect assertion failures** for the first three.
+- [ ] **Step 4: Implement.** A trial's objective is its lowest validation MAE over
+  the 20 tree and shrinkage pairs.
+- [ ] **Step 5: Run; expect PASS.**
+- [ ] **Step 6: Propose the commit** `feat(nb04): add the Optuna search that checks the grid`.
+
+### Task 9: The notebook
+
+**Files:**
+- Modify: `src/app/playground/04_ml_models.ipynb` (today four `TODO` sections)
+
+Follow `03_statistical_models.ipynb`: frozen inputs, the provenance cell that
+refuses edited modules, `SweepStore` pieces, records, W&B. Section by section:
+
+0. **Frozen inputs**, as NB03.
+1. **Rehearsal on quarters up to 2017.** `REHEARSAL = True` keeps only dataset
+   rows with `target_date <= 2017-12-31`, with 8 origins and a 4-origin
+   calibration window. The harness's own 16 and 12 would reach back to 2009,
+   where a company has one or two rows to train on. Everything below then runs
+   without touching a calibration or test row, and stops before section 5.
+   **The Optuna check** (spec R12) is one cell here, skipped when `REHEARSAL` is
+   False: the registered LightGBM against the same forecaster with
+   `OptunaLightGbmLearner`, four targets, h = 1 and h = 4, stored as a piece. It
+   shows `holm_verdicts` for h = 1, both MAEs for h = 4, the settings each one
+   chose per origin, and the verdict "grid holds" or "grid too small" (A11).
+2. **The runs, six at once.** `PARALLEL_EVALUATIONS = 6`, used by
+   `joblib.Parallel`; a smaller or larger number changes the time and not the
+   results. Each worker evaluates one piece, saves it through `SweepStore` and
+   returns it. A worker is another process, so the `Choice` list comes back in
+   the piece: a list shared with the notebook would stay empty. One piece per
+   variant, target, horizon and protocol, under
+   `data/sweeps/nb04/<rehearsal|full>-<commit>/run<n>/` (Review Focus 5). The
+   registered models use both protocols; the variants use `harness.evaluate`
+   only. Registered models run first. A piece holds its evaluations, its
+   `Choice` list and its run time. The timing table follows, with the elapsed
+   time beside the sum of the pieces.
+3. **A7:** a second run of Protocol A for every variant, six at once, and of
+   revenue h = 1 under Protocol B for the registered models, compared with
+   `assert_frame_equal(check_exact=True)`. The Protocol B repeat runs alone in
+   the notebook's process, so it also shows that running in parallel changes
+   nothing.
+4. **Reports**, one cell each:
+   - T1 and T2 with `holm_verdicts` (A4).
+   - The registered models against the baseline to beat and against ETS
+     (run `run-d1f95425707e453584aaae0c96ce01d0`), per target and horizon, and
+     by sector.
+   - Every variant's MAE beside its registered model, with p-values marked
+     descriptive. The five shuffles appear one by one and as their mean.
+   - λ chosen per origin against the training rows, one figure per target.
+   - Protocol B: `minimum_viable_history`, and the mean interval width from
+     H = 8 to all.
+   - Technology revenue at h = 1: coverage per origin from 2024-Q1, beside
+     seasonal naive's.
+   - SHAP by feature group and sector; S&P 500 by sector.
+   - Forecasts more than 10 times a company's range from its last reported
+     value, and ElasticNet fits that did not converge.
+   - R11's first condition: LightGBM against Ridge and against ElasticNet, and
+     "met" or "not met" (A10).
+5. **Records, W&B and the trained models.** Append every record under one run
+   ID; check that the fingerprint of all earlier records is unchanged (A8); log
+   one W&B run per target and protocol, `nb04-tabular-{variable}-{A|B}`; save
+   each registered model's final fit under `models/trained/nb04/`.
+
+- [ ] **Step 1: Write the cells** while the author does not have the notebook
+  open. Keep existing outputs, if any.
+- [ ] **Step 2: Run** `uv run poe check`; expect exit 0.
+- [ ] **Step 3: Propose the commit** `feat(nb04): add the runs and reports`.
+
+### Checkpoint 1 — the author runs the rehearsal
+
+- [ ] Run sections 0 to 4 with `REHEARSAL = True`, revenue and operating income
+  only, except the Optuna check, which uses the four targets. It scores origins
+  from 2015 to 2017.
+- [ ] Check: no missing prediction; UNH and UNP are forecast; A7's comparison is
+  exact; the timing table gives the full run's estimate.
+- [ ] Record the times here. If the full run exceeds two nights, stop and decide
+  together; do not cut variants silently.
+- [ ] Record the Optuna check's verdict here and in the spec (A11). If the grid is
+  too small, widen it once as R12 states: propose the values, change Task 3's
+  grid test first, rerun the check's LightGBM piece, and amend the spec.
+- [ ] **Last moment to change the design.** After Checkpoint 2 any change would
+  be chosen on the test rows.
+
+### Task 10: Close the documents before scoring
+
+**Files:**
+- Modify: `docs/specs/nb02-evaluation-harness.md` (R3, R8),
+  `docs/specs/pre-listing-and-training-rows.md` (R5),
+  `docs/CFO_COPILOT_MASTER_PLAN.md` (D8, D26, NB04),
+  `docs/notes/validation-set-rationale.md`
+
+- [ ] **Step 1: Write the amendments**, dated, each pointing to the NB04 spec:
+  - NB02 R3: `seasonality_regime` is used in neither protocol from NB04 on.
+  - NB02 R8: Protocol A's scale window stays the full history.
+  - Training rows R5: pooled models keep rows with missing features.
+  - Master plan: native and bootstrap intervals wait for NB08; CatBoost follows
+    the NB04 spec, R11.
+  - Validation note: Ridge and ElasticNet choose a penalty, so they tune like
+    LightGBM; the paragraph for `main.tex` is corrected.
+- [ ] **Step 2: Propose the commit** `docs(nb04): close the questions left to NB04`.
+  It comes before Checkpoint 2, so the history shows the rules preceded the
+  scores.
+
+### Checkpoint 2 — the author runs the full run
+
+- [ ] Restart the kernel, set `REHEARSAL = False`, run sections 0 to 4.
+- [ ] Check A1, A2, A4, A5, A6, A7 and A10, and report the results together.
+- [ ] With the author's explicit approval, run section 5: it writes the results
+  store and publishes to W&B.
+
+### Task 11: Results
+
+**Files:**
+- Create: `docs/notes/nb04-results-and-model-comparison.md`
+- Modify: the NB04 spec (results of T1, T2 and R11's first condition), this
+  plan (status), `docs/plans/thesis-update.md` (a dated round)
+
+- [ ] **Step 1: Write the note** in the NB03 note's order: exit criterion,
+  comparisons, pros and cons, what can and cannot be claimed.
+- [ ] **Step 2: Report R11.**
+  - Not met: CatBoost stays optional; add the sentence for the thesis.
+  - Met: propose a separate plan for R11's second condition. It is not started
+    here.
+- [ ] **Step 3: Propose the commit** `docs(nb04): record the results`.
+- [ ] **Step 4: Thesis** (`cfo-copilot-thesis`), in its own round and with the
+  author's approval: the paragraph "Sin conjunto de validación", and NB04's
+  method and results, the Optuna check included.
+- [ ] **Step 5: Propose the pull request.** Merge with a merge commit, so the
+  commit the records cite stays in `master`.
+
+## Spec coverage
+
+| Spec | Task |
+|---|---|
+| R1, R2 | 4, 5 |
+| R3 | 1, 2 |
+| R4 | 3, 4 |
+| R5 | 3, 4 |
+| R6 | 6, 9 |
+| R7 | 1, 2, 4, 5 |
+| R8 | 6, 7, 9 |
+| R9 | 9, Checkpoint 2 |
+| R10 | 7 |
+| R11 | 9, 11 |
+| R12 | 8, 9, Checkpoint 1 |

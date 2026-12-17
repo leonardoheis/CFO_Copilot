@@ -1,0 +1,342 @@
+# NB04 — Regularized linear regression and LightGBM
+
+Status: accepted 2026-12-15, with every default confirmed. Amended 2026-12-16:
+the Optuna check (R12). Plan:
+[`docs/plans/nb04-ml-models.md`](../plans/nb04-ml-models.md).
+
+## Problem
+
+The thesis commits to a linear regression and LightGBM trained on all the
+companies at once (decision D26). NB04 scores them through the frozen NB02
+harness, on the four targets and both protocols. It answers three questions
+that NB03 left open:
+
+1. **Pooling.** Does one model for 60 companies forecast better than one
+   model per company? Does it matter which companies are pooled (D21)?
+2. **Macro.** NB03 found no gain from three macro regressors in per-company
+   models. Does a pooled model, which can learn a different sensitivity per
+   sector, gain from the ten?
+3. **One year ahead.** At h = 4 no statistical model beat seasonal naive. Does
+   a direct model, fitted for that horizon, do it?
+
+Exit criterion (master plan, NB04): **pooled LightGBM compared with local
+LightGBM, and the macro group's contribution re-measured at 60 companies.**
+A negative answer, with its evidence, also meets it.
+
+## Facts
+
+Measured 2026-12-15 on the frozen data (`thesis_2026-10-30`), with LightGBM
+in a throwaway environment. Errors were computed only for origins whose target
+is on or before 2017-12-31: the last 12 such origins per horizon, at h = 1, 2
+and 4. That is before the first calibration origin of any horizon, so **no
+calibration or test error informed this spec**. The models in these
+measurements used one fixed LightGBM configuration, or a ridge penalty chosen
+on the last four training quarters.
+
+- **Two companies never have a gross margin.** UNH and UNP lack it in every
+  quarter. The rule "train only on rows with every feature present"
+  (`pre-listing-and-training-rows.md`, R5) would therefore drop both from
+  every fit, and a model that needs complete rows could not forecast them.
+  They are 32 of the 953 to 958 test rows of each target and horizon.
+- **The same rule discards recent-history rows.** Revenue, h = 1, training
+  rows:
+
+  | Origin | Target known | Every feature present |
+  |---|---|---|
+  | First calibration origin (2019-Q2) | 2,856 | 2,340 |
+  | Last test origin (2026-Q1) | 4,472 | 3,901 |
+
+  On the pre-2018 origins, LightGBM's MAE differs by 2 % or less between the
+  two sets, in either direction.
+- **Every H = 8 row is incomplete.** Protocol B blanks lags 5 and 8 and the
+  8-quarter statistics there (NB02 R3).
+- **The features cannot express the naive forecast.** They hold year-over-year
+  growth, so last quarter's level relative to the target's year-earlier
+  quarter cannot be derived from them. Yet naive is the baseline to beat for
+  operating income and EBITDA at h = 1. Adding naive's own forecast, expressed
+  as the target, changes the MAE as follows:
+
+  | Target | h | LightGBM | with it | Better origins | Ridge | with it | Better origins |
+  |---|---|---|---|---|---|---|---|
+  | Revenue | 1 | 0.0485 | 0.0467 | 8 of 12 | 0.0495 | 0.0491 | 10 |
+  | Revenue | 2 | 0.0686 | 0.0693 | 7 | 0.0709 | 0.0706 | 9 |
+  | Operating income | 1 | 0.0101 | 0.0092 | 10 | 0.0126 | 0.0119 | 10 |
+  | Operating income | 2 | 0.0117 | 0.0110 | 9 | 0.0130 | 0.0125 | 10 |
+  | EBITDA | 1 | 0.0103 | 0.0094 | 9 | 0.0125 | 0.0118 | 10 |
+  | EBITDA | 2 | 0.0118 | 0.0110 | 10 | 0.0132 | 0.0124 | 10 |
+  | Free cash flow | 1 | 0.0149 | 0.0143 | 10 | 0.0155 | 0.0152 | 9 |
+  | Free cash flow | 2 | 0.0159 | 0.0155 | 9 | 0.0163 | 0.0158 | 10 |
+
+  At h = 4 it adds nothing: naive and seasonal naive are then the same
+  forecast.
+- **Absolute-error training suits these targets.** LightGBM trained on
+  absolute error has a lower MAE than on squared error in all 12 cells
+  measured (4 targets × 3 horizons), for example 0.0101 against 0.0110 for
+  operating income at h = 1.
+- **Ridge is at risk one year ahead.** At h = 4 it was worse than predicting
+  zero on all four targets (operating income 0.0146 against 0.0130).
+- **ElasticNet converges.** None of 192 fits (16 target–horizon pairs × 12
+  origins) warned.
+- **Workload.** Each model needs 472 fits under Protocol A and 28,320 under
+  Protocol B (60 companies held out).
+
+  | Fit, about 4,500 rows | Time |
+  |---|---|
+  | Ridge or ElasticNet, penalty chosen by validation | about 40 ms |
+  | LightGBM, one configuration, 100 to 300 trees | 60 to 150 ms |
+  | LightGBM, tuned as R5 states | 0.6 to 0.8 s |
+
+  So a tuned LightGBM takes about 5.5 h for Protocol B and 6 minutes for
+  Protocol A. A 50-resample bootstrap takes at least 23 h under Protocol B.
+- **An Optuna search at every fit is not affordable in the full run.** Measured
+  2026-12-16, times only, no error was read: 50 trials take 10.4 s on 4,472
+  rows, so about 80 h for Protocol B. On the pre-2018 rows they take 6.5 to
+  15.8 s per fit, against about 0.5 s for R5's grid. The same seed gives the
+  same choice twice.
+- **The bars to beat** (published NB02 and NB03 records, Protocol A, MAE):
+
+  | Target | Baseline to beat, h = 1 | ETS, h = 1 | Baseline to beat, h = 4 | ETS, h = 4 |
+  |---|---|---|---|---|
+  | Revenue | 0.0574 | 0.0495 | 0.0906 | 0.0881 |
+  | Operating income | 0.0150 | 0.0121 | 0.0170 | 0.0166 |
+  | EBITDA | 0.0150 | 0.0123 | 0.0171 | 0.0168 |
+  | Free cash flow | 0.0200 | 0.0176 | 0.0209 | 0.0207 |
+
+- **The stored records hold the 16 reported origins only**, not the earlier
+  ones that calibrate the intervals. Changing how Protocol A scales its
+  intervals would mean refitting every NB02 and NB03 model.
+- **The production image installs no system packages** (`Dockerfile`), and
+  LightGBM depends on the OpenMP runtime. NB03's provenance code already
+  stopped the app from starting without git, in a way CI could not see.
+
+## Requirements
+
+### R1 — Through the frozen harness
+
+Every model is scored by the harness at `nb02-v1.3.0`, unchanged. A model
+supplies one point forecast per test row. Each horizon has its own fit (D5).
+
+### R2 — The registered models
+
+| Model | Specification |
+|---|---|
+| LightGBM | Pooled, trained on absolute error, tuned by R5 |
+| Ridge | Pooled, standardized features, penalty chosen by R5 |
+| ElasticNet | As Ridge, plus the mix of both penalties chosen by R5 |
+
+- They use every feature of R3 and each target's default arm: the
+  seasonal-naive residual for revenue, the revenue-scaled year-over-year
+  change for the rest.
+- They run under both protocols. Their results are NB04's results, whatever
+  R7's variants show.
+
+### R3 — Features
+
+- **NB01's feature groups**, with two changes:
+  - **`seasonality_regime` is not used, in either protocol.** It is computed
+    from each company's full history, test quarters included. NB02 R3 already
+    removes it from Protocol B and left Protocol A to this spec.
+  - **The naive anchor is added:** naive's forecast expressed as the target
+    of the arm in use. It reads only the origin and the target's year-earlier
+    quarter, so it exists at every H.
+- The company's ticker is not a feature: a new company has none to learn from.
+- The frozen feature files are not rewritten. The anchor is derived from the
+  frozen panels and passes NB01's look-ahead check.
+
+### R4 — Training rows and missing features
+
+- A model trains on every row with a known target, including rows with missing
+  features. This amends `pre-listing-and-training-rows.md` R5.
+- LightGBM receives missing values as they are. The linear models receive the
+  median of the training rows at that origin, never a value computed from
+  later rows or from the row being forecast.
+- Every test row gets a forecast (NB02 R4). A non-finite forecast is a missing
+  prediction. Forecasts are never clipped. A linear fit that stops before
+  converging keeps its forecast and is counted in the report.
+
+### R5 — Tuning inside the training rows
+
+- At each origin, the last four training quarters, cut on the target date, are
+  the validation rows. The model picks its settings on them, then refits on
+  all the training rows (`docs/notes/validation-set-rationale.md`).
+- Settings are chosen by the validation rows' error and nothing else:
+  - **LightGBM:** the number of trees, 7 or 31 leaves, and the shrinkage
+    λ ∈ {0.25, 0.5, 0.75, 1} that multiplies its forecast. With λ < 1 the
+    forecast moves toward the arm's own anchor: seasonal naive with growth for
+    revenue, seasonal naive for the rest.
+  - **Ridge and ElasticNet:** the penalty. Random or leave-one-row-out
+    validation is not used: companies in one quarter share its shocks.
+- Under Protocol B the held-out company takes no part in the choice.
+- Every model picks by the mean absolute error, the metric it is scored on.
+- The chosen settings are kept per origin. λ is reported against the number of
+  training rows (the master plan's figure).
+- LightGBM's settings come from a small fixed grid. R12 checks, before any test
+  row is scored, that the grid is not too small.
+
+### R6 — The two registered tests
+
+On LightGBM, Protocol A, h = 1, each of the four targets:
+
+- **T1, pooling:** pooled against local.
+- **T2, macro:** with the macro groups (X and XD) against without them.
+
+Each is a one-sided HLN-corrected Diebold–Mariano test (NB02 R9), with Holm's
+correction over its four targets, at 5 %. Every other comparison is
+descriptive: its p-value is shown and it supports no claim alone.
+
+### R7 — Variants that explain the result
+
+Protocol A only, LightGBM and Ridge, all horizons. Each changes one thing from
+the registered model and is tuned the same way.
+
+- **Pooling (D21):** all 60 companies; within sector; within three equal
+  groups by the volatility of the target's growth, computed from the training
+  rows at each origin; one model per company.
+  - The groups of a variant share one configuration per origin, chosen on all
+    60 companies' validation rows. Otherwise a company's own four validation
+    rows would tune its model, and T1 would measure bad tuning, not pooling.
+  - Local LightGBM may also use a smaller minimum leaf, since it has 27 to 75
+    rows. This can only favour the local model.
+- **Feature groups:** the model without each of: own history (L and R), margins
+  (M), macro (X and XD), the real rate (XD), D24's three added macro series,
+  the target quarter (C), sector, the flags (F) and the naive anchor.
+- **Macro placebo:** the real macro quarters in a random order, the same order
+  for every company, over five seeds. Macro has one value per quarter, so it
+  can act as a date label. If the true order is no better than the shuffled
+  one, the gain is the label, not the economy.
+- **Revenue arms:** `log_diff1` and `log_diff4` beside the default. At h = 4,
+  `log_diff4` is anchored on seasonal naive, the baseline to beat there. Both
+  use only the rows where the default arm's target is known: they are defined
+  on 66 to 240 more rows, and a different row set would not compare.
+
+No variant replaces a registered model in this notebook: choosing one by its
+test error would select on the test data. Whether clustered pooling is adopted
+(the master plan's fallback rule) is decided in NB08, with the Model
+Confidence Set.
+
+### R8 — Reports
+
+- Each registered model against the baseline to beat **and against ETS**,
+  NB03's best model, per target and horizon, pooled and by sector.
+- Protocol B: NB03 R7's minimum viable H; and whether the intervals narrow
+  from H = 8 to the full history (NB02 A6 leaves this check to NB04).
+- Technology revenue in 2025–2026: whether a model with growth features covers
+  the quarters seasonal naive missed (NB02 R8).
+- LightGBM's SHAP values by feature group and sector, from the final fit.
+  They describe the model, not cause and effect. S&P 500 sensitivity is
+  compared between cyclical and defensive sectors (D24).
+- Forecasts far outside a company's past range are listed with their share of
+  the cell's error, as NB03 did for its failed fits.
+
+### R9 — Records, tracking, reproducibility
+
+- Records go to the NB02 results store under one run ID, with NB03's W&B
+  layout. Variants are recorded under their own model names.
+- Each registered model's final fit, at the last reported quarter, is saved
+  with the master plan's artifact name.
+- With the same seed, two runs on the same machine give identical records.
+
+### R10 — The deployed app still starts
+
+Adding LightGBM does not stop the API from starting in the production image.
+
+### R11 — CatBoost stays optional until it earns its place
+
+CatBoost is not installed, run or reported in NB04. First the three registered
+models show how far they go. It becomes a fourth registered model only if both
+hold, in this order:
+
+1. **Need.** Boosted trees are what helps: in the registered results, Protocol
+   A at h = 1, LightGBM has a lower MAE than both linear models, with a
+   one-sided p below 0.05, on at least one target. If a linear model does as
+   well, another tree model answers nothing.
+2. **Demonstration, on quarters that score nothing at h = 1.** With the same
+   features, training rows and number of candidate settings, over the 12
+   calibration origins of h = 1 (2019-Q2 to 2022-Q1), CatBoost has a lower MAE
+   than LightGBM on at least three of the four targets, and significantly so
+   on at least one (one-sided, Holm's correction over the four).
+
+If both hold, this spec is amended **before** any CatBoost test error is
+computed. CatBoost then runs in full and is reported whatever its result. If
+either fails, it stays optional and the thesis says why, without claiming it
+is worse: it was not tested on the test rows. Testing it first on the test rows
+and keeping it if it won would select on the test data.
+
+### R12 — LightGBM's grid is checked once against Optuna
+
+R5's grid holds the learning rate, the minimum leaf, the row and feature
+sampling and the L1 and L2 penalties at one value each. This check asks whether
+that costs accuracy.
+
+- **Data:** only rows whose target is on or before 2017-12-31, in the rehearsal,
+  before any calibration or test error is computed. Pooled LightGBM, Protocol A,
+  the four targets, h = 1 and h = 4.
+- **Comparison:** the grid against a 50-trial Optuna search at every origin.
+  Both use the same features, training rows and validation rows, and both choose
+  by mean absolute error. Optuna also searches the settings the grid fixes.
+- **Rule, on h = 1:** the grid is too small if Optuna has a lower MAE on at least
+  three of the four targets, and significantly so on at least one (one-sided,
+  Holm's correction over the four, 5 %). h = 4 is reported and decides nothing.
+- **If the grid holds,** it is kept, and the thesis cites this check.
+- **If it is too small,** it is widened once, with the values Optuna chose most
+  often. The wider grid replaces the first only if it has a lower MAE than the
+  first on at least three of the four targets, on the same rows. This spec is
+  amended before the full run.
+- **Optuna itself never produces a registered result.** The registered models and
+  their variants use a grid in both cases.
+- Ridge and ElasticNet are not part of the check: the grid already covers their
+  one and two settings.
+
+The rehearsal scores 8 origins, so the test detects only a large difference. A
+grid that holds means "no clear loss was found", not "the grid is optimal".
+
+## Acceptance
+
+| # | Check |
+|---|---|
+| A1 | The three registered models have records for both protocols, four targets, h = 1 to 4 and every H, with no missing prediction |
+| A2 | UNH and UNP have training rows and forecasts in every model |
+| A3 | The look-ahead checks pass with the naive anchor, and fail for a tuning step that sees a row past the origin or the held-out company |
+| A4 | T1 and T2 are reported for the four targets with Holm's correction, and a stated verdict each |
+| A5 | Every R7 variant is reported, whatever its result |
+| A6 | R8's reports exist, ETS comparison included |
+| A7 | Two runs are identical: all of Protocol A, and revenue h = 1 under Protocol B |
+| A8 | The NB02 and NB03 records are unchanged |
+| A9 | The production image builds and `GET /health` answers in it |
+| A10 | R11's first condition is reported as met or not met |
+| A11 | R12's check is reported for the four targets, with its verdict, and is dated before the first test error |
+
+## Out of scope
+
+- Running CatBoost (R11 states what would bring it in).
+- The Model Confidence Set and the choice of a final model (NB08).
+- Quantile regression and bootstrap intervals (decision 1 below).
+- Own-history features of the other lines (growth of opex, EBITDA
+  and free cash flow as inputs), listed in the master plan's group M but never
+  built.
+
+## Decisions
+
+Decisions 1 to 7 confirmed 2026-12-15, each at its default. Decision 8 added
+2026-12-16 at the author's request.
+
+| # | Decision | Why | Alternative not taken |
+|---|---|---|---|
+| 1 | **Conformal intervals only.** LightGBM's quantile regression and the 50-resample bootstrap wait for NB08, and only for the models still in contention | NB03 did the same, so every model is judged by one rule. The bootstrap costs at least 23 h under Protocol B, and the results store has no field for a second interval. **Departs from D8 and the master plan's NB04 text** | Bootstrap under Protocol A only: about 40 minutes or more, plus a store and harness change (a new harness version) |
+| 2 | **Protocol A's interval scale stays the full history.** Closes NB02 R8's open question | The case for a shorter window came from test results, and a change would refit every NB02 and NB03 model | A 20-quarter window, chosen on pre-test origins, with all earlier models rerun |
+| 3 | **The naive anchor is added** to the features | Pre-2018 evidence above | Keep NB01's features exactly; the models then cannot reproduce the baseline to beat on two targets |
+| 4 | **`seasonality_regime` is dropped** | It sees the test quarters | Recompute it at every origin |
+| 5 | **Two registered tests with Holm's correction** | NB03 ran 90 tests per target and horizon, with one planned | No correction, as in NB03 R8 |
+| 6 | **Variants under Protocol A only** | About 20 variants at 5.5 h each would take days under Protocol B | Add the macro variant to Protocol B: 5.5 h |
+| 7 | **CatBoost is left out, with a fixed rule for adding it** (R11) | The three registered models are judged first. A fourth model needs evidence that does not come from the test rows | Run it now under Protocol A as a robustness check |
+| 8 | **A fixed grid, checked once against Optuna on pre-2018 rows** (R12) | Four validation quarters are little evidence, so a long search can pick a setting by luck; and it would take about 80 h under Protocol B | Optuna at every fit of the full run |
+
+## Documents this changes
+
+- `nb02-evaluation-harness.md`: the two questions left to NB04 (R3, R8) are
+  closed.
+- `pre-listing-and-training-rows.md`, R5: amended by R4.
+- `CFO_COPILOT_MASTER_PLAN.md`, NB04 and D8: decision 1.
+- `docs/notes/validation-set-rationale.md` and the thesis's paragraph "Sin
+  conjunto de validación": both say linear regression has nothing to tune.
+  Ridge and ElasticNet choose a penalty, so they belong with LightGBM.
