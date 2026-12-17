@@ -167,7 +167,7 @@ Checkpoint 1 replaces them.
   - `ABLATION_COLUMNS: Final[Mapping[AblationGroup, tuple[str, ...]]]`
   - `model_features(without: AblationGroup | None = None) -> tuple[str, ...]`
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - `test_the_registered_models_use_every_feature_but_the_regime`: the columns
     are `feature_groups_by_column()` without `seasonality_regime`, plus
     `naive_anchor`.
@@ -177,11 +177,12 @@ Checkpoint 1 replaces them.
     `("yield_spread_10y2y", "mfg_confidence", "sp500_return_lag1")`.
   - `test_every_feature_belongs_to_a_group`: the union of `ABLATION_COLUMNS`
     equals `model_features()`.
-- [ ] **Step 2: Run; expect assertion failures.**
-- [ ] **Step 3: Implement**, deriving the columns from
+  - `test_removing_a_group_removes_its_columns_and_nothing_else`, for every group.
+- [x] **Step 2: Run; expect assertion failures.**
+- [x] **Step 3: Implement**, deriving the columns from
   `feature_groups_by_column()`.
-- [ ] **Step 4: Run; expect PASS.**
-- [ ] **Step 5: Propose the commit** `feat(nb04): name the feature groups`.
+- [x] **Step 4: Run; expect PASS.**
+- [x] **Step 5: Propose the commit** `feat(nb04): name the feature groups`.
 
 ### Task 3: The three learners
 
