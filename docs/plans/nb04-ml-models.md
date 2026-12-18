@@ -15,7 +15,8 @@ orchestrates, as NB03's does.
 (development only), the NB02 harness at `nb02-v1.3.0`.
 
 **Spec:** [`docs/specs/nb04-ml-models.md`](../specs/nb04-ml-models.md),
-accepted 2026-12-15, amended 2026-12-16 with the Optuna check (R12).
+accepted 2026-12-15, amended 2026-12-16 with the Optuna check (R12) and
+2026-12-18 with the values file (R13).
 
 **Status:** in progress.
 
@@ -37,6 +38,8 @@ accepted 2026-12-15, amended 2026-12-16 with the Optuna check (R12).
 - CatBoost is not installed (spec R11).
 - Optuna runs in the rehearsal only, and produces no registered result
   (spec R12).
+- Every tuned or hand-fixed value comes from `config/models.yaml`, and matches
+  spec R13's table (spec R13).
 
 ## Review Focus
 
@@ -61,6 +64,8 @@ in the task named.
 |---|---|
 | `src/app/services/tabular/dataset.py` | The rows of one task: arm target, naive anchor, shuffled macro |
 | `src/app/services/tabular/features.py` | Feature columns by ablation group |
+| `config/models.yaml` | Each model's grid and fixed values (spec R13) |
+| `src/app/services/tabular/config.py` | Loads and checks `config/models.yaml` |
 | `src/app/services/tabular/learners.py` | `LightGbmLearner`, `RidgeLearner`, `ElasticNetLearner` and their settings |
 | `src/app/services/tabular/grouping.py` | Which companies share a model |
 | `src/app/services/tabular/forecaster.py` | `TabularForecaster`: tuning, fitting, predicting |
@@ -187,44 +192,59 @@ Checkpoint 1 replaces them.
 ### Task 3: The three learners
 
 **Files:**
-- Create: `src/app/services/tabular/learners.py`
-- Modify: `pyproject.toml` (`uv add lightgbm`), `uv.lock`
-- Test: `tests/services/tabular/test_learners.py`
+- Create: `src/app/services/tabular/learners.py`,
+  `src/app/services/tabular/config.py`, `config/models.yaml`
+- Modify: `pyproject.toml` (`uv add lightgbm`), `uv.lock`,
+  `.pre-commit-config.yaml` (the linters' own environments),
+  `src/app/settings.py` (`MODELS_CONFIG_PATH`), `src/app/data/provenance.py`
+- Test: `tests/services/tabular/test_learners.py`,
+  `tests/services/tabular/test_config.py`, `tests/data/test_provenance.py`
 
 **Interfaces:**
 - Produces:
   - `FittedLearner(Protocol)`: `predict(rows: pd.DataFrame) -> np.ndarray` and
     `converged: bool`, always true except for an ElasticNet that used all its
     iterations
-  - `Learner(Protocol)`:
-    `trial_forecasts(training: pd.DataFrame, validation: pd.DataFrame) -> pd.DataFrame`
-    (one row per validation row, one column per candidate setting) and
-    `fit(training: pd.DataFrame, setting: Hashable) -> FittedLearner`
+  - `Learner[SettingT: Hashable](Protocol)`:
+    `trial_forecasts(training: pd.DataFrame, validation: pd.DataFrame) -> dict[SettingT, np.ndarray]`
+    (each candidate setting's forecasts, in the order of `validation`; a frame
+    would turn the named settings into plain tuples) and
+    `fit(training: pd.DataFrame, setting: SettingT) -> FittedLearner`
+  - `FittedLightGbm`, whose `model` is the `LGBMRegressor` Task 7 explains
   - `LightGbmSetting(NamedTuple)`: `leaves: int, minimum_leaf: int, trees: int, shrinkage: float`
-  - `LightGbmLearner(features, *, minimum_leaves: tuple[int, ...] = (20,))`
-  - `RidgeLearner(features)`, setting `penalty: float`
-  - `ElasticNetLearner(features)`, setting `ElasticNetSetting(NamedTuple)`:
-    `l1_ratio: float, penalty_share: float`
+  - `LightGbmLearner(features, config: LightGbmConfig)`
+  - `RidgeLearner(features, config: RidgeConfig)`, setting `penalty: float`
+  - `ElasticNetLearner(features, config: ElasticNetConfig)`, setting
+    `ElasticNetSetting(NamedTuple)`: `l1_ratio: float, penalty_share: float`
+  - `ModelsConfig` (frozen Pydantic, `extra="forbid"`), sections `lightgbm`,
+    `ridge`, `elasticnet`; `load_models_config(path: Path) -> ModelsConfig`,
+    raising `ConfigError`; `Settings.MODELS_CONFIG_PATH`
+  - `uncommitted_source` also names `config/models.yaml`
 
 **Values:**
 
-| Learner | Candidates | Fixed |
-|---|---|---|
-| LightGBM | leaves 7, 31; trees 25, 50, 100, 200, 400; shrinkage 0.25, 0.5, 0.75, 1 | `objective="regression_l1"`, `learning_rate=0.05`, `random_state=RANDOM_SEED`, `deterministic=True`, `force_row_wise=True`, `verbosity=-1`, `n_jobs=1` |
-| Ridge | 15 penalties, `np.logspace(-2, 5, 15)` | — |
-| ElasticNet | l1 ratio 0.1, 0.5, 0.9; 20 penalty shares, `np.logspace(0, -3, 20)`, of the smallest penalty that zeroes every coefficient | `max_iter=10_000` |
+The values themselves are spec R13's table, written in `config/models.yaml`
+(`lightgbm`: `learning_rate`, `leaves`, `minimum_leaf`, `trees`, `shrinkage`;
+`ridge`: `penalties`; `elasticnet`: `l1_ratios`, `penalty_shares`,
+`max_iterations`). The code fixes only what defines the experiment:
+`objective="regression_l1"`, `random_state=RANDOM_SEED`, `deterministic=True`,
+`force_row_wise=True`, `verbosity=-1`, `n_jobs=1`.
 
-- [ ] **Step 1: Add the dependency:** `uv add lightgbm`. Run
+- [x] **Step 1: Add the dependency:** `uv add lightgbm`. Run
   `uv run poe typecheck`. If LightGBM ships no types, add it to the existing
   `[[tool.mypy.overrides]]` list.
-- [ ] **Step 2: Write the failing tests:**
+- [x] **Step 2: Write the failing tests:**
   - `test_lightgbm_learns_a_threshold_a_line_cannot` and
     `test_ridge_learns_a_linear_effect`, on 400 synthetic rows: each validation
     MAE is under half of predicting zero.
   - `test_a_smaller_shrinkage_scales_the_forecast`: at equal trees and leaves,
     the 0.5 column is exactly half the 1.0 column.
-  - `test_fewer_trees_match_a_shorter_fit`: the 50-tree trial column equals the
-    forecast of a 50-tree fit on the same rows (`approx`).
+  - `test_a_trial_matches_a_fit_of_its_setting`, for all three learners: a
+    trial's forecast equals that of a fit on the same rows (`approx`), so a
+    50-tree trial equals a 50-tree fit.
+  - `test_each_learner_tries_its_whole_grid`: as many settings as the product
+    of its lists in the file.
+  - `test_a_trial_never_sees_the_validation_targets`, for all three.
   - `test_the_linear_models_fill_with_the_training_median`: changing the rows
     being forecast does not change the value used to fill them.
   - `test_a_feature_missing_in_every_row_is_accepted`, for all three learners:
@@ -234,8 +254,8 @@ Checkpoint 1 replaces them.
     the training mean.
   - `test_a_fit_that_runs_out_of_iterations_says_so`: ElasticNet with
     `max_iter` patched to 1 has `converged` False and a finite forecast.
-- [ ] **Step 3: Run; expect assertion failures** (stubs first, as in Task 1).
-- [ ] **Step 4: Implement.**
+- [x] **Step 3: Run; expect assertion failures** (stubs first, as in Task 1).
+- [x] **Step 4: Implement.**
   - LightGBM fits 400 trees once per leaf setting and reads the smaller counts
     with `predict(num_iteration=...)`. It receives missing values as they are.
     `sector` stays a pandas category.
@@ -245,8 +265,26 @@ Checkpoint 1 replaces them.
     `OneHotEncoder(handle_unknown="ignore")` for `sector` and
     `target_quarter`. It keeps only the columns in `features`.
   - ElasticNet's trials use `enet_path`, its final fit `ElasticNet`.
-- [ ] **Step 5: Run; expect PASS.**
-- [ ] **Step 6: Propose the commit** `feat(nb04): add the LightGBM, Ridge and ElasticNet learners`.
+- [x] **Step 5: Run; expect PASS.** On real pre-2018 rows every trial is finite,
+  nothing warns, and 1 and 12 threads give identical forecasts for all three. One
+  tuned linear fit takes about 0.04 s.
+- [x] **Step 6: Write the failing tests for the values file** (spec R13):
+  - `test_the_shipped_file_loads`.
+  - `test_an_unknown_name_is_refused`: `leafs:` instead of `leaves:`.
+  - `test_an_empty_list_is_refused` and `test_a_repeated_value_is_refused`.
+  - `test_a_value_that_cannot_run_is_refused`, the message naming section and
+    value: 1 leaf, 0 trees, a shrinkage of 1.5, a learning rate of 0, a negative
+    penalty, an L1 share of 0 or 1.5, a penalty share of 0, 0 iterations.
+  - `test_edited_or_new_code_and_the_lockfile_are_uncommitted_source` gains
+    `config/models.yaml`; `test_notebooks_and_docs_are_not_source` gains
+    `config/companies.yaml`.
+  - The learners' tests build their learners from the shipped file, and the
+    convergence test passes `max_iterations=1` instead of patching a constant.
+- [x] **Step 7: Run; expect assertion failures.**
+- [x] **Step 8: Implement**, and move the values from `learners.py` to the file.
+- [x] **Step 9: Run** every hook on the changed and new files; expect exit 0. On real pre-2018 rows ElasticNet's 140 settings
+  converge without a warning, 0.05 s per tuned fit.
+- [ ] **Step 10: Propose the commit** `feat(nb04): add the LightGBM, Ridge and ElasticNet learners`.
 
 ### Task 4: The forecaster
 
@@ -329,7 +367,8 @@ Checkpoint 1 replaces them.
   - `test_each_variant_changes_one_thing`.
   - `test_names_are_unique_and_never_a_registered_name`.
   - `test_local_lightgbm_may_use_a_smaller_leaf`: its candidates include a
-    minimum leaf of 5 beside 20; no other variant's do.
+    minimum leaf of 5 beside 20; no other variant's do. The values come from a
+    new `local_minimum_leaf` list in the file's `lightgbm` section (spec R13).
 - [ ] **Step 2: Run; expect assertion failures.**
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Run; expect PASS.**
@@ -420,6 +459,8 @@ The `dev` group reaches the tests and CI, and not the production image.
 | L1 and L2 penalties | 0.001 to 10, log scale |
 | trees, shrinkage | the grid's values, all read from each trial's one 400-tree fit |
 
+The ranges and the 50 trials go in a new `lightgbm_optuna_check` section of
+`config/models.yaml` (spec R13), checked on loading as Task 3's sections are.
 Everything else is fixed as in Task 3. Sampler: `TPESampler(seed=RANDOM_SEED)`,
 trials one after another.
 
@@ -497,7 +538,13 @@ refuses edited modules, `SweepStore` pieces, records, W&B. Section by section:
 5. **Records, W&B and the trained models.** Append every record under one run
    ID; check that the fingerprint of all earlier records is unchanged (A8); log
    one W&B run per target and protocol, `nb04-tabular-{variable}-{A|B}`; save
-   each registered model's final fit under `models/trained/nb04/`.
+   each registered model's final fit under `models/trained/nb04/`. Each run's
+   config carries the file's values (`RunConfig` gains
+   `models: dict[str, object] | None = None`, test first), and the run logs a
+   `chosen_settings` table: model, horizon, origin, training rows, setting,
+   converged (spec R13, A12). Section 4's λ figure (spec R5) reads the same
+   choices. The
+   provenance cell already refuses an uncommitted `config/models.yaml`.
 
 - [ ] **Step 1: Write the cells** while the author does not have the notebook
   open. Keep existing outputs, if any.
@@ -535,6 +582,8 @@ refuses edited modules, `SweepStore` pieces, records, W&B. Section by section:
     the NB04 spec, R11.
   - Validation note: Ridge and ElasticNet choose a penalty, so they tune like
     LightGBM; the paragraph for `main.tex` is corrected.
+  - Thesis methodology: one paragraph summarizing spec R13's table, citing its
+    sources, with λ called the thesis's own design.
 - [ ] **Step 2: Propose the commit** `docs(nb04): close the questions left to NB04`.
   It comes before Checkpoint 2, so the history shows the rules preceded the
   scores.

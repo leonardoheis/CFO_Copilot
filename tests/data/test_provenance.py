@@ -168,7 +168,12 @@ def test_a_clean_checkout_has_no_uncommitted_source(repository: Path) -> None:
 
 @pytest.mark.parametrize(
     "changed",
-    ["src/app/module.py", "src/app/services/new_module.py", "uv.lock"],
+    [
+        "src/app/module.py",
+        "src/app/services/new_module.py",
+        "uv.lock",
+        "config/models.yaml",
+    ],
 )
 def test_edited_or_new_code_and_the_lockfile_are_uncommitted_source(
     repository: Path, changed: str
@@ -183,8 +188,14 @@ def test_edited_or_new_code_and_the_lockfile_are_uncommitted_source(
 
 
 def test_notebooks_and_docs_are_not_source(repository: Path) -> None:
-    for name in ("src/app/playground/notebook.ipynb", "docs/notes.md"):
-        (repository / name).write_text("outputs rewritten\n", encoding="utf-8")
+    for name in (
+        "src/app/playground/notebook.ipynb",
+        "docs/notes.md",
+        "config/companies.yaml",
+    ):
+        path = repository / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("outputs rewritten\n", encoding="utf-8")
 
     uncommitted = uncommitted_source(repository)
 

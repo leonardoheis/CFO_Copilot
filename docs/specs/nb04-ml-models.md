@@ -1,7 +1,8 @@
 # NB04 — Regularized linear regression and LightGBM
 
 Status: accepted 2026-12-15, with every default confirmed. Amended 2026-12-16:
-the Optuna check (R12). Plan:
+the Optuna check (R12). Amended 2026-12-18: the grids live in a file, and every
+value has a stated reason (R13). Plan:
 [`docs/plans/nb04-ml-models.md`](../plans/nb04-ml-models.md).
 
 ## Problem
@@ -164,8 +165,10 @@ supplies one point forecast per test row. Each horizon has its own fit (D5).
     λ ∈ {0.25, 0.5, 0.75, 1} that multiplies its forecast. With λ < 1 the
     forecast moves toward the arm's own anchor: seasonal naive with growth for
     revenue, seasonal naive for the rest.
-  - **Ridge and ElasticNet:** the penalty. Random or leave-one-row-out
-    validation is not used: companies in one quarter share its shocks.
+  - **Ridge and ElasticNet:** the penalty, and for ElasticNet also the share of
+    it that is L1. Random or leave-one-row-out validation is not used:
+    companies in one quarter share its shocks.
+  - R13 lists every value.
 - Under Protocol B the held-out company takes no part in the choice.
 - Every model picks by the mean absolute error, the metric it is scored on.
 - The chosen settings are kept per origin. λ is reported against the number of
@@ -290,6 +293,69 @@ that costs accuracy.
 The rehearsal scores 8 origins, so the test detects only a large difference. A
 grid that holds means "no clear loss was found", not "the grid is optimal".
 
+### R13 — The grids live in a file, and every value has a reason
+
+- **`config/models.yaml`** holds, per model, the values it chooses from and the
+  values it fixes. A model's training loss, the seed, the threads and the
+  feature columns are not in it: they define the experiment.
+- **This spec keeps the values** that were committed to before any result. The
+  file is where the code reads them. Changing a value changes both.
+- **The grid may change until the full run starts.** After that, a different
+  grid is a new experiment: this spec is amended first, the run gets its own run
+  ID, and both results are reported. The first is never replaced.
+- **A run refuses a file with uncommitted changes**, in the rehearsal and in the
+  full run, as it refuses uncommitted code. Every record names its commit, and
+  the commit holds the file, so the results store needs no new field.
+- **Loading refuses** an unknown name, an empty list, a repeated value, and a
+  value that cannot run (one leaf, no trees, a shrinkage above 1, a penalty or
+  share outside its range), naming the section and the value.
+- **W&B records the file; it never sets a value.** Each run logs the file's
+  values in its config and the chosen setting of every model, target, horizon
+  and origin as a table.
+- **Every model of a later notebook that is tuned, or has values fixed by hand,
+  gets a table like the one below in its spec**, before its run.
+
+Long lists are written out, rounded to three significant figures.
+
+| Value | Why | Kind | Sources |
+|---|---|---|---|
+| **LightGBM** | | | |
+| Absolute-error loss | Lower MAE than squared error in all 12 cells measured; MAE is the score | Measured, library | Facts; [S3] |
+| Learning rate 0.05, fixed | A small rate with more trees is more accurate, and the two trade off, so the rate is fixed and the trees are chosen. LightGBM's default is 0.1 | Literature, library | [S1] p. 1206; [S2] p. 365; [S3]; [S7] p. 17 |
+| Leaves 7 or 31 | 4 to 8 leaves work well for boosting; 31 is LightGBM's default | Literature, library | [S2] p. 363; [S3] |
+| Minimum leaf 20 | LightGBM's default | Library | [S3] |
+| Minimum leaf 5 beside 20, local model only | One company has 27 to 75 rows; this can only favour the local model | Our design | R7 |
+| Trees 25, 50, 100, 200, 400, chosen on validation | The measured fits needed 100 to 300 trees. Choosing the count on held-out rows is early stopping | Measured, literature | Facts; [S2] p. 365 |
+| Shrinkage λ 0.25, 0.5, 0.75, 1 | Pulls the forecast towards the arm's anchor; λ = 1 leaves it unchanged. No paper does exactly this | Our design, related to combining a forecast with a benchmark's | [S10] §1; [S11] |
+| **Ridge** | | | |
+| Penalty 0.01 to 100,000, 15 values on a log scale | From nearly ordinary regression to nearly every coefficient at zero. No source states that the choice must fall inside the range; this is common practice | Literature, common practice | [S12] p. 275; [S8] |
+| **ElasticNet** | | | |
+| L1 share 0.1, 0.5, 0.7, 0.9, 0.95, 0.99, 1 | scikit-learn's suggested list, with more values close to lasso | Library | [S4a]; [S9] |
+| Penalty share 1 down to 0.001, 20 values on a log scale, of the smallest penalty that zeroes every coefficient | glmnet's and scikit-learn's penalty path; 0.001 is the paper's value and scikit-learn's default | Literature, library | [S5] §2.5 p. 7; [S4a] `eps` |
+| At most 10,000 iterations | Ten times scikit-learn's default; none of 192 measured fits needed more | Measured, library | Facts; [S4b] |
+| **The Optuna check (R12)** | | | |
+| 50 TPE trials on rows up to 2017 | Checks whether the fixed values cost accuracy; some values matter much more than others | Literature | [S6]; [S13]; [S7] p. 14 |
+
+Every link was opened on 2026-12-17 or 2026-12-18; the library pages are the
+versions installed.
+
+| | Source | Link | Where |
+|---|---|---|---|
+| S1 | Friedman, J. H. (2001). Greedy function approximation: a gradient boosting machine. *Annals of Statistics* 29(5), 1189–1232 | https://doi.org/10.1214/aos/1013203451 | p. 1206: smaller ν "provide higher accuracy, with a diminishing return for ν < 0.125" |
+| S2 | Hastie, T., Tibshirani, R., Friedman, J. (2009). *The Elements of Statistical Learning*, 2nd ed. Springer | https://hastie.su.domains/ElemStatLearn/ | §10.11 p. 363: "4 ≤ J ≤ 8 works well in the context of boosting"; §10.12.1 p. 365: "set ν to be very small (ν < 0.1) and then choose M by early stopping" |
+| S3 | LightGBM 4.7.0 documentation, Parameters | https://lightgbm.readthedocs.io/en/v4.7.0/Parameters.html | `num_leaves` 31, `min_data_in_leaf` 20, `learning_rate` 0.1; `regression_l1`, "L1 loss" |
+| S4a | scikit-learn 1.7 documentation, `ElasticNetCV` | https://scikit-learn.org/1.7/modules/generated/sklearn.linear_model.ElasticNetCV.html | `l1_ratio`: "[.1, .5, .7, .9, .95, .99, 1]"; `eps=1e-3` "means that alpha_min / alpha_max = 1e-3" |
+| S4b | scikit-learn 1.7 documentation, `ElasticNet` | https://scikit-learn.org/1.7/modules/generated/sklearn.linear_model.ElasticNet.html | `max_iter`, default 1000 |
+| S5 | Friedman, J., Hastie, T., Tibshirani, R. (2010). Regularization paths for generalized linear models via coordinate descent. *Journal of Statistical Software* 33(1), 1–22 | https://doi.org/10.18637/jss.v033.i01 | §2.5 p. 7: λ from λmax to ϵλmax on the log scale; "Typical values are ϵ = 0.001" |
+| S6 | Akiba, T., Sano, S., Yanase, T., Ohta, T., Koyama, M. (2019). Optuna: a next-generation hyperparameter optimization framework. *KDD '19*, 2623–2631 | https://doi.org/10.1145/3292500.3330701 | The tool |
+| S7 | Probst, P., Boulesteix, A.-L., Bischl, B. (2019). Tunability: importance of hyperparameters of machine learning algorithms. *JMLR* 20(53), 1–32 | https://jmlr.org/papers/v20/18-444.html | p. 14: for xgboost the learning rate and booster are "quite tunable"; p. 17: trees and learning rate trade off |
+| S8 | Hoerl, A. E., Kennard, R. W. (1970). Ridge regression: biased estimation for nonorthogonal problems. *Technometrics* 12(1), 55–67 | https://doi.org/10.1080/00401706.1970.10488634 | Ridge regression |
+| S9 | Zou, H., Hastie, T. (2005). Regularization and variable selection via the elastic net. *JRSS B* 67(2), 301–320 | https://doi.org/10.1111/j.1467-9868.2005.00503.x | Elastic net |
+| S10 | Clark, T. E., McCracken, M. W. (2009). Combining forecasts from nested models. *Oxford Bulletin of Economics and Statistics* 71(3), 303–329 | https://www.federalreserve.gov/pubs/feds/2007/200743/index.html | §1: combining a restricted and an unrestricted forecast "could be seen as a form of shrinkage" |
+| S11 | Bates, J. M., Granger, C. W. J. (1969). The combination of forecasts. *Operational Research Quarterly* 20(4), 451–468 | https://doi.org/10.1057/jors.1969.103 | Two forecasts weighted by their past errors |
+| S12 | James, G., Witten, D., Hastie, T., Tibshirani, R. (2023). *An Introduction to Statistical Learning*, 2nd ed. | https://www.statlearning.com/ | §6.5.2 p. 275: a log grid "covering the full range of scenarios from the null model … to the least squares fit" |
+| S13 | Bergstra, J., Bardenet, R., Bengio, Y., Kégl, B. (2011). Algorithms for hyper-parameter optimization. *NeurIPS 24* | https://papers.nips.cc/paper_files/paper/2011/hash/86e8f7ab32cfd12577bc2619bc635690-Abstract.html | TPE, Optuna's sampler |
+
 ## Acceptance
 
 | # | Check |
@@ -305,6 +371,7 @@ grid that holds means "no clear loss was found", not "the grid is optimal".
 | A9 | The production image builds and `GET /health` answers in it |
 | A10 | R11's first condition is reported as met or not met |
 | A11 | R12's check is reported for the four targets, with its verdict, and is dated before the first test error |
+| A12 | The models read their values from `config/models.yaml`; a run with that file uncommitted is refused; W&B shows the file's values and the chosen settings |
 
 ## Out of scope
 
@@ -318,7 +385,7 @@ grid that holds means "no clear loss was found", not "the grid is optimal".
 ## Decisions
 
 Decisions 1 to 7 confirmed 2026-12-15, each at its default. Decision 8 added
-2026-12-16 at the author's request.
+2026-12-16 at the author's request, decision 9 on 2026-12-18.
 
 | # | Decision | Why | Alternative not taken |
 |---|---|---|---|
@@ -330,6 +397,7 @@ Decisions 1 to 7 confirmed 2026-12-15, each at its default. Decision 8 added
 | 6 | **Variants under Protocol A only** | About 20 variants at 5.5 h each would take days under Protocol B | Add the macro variant to Protocol B: 5.5 h |
 | 7 | **CatBoost is left out, with a fixed rule for adding it** (R11) | The three registered models are judged first. A fourth model needs evidence that does not come from the test rows | Run it now under Protocol A as a robustness check |
 | 8 | **A fixed grid, checked once against Optuna on pre-2018 rows** (R12) | Four validation quarters are little evidence, so a long search can pick a setting by luck; and it would take about 80 h under Protocol B | Optuna at every fit of the full run |
+| 9 | **The values live in `config/models.yaml`, and this spec keeps them with their reasons** (R13) | The author can change a grid without touching code, and git records each change. The spec stays the record of what was decided before any result | Values in code (each change edits Python); W&B Sweeps setting the values (they would live outside git) |
 
 ## Documents this changes
 
