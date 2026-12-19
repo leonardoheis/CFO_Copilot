@@ -22,6 +22,7 @@ def test_the_shipped_file_loads() -> None:
     config = load_models_config(Settings.MODELS_CONFIG_PATH)
 
     assert config.lightgbm.leaves == (7, 31)
+    assert config.lightgbm.local_minimum_leaf == (5, 20)
     assert config.elasticnet.l1_ratios == (0.1, 0.5, 0.7, 0.9, 0.95, 0.99, 1.0)
 
 
@@ -51,6 +52,7 @@ def test_a_repeated_value_is_refused(tmp_path: Path) -> None:
     [
         ("lightgbm", "leaves", [1]),
         ("lightgbm", "minimum_leaf", [0]),
+        ("lightgbm", "local_minimum_leaf", [0]),
         ("lightgbm", "trees", [0]),
         ("lightgbm", "shrinkage", [1.5]),
         ("lightgbm", "shrinkage", [0.0]),

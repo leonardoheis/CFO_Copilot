@@ -347,20 +347,29 @@ The values themselves are spec R13's table, written in `config/models.yaml`
 ### Task 5: Registered models and variants
 
 **Files:**
-- Create: `src/app/services/tabular/variants.py`
+- Create: `src/app/services/tabular/variants.py`,
+  `tests/services/tabular/conftest.py` (Task 1's `panels` and `dataset`
+  fixtures, moved to be shared)
+- Modify: `config/models.yaml` and `config.py` (`local_minimum_leaf`)
 - Test: `tests/services/tabular/test_variants.py`
 
 **Interfaces:**
 - Consumes: everything above.
 - Produces:
   - `TabularModel(StrEnum)`: `LIGHTGBM`, `RIDGE`, `ELASTICNET`
+  - `Change`: the one thing a variant changes, one of `Registered()`,
+    `Grouped(grouping=...)` (refuses `ALL`), `Ablated(without=...)`,
+    `MacroShuffled(seed=...)`, `InArm(arm=...)`; frozen Pydantic models, so a
+    variant with two changes cannot be built
   - `Variant(BaseModel, frozen)`: `model: TabularModel`,
-    `grouping: Grouping = ALL`, `without: AblationGroup | None = None`,
-    `macro_seed: int | None = None`, `arm: TargetArm | None = None`
-    (None is the default arm); property `name: str`; methods
+    `change: Change = Registered()`; property `name: str`; methods
+    `config(shipped: ModelsConfig) -> ModelsConfig`,
+    `task_for(task: ForecastTask) -> ForecastTask`,
     `rows(dataset, *, panels, task) -> pd.DataFrame` and
-    `forecaster(choices: list[Choice]) -> TabularForecaster`
-  - `REGISTERED: Final[tuple[Variant, ...]]`
+    `forecaster(config: ModelsConfig, *, choices: list[Choice]) -> ModelForecaster`
+  - `ModelForecaster`: the union of the three `TabularForecaster[...]` types
+  - The registered models are `Variant(model=model) for model in TabularModel`;
+    no separate constant repeats them.
   - `explaining_variants(variable: TargetVariable) -> tuple[Variant, ...]`
 
 **Names** (the `model` value in the records): the registered models are
@@ -369,19 +378,29 @@ The values themselves are spec R13's table, written in `config/models.yaml`
 `lightgbm_without_macro`, `lightgbm_macro_shuffled_1` to `_5`,
 `lightgbm_log_diff1`.
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - `test_three_models_are_registered_on_every_feature_and_company`.
   - `test_the_variants_explain_lightgbm_and_ridge`: per model, 3 groupings, 9
     ablations and 5 shuffles, plus 2 arms for revenue: 38 variants for revenue,
     34 for each other target.
-  - `test_each_variant_changes_one_thing`.
+  - `test_the_registered_grouping_is_not_a_change`: `Grouped(grouping=ALL)`
+    is refused.
   - `test_names_are_unique_and_never_a_registered_name`.
   - `test_local_lightgbm_may_use_a_smaller_leaf`: its candidates include a
     minimum leaf of 5 beside 20; no other variant's do. The values come from a
     new `local_minimum_leaf` list in the file's `lightgbm` section (spec R13).
-- [ ] **Step 2: Run; expect assertion failures.**
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Run; expect PASS.**
+  - `test_an_arm_variant_is_scored_in_its_arm`,
+    `test_a_variant_s_rows_are_its_task_s_rows`,
+    `test_a_shuffled_variant_trains_on_its_shuffled_macro`.
+  - `test_an_ablated_group_does_not_move_the_forecast`: Ridge without macro
+    gives the same forecast when a macro feature changes; registered Ridge
+    does not.
+  - `test_each_model_tunes_over_its_own_settings` and
+    `test_local_lightgbm_chooses_among_its_own_leaves`: every branch of
+    `forecaster` is run, and local LightGBM's leaves reach its learner.
+- [x] **Step 2: Run; expect assertion failures.**
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Run; expect PASS.**
 - [ ] **Step 5: Propose the commit** `feat(nb04): register the models and their variants`.
 
 ### Task 6: The registered tests and ETS

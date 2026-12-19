@@ -30,6 +30,7 @@ class LightGbmConfig(_Section):
     learning_rate: Annotated[float, Field(gt=0)]
     leaves: _Choices[Annotated[int, Field(ge=2)]]
     minimum_leaf: _Choices[Annotated[int, Field(ge=1)]]
+    local_minimum_leaf: _Choices[Annotated[int, Field(ge=1)]]
     trees: _Choices[Annotated[int, Field(ge=1)]]
     shrinkage: _Choices[_Share]
 
