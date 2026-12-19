@@ -441,29 +441,45 @@ The values themselves are spec R13's table, written in `config/models.yaml`
 
 **Files:**
 - Create: `src/app/services/tabular/explanation.py`
+- Modify: `learners.py` (`FittedLightGbm.features` and `.shrinkage` public),
+  `src/app/injections/bootstrap.py` (wire `app.api` only)
 - Test: `tests/services/tabular/test_explanation.py`, `tests/api/test_app_imports.py`
 
 **Interfaces:**
+- Consumes: `LightGbmLearner.fit(rows, setting) -> FittedLightGbm` (Task 3),
+  with the final fit's chosen setting.
 - Produces:
-  - `contributions_by_sector(model: LGBMRegressor, rows: pd.DataFrame, features: Sequence[str]) -> pd.DataFrame`:
-    mean absolute contribution, one row per sector, one column per feature
+  - `contributions(fitted: FittedLightGbm, rows: pd.DataFrame) -> pd.DataFrame`:
+    one row per row of `rows`, one column per feature, then `base_value`;
+    shrinkage included, so each row sums to the forecast. The notebook
+    (Task 9) sums the columns of each NB01 `FeatureGroup` per row, then takes
+    the mean absolute value by sector. Ablation groups overlap, so they cannot
+    be summed.
 
 - [ ] **Step 1: Write the failing tests:**
   - `test_contributions_and_the_base_value_sum_to_the_forecast`.
   - `test_a_feature_the_model_ignores_contributes_nothing`.
-  - `test_the_api_starts_without_lightgbm`: in a subprocess,
-    `sys.modules["lightgbm"] = None`, then importing `app.api.app` succeeds. It
-    passes at once; prove it by importing `lightgbm` at the top of
-    `app/services/__init__.py`, watching it fail, and reverting.
-- [ ] **Step 2: Run; expect assertion failures for the first two.**
-- [ ] **Step 3: Implement** with LightGBM's own `predict(pred_contrib=True)`
+  - `test_the_api_starts_without_lightgbm`: in a fresh interpreter
+    (`multiprocessing`'s spawn context; bandit refuses `subprocess`),
+    `sys.modules["lightgbm"] = None`, then `create_app()` succeeds, as uvicorn
+    runs it. Importing `app.api.app` alone was not enough: Step 5 found that
+    `configure_container()` wired the whole `app` package, which imports every
+    module, `tabular` included, so the image's API crashed on `libgomp.so.1`
+    from Task 3 on. The test failed on that, and wiring now covers `app.api`
+    only, the one package that injects.
+- [x] **Step 2: Run; expect assertion failures for the first two.**
+- [x] **Step 3: Implement** with LightGBM's own `predict(pred_contrib=True)`
   (TreeSHAP). The `shap` package is not added.
-- [ ] **Step 4: Run; expect PASS.**
-- [ ] **Step 5: Build and start the image** (spec A9), with Docker Desktop
+- [x] **Step 4: Run; expect PASS.**
+- [x] **Step 5: Build and start the image** (spec A9), with Docker Desktop
   running: `uv run poe docker-build`, then `uv run poe docker-run`, then
   `curl http://localhost:8000/health`. Expected: HTTP 200. Also run
   `docker run --rm app python -c "import lightgbm"` and record the result here:
   if it fails on `libgomp.so.1`, NB09 must install it before serving LightGBM.
+  **Result, 2026-12-19:** after the wiring fix, HTTP 200
+  (`{"status":"healthy",...}`), no traceback. `import lightgbm` in the image
+  fails: `OSError: libgomp.so.1: cannot open shared object file`. **NB09 must
+  install `libgomp1` in the image before it serves LightGBM.**
 - [ ] **Step 6: Propose the commit** `feat(nb04): explain LightGBM by sector`.
 
 ### Task 8: The Optuna check's learner

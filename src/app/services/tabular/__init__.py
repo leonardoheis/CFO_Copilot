@@ -6,6 +6,7 @@ from .config import (
     load_models_config,
 )
 from .dataset import NAIVE_ANCHOR, task_rows, with_shuffled_macro
+from .explanation import contributions
 from .features import ABLATION_COLUMNS, AblationGroup, model_features
 from .forecaster import Choice, NothingToValidateError, TabularForecaster
 from .grouping import Grouping, company_groups
@@ -58,6 +59,7 @@ __all__ = [
     "TabularModel",
     "Variant",
     "company_groups",
+    "contributions",
     "explaining_variants",
     "load_models_config",
     "model_features",

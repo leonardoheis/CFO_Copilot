@@ -59,12 +59,12 @@ class FittedLightGbm:
         self, model: LGBMRegressor, features: tuple[str, ...], shrinkage: float
     ) -> None:
         self.model = model
-        self._features = features
-        self._shrinkage = shrinkage
+        self.features = features
+        self.shrinkage = shrinkage
 
     def predict(self, rows: pd.DataFrame) -> np.ndarray:
-        return self._shrinkage * np.asarray(
-            self.model.predict(rows[list(self._features)])
+        return self.shrinkage * np.asarray(
+            self.model.predict(rows[list(self.features)])
         )
 
 
