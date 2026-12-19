@@ -1,6 +1,6 @@
 from collections.abc import Hashable
 from itertools import product
-from typing import Final, NamedTuple, Protocol, cast
+from typing import Final, NamedTuple, Protocol, TypedDict, cast
 
 import numpy as np
 import pandas as pd
@@ -15,6 +15,27 @@ from app.services.tabular.config import ElasticNetConfig, LightGbmConfig, RidgeC
 from app.settings import RANDOM_SEED
 
 CATEGORICAL: Final = ("sector", "target_quarter")
+
+
+class SharedLightGbmValues(TypedDict):
+    objective: str
+    random_state: int
+    deterministic: bool
+    force_row_wise: bool
+    n_jobs: int
+    verbosity: int
+
+
+# Every LightGBM fit in NB04, grid or Optuna, so R12 compares like with like.
+SHARED_LIGHTGBM_VALUES: Final = SharedLightGbmValues(
+    objective="regression_l1",
+    random_state=RANDOM_SEED,
+    deterministic=True,
+    force_row_wise=True,
+    # Evaluations run in parallel, so one fit never shares its threads.
+    n_jobs=1,
+    verbosity=-1,
+)
 
 
 class LightGbmSetting(NamedTuple):
@@ -86,17 +107,11 @@ class LightGbmLearner:
         self, training: pd.DataFrame, *, leaves: int, minimum_leaf: int, trees: int
     ) -> LGBMRegressor:
         model = LGBMRegressor(
-            objective="regression_l1",
+            **SHARED_LIGHTGBM_VALUES,
             learning_rate=self._config.learning_rate,
             num_leaves=leaves,
             min_child_samples=minimum_leaf,
             n_estimators=trees,
-            random_state=RANDOM_SEED,
-            deterministic=True,
-            force_row_wise=True,
-            # Evaluations run in parallel, so one fit never shares its threads.
-            n_jobs=1,
-            verbosity=-1,
         )
         return model.fit(training[list(self._features)], training["y"])
 

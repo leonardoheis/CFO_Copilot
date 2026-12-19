@@ -24,6 +24,8 @@ def test_the_shipped_file_loads() -> None:
     assert config.lightgbm.leaves == (7, 31)
     assert config.lightgbm.local_minimum_leaf == (5, 20)
     assert config.elasticnet.l1_ratios == (0.1, 0.5, 0.7, 0.9, 0.95, 0.99, 1.0)
+    assert config.lightgbm_optuna_check.leaves == (4, 63)
+    assert config.lightgbm_optuna_check.feature_share == (0.4, 1.0)
 
 
 def test_an_unknown_name_is_refused(tmp_path: Path) -> None:
@@ -47,6 +49,13 @@ def test_a_repeated_value_is_refused(tmp_path: Path) -> None:
         load_models_config(path)
 
 
+def test_a_range_must_rise(tmp_path: Path) -> None:
+    path = _written(tmp_path, "lightgbm_optuna_check", "leaves", [63, 4])
+
+    with pytest.raises(ConfigError, match=r"(?s)lightgbm_optuna_check\.leaves.*rise"):
+        load_models_config(path)
+
+
 @pytest.mark.parametrize(
     ("section", "name", "value"),
     [
@@ -63,6 +72,14 @@ def test_a_repeated_value_is_refused(tmp_path: Path) -> None:
         ("elasticnet", "penalty_shares", [0.0]),
         ("elasticnet", "penalty_shares", [1.5]),
         ("elasticnet", "max_iterations", 0),
+        ("lightgbm_optuna_check", "trials", 0),
+        ("lightgbm_optuna_check", "leaves", [1, 63]),
+        ("lightgbm_optuna_check", "learning_rate", [0.0, 0.2]),
+        ("lightgbm_optuna_check", "minimum_leaf", [0, 100]),
+        ("lightgbm_optuna_check", "feature_share", [0.0, 1.0]),
+        ("lightgbm_optuna_check", "row_share", [0.4, 1.5]),
+        ("lightgbm_optuna_check", "l1", [0.0, 10.0]),
+        ("lightgbm_optuna_check", "l2", [0.001]),
     ],
 )
 def test_a_value_that_cannot_run_is_refused(

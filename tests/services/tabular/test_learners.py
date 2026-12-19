@@ -18,7 +18,6 @@ from app.settings import Settings
 
 FEATURES = ("growth", "margin", "sector", "target_quarter", "covid")
 CONFIG = load_models_config(Settings.MODELS_CONFIG_PATH)
-N_ROWS = 400
 N_TRAINING = 300
 SETTINGS: list[tuple[Learner[Any], Any]] = [
     (
@@ -34,23 +33,6 @@ SETTINGS: list[tuple[Learner[Any], Any]] = [
 every_learner = pytest.mark.parametrize(
     ("learner", "setting"), SETTINGS, ids=["lightgbm", "ridge", "elasticnet"]
 )
-
-
-@pytest.fixture
-def rows() -> pd.DataFrame:
-    rng = np.random.default_rng(0)
-    growth = rng.normal(0.0, 1.0, N_ROWS)
-    margin = rng.normal(5.0, 1.0, N_ROWS)
-    sector = rng.choice(["Energy", "Technology"], N_ROWS)
-    sector_effect = np.where(sector == "Technology", 1.0, 0.0)
-    return pd.DataFrame({
-        "growth": growth,
-        "margin": np.where(rng.binomial(1, 0.1, N_ROWS), np.nan, margin),
-        "sector": pd.Categorical(sector),
-        "target_quarter": rng.integers(1, 5, N_ROWS),
-        "covid": rng.binomial(1, 0.1, N_ROWS).astype(bool),
-        "y": 2.0 * growth + sector_effect + rng.normal(0.0, 0.1, N_ROWS),
-    })
 
 
 def _lowest_error(learner: Learner[Any], rows: pd.DataFrame) -> float:

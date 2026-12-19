@@ -1,6 +1,7 @@
 from .config import (
     ElasticNetConfig,
     LightGbmConfig,
+    LightGbmOptunaConfig,
     ModelsConfig,
     RidgeConfig,
     load_models_config,
@@ -48,6 +49,7 @@ __all__ = [
     "Learner",
     "LightGbmConfig",
     "LightGbmLearner",
+    "LightGbmOptunaConfig",
     "LightGbmSetting",
     "MacroShuffled",
     "ModelsConfig",

@@ -16,9 +16,18 @@ def _without_repeats[T](values: tuple[T, ...]) -> tuple[T, ...]:
     return values
 
 
+def _rising[T: (int, float)](bounds: tuple[T, T]) -> tuple[T, T]:
+    low, high = bounds
+    if low >= high:
+        message = f"a range must rise from low to high, got {list(bounds)}"
+        raise ValueError(message)
+    return bounds
+
+
 type _Choices[T] = Annotated[
     tuple[T, ...], Field(min_length=1), AfterValidator(_without_repeats)
 ]
+type _Range[T: (int, float)] = Annotated[tuple[T, T], AfterValidator(_rising)]
 _Share = Annotated[float, Field(gt=0, le=1)]
 
 
@@ -45,12 +54,26 @@ class ElasticNetConfig(_Section):
     max_iterations: Annotated[int, Field(ge=1)]
 
 
+class LightGbmOptunaConfig(_Section):
+    """The search spec R12 checks LightGBM's grid against: ``[low, high]`` each."""
+
+    trials: Annotated[int, Field(ge=1)]
+    leaves: _Range[Annotated[int, Field(ge=2)]]
+    learning_rate: _Range[Annotated[float, Field(gt=0)]]
+    minimum_leaf: _Range[Annotated[int, Field(ge=1)]]
+    feature_share: _Range[_Share]
+    row_share: _Range[_Share]
+    l1: _Range[Annotated[float, Field(gt=0)]]
+    l2: _Range[Annotated[float, Field(gt=0)]]
+
+
 class ModelsConfig(_Section):
     """Each model's grid and fixed values; the reasons are in spec NB04, R13."""
 
     lightgbm: LightGbmConfig
     ridge: RidgeConfig
     elasticnet: ElasticNetConfig
+    lightgbm_optuna_check: LightGbmOptunaConfig
 
 
 def load_models_config(path: Path) -> ModelsConfig:

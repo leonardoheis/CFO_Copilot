@@ -335,9 +335,17 @@ Long lists are written out, rounded to three significant figures.
 | At most 10,000 iterations | Ten times scikit-learn's default; none of 192 measured fits needed more | Measured, library | Facts; [S4b] |
 | **The Optuna check (R12)** | | | |
 | 50 TPE trials on rows up to 2017 | Checks whether the fixed values cost accuracy; some values matter much more than others | Literature | [S6]; [S13]; [S7] p. 14 |
+| Leaves 4 to 63, log scale | Covers the 4 to 8 leaves that work well for boosting and LightGBM's default 31, up to twice it | Literature, library | [S2] p. 363; [S3] |
+| Learning rate 0.01 to 0.2, log scale | Inside the middle 90 % of the rates best for xgboost on 38 data sets (0.002 to 0.355), around LightGBM's default 0.1 and the grid's 0.05 | Literature, library | [S7] Table 3 p. 15; [S3] |
+| Minimum leaf 5 to 100, log scale | The values Optuna's own LightGBM tuner tries (5, 10, 25, 50, 100); LightGBM's default 20 is inside | Library | [S14] L580–585; [S3] |
+| Feature share and row share 0.4 to 1, rows drawn again for every tree | Optuna's tuner's range for both. The middle 90 % of the best xgboost shares falls inside it (features 0.419 to 0.864, rows 0.545 to 0.958). Drawing rows for every tree is xgboost's `subsample` | Literature, library | [S14] L222–227; [S7] Table 3 p. 15; [S3] `bagging_freq` |
+| L1 and L2 penalties 0.001 to 10, log scale | From the smallest value Probst et al. search (2⁻¹⁰) to the largest Optuna's tuner searches. LightGBM's default 0 cannot sit on a log scale | Literature, library | [S7] Table 1 p. 9; [S14] L212–214; [S3] |
+| Trees and shrinkage: the grid's values | The search changes only what the grid fixes | Our design | R12 |
 
-Every link was opened on 2026-12-17 or 2026-12-18; the library pages are the
-versions installed.
+Every link was opened between 2026-12-17 and 2026-12-19; the library pages are
+the versions installed. S7's tables were read from the PDF on 2026-12-19:
+Table 1 (p. 9) is the space searched, Table 3 (p. 15) the 5 % and 95 %
+quantiles of the best values.
 
 | | Source | Link | Where |
 |---|---|---|---|
@@ -355,6 +363,7 @@ versions installed.
 | S11 | Bates, J. M., Granger, C. W. J. (1969). The combination of forecasts. *Operational Research Quarterly* 20(4), 451–468 | https://doi.org/10.1057/jors.1969.103 | Two forecasts weighted by their past errors |
 | S12 | James, G., Witten, D., Hastie, T., Tibshirani, R. (2023). *An Introduction to Statistical Learning*, 2nd ed. | https://www.statlearning.com/ | §6.5.2 p. 275: a log grid "covering the full range of scenarios from the null model … to the least squares fit" |
 | S13 | Bergstra, J., Bardenet, R., Bengio, Y., Kégl, B. (2011). Algorithms for hyper-parameter optimization. *NeurIPS 24* | https://papers.nips.cc/paper_files/paper/2011/hash/86e8f7ab32cfd12577bc2619bc635690-Abstract.html | TPE, Optuna's sampler |
+| S14 | Optuna's LightGBM tuner, `optuna-integration`, `optimize.py` at commit `d91f451` | https://github.com/optuna/optuna-integration/blob/d91f451eedaff48c40e4d4a85477990e05435f98/optuna_integration/lightgbm/_lightgbm_tuner/optimize.py | L212–214: `lambda_l1`, `lambda_l2` 1e-8 to 10, log; L222–227: `feature_fraction`, `bagging_fraction` 0.4 to 1; L580–585: `min_child_samples` grid 5, 10, 25, 50, 100 |
 
 ## Acceptance
 

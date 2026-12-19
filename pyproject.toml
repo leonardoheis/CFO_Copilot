@@ -68,6 +68,7 @@ dev = [
     "scipy-stubs>=1.18.1.1",
     "types-seaborn>=0.13.2.20260728",
     "types-tqdm>=4.70.0.20261106",
+    "optuna>=5.1.0",
 ]
 research = [
     "ipykernel>=7.3.0",

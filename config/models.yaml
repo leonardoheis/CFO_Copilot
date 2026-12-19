@@ -16,3 +16,14 @@ elasticnet:
   # Shares of the smallest penalty that sets every coefficient to zero.
   penalty_shares: [1.0, 0.695, 0.483, 0.336, 0.234, 0.162, 0.113, 0.0785, 0.0546, 0.0379, 0.0264, 0.0183, 0.0127, 0.00886, 0.00616, 0.00428, 0.00298, 0.00207, 0.00144, 0.001]
   max_iterations: 10000
+# Spec R12's check only, never a registered result: Optuna searches each
+# [low, high], on a log scale but for the two shares.
+lightgbm_optuna_check:
+  trials: 50
+  leaves: [4, 63]
+  learning_rate: [0.01, 0.2]
+  minimum_leaf: [5, 100]
+  feature_share: [0.4, 1.0]
+  row_share: [0.4, 1.0]
+  l1: [0.001, 10.0]
+  l2: [0.001, 10.0]

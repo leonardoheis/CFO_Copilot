@@ -486,8 +486,12 @@ The values themselves are spec R13's table, written in `config/models.yaml`
 
 **Files:**
 - Create: `src/app/services/tabular/optuna_learner.py`
-- Modify: `pyproject.toml` (`uv add --group dev optuna`), `uv.lock`
-- Test: `tests/services/tabular/test_optuna_learner.py`
+- Modify: `pyproject.toml` (`uv add --group dev optuna`), `uv.lock`,
+  `config/models.yaml` and `config.py` (`lightgbm_optuna_check`),
+  `learners.py` (`SHARED_LIGHTGBM_VALUES`), the spec's R13 table
+- Test: `tests/services/tabular/test_optuna_learner.py`,
+  `test_package_imports.py`, `test_config.py`; Task 3's synthetic `rows`
+  fixture moves to the shared `conftest.py`
 
 The `dev` group reaches the tests and CI, and not the production image.
 
@@ -495,9 +499,13 @@ The `dev` group reaches the tests and CI, and not the production image.
 - Consumes: the `Learner` protocol, so `TabularForecaster` needs no change.
 - Produces:
   - `OptunaSetting(NamedTuple)`: `leaves: int, learning_rate: float, minimum_leaf: int, feature_share: float, row_share: float, l1: float, l2: float, trees: int, shrinkage: float`
-  - `OptunaLightGbmLearner(features, *, trials: int = 50)`, a
-    `Learner`. `tabular/__init__.py` does not re-export it, so importing
-    `app.services.tabular` never needs Optuna.
+  - `OptunaLightGbmLearner(features, grid: LightGbmConfig, search: LightGbmOptunaConfig)`,
+    a `Learner`; the trials come from `search`. `tabular/__init__.py` does not
+    re-export it, so importing `app.services.tabular` never needs Optuna.
+  - `LightGbmOptunaConfig`: `trials`, and `[low, high]` for each searched value;
+    loading refuses a range that does not rise.
+  - `SHARED_LIGHTGBM_VALUES` in `learners.py`: the loss, seed, threads and
+    determinism both learners pass to LightGBM, so R12 compares like with like.
 
 **Values:**
 
@@ -506,7 +514,7 @@ The `dev` group reaches the tests and CI, and not the production image.
 | leaves | 4 to 63, log scale |
 | learning rate | 0.01 to 0.2, log scale |
 | minimum leaf | 5 to 100, log scale |
-| feature share, row share | 0.5 to 1 (rows resampled at every tree) |
+| feature share, row share | 0.4 to 1 (rows resampled at every tree) |
 | L1 and L2 penalties | 0.001 to 10, log scale |
 | trees, shrinkage | the grid's values, all read from each trial's one 400-tree fit |
 
@@ -515,9 +523,9 @@ The ranges and the 50 trials go in a new `lightgbm_optuna_check` section of
 Everything else is fixed as in Task 3. Sampler: `TPESampler(seed=RANDOM_SEED)`,
 trials one after another.
 
-- [ ] **Step 1: Add the dependency.** Run `uv run poe typecheck`; treat a missing
-  type package as in Task 3, step 1.
-- [ ] **Step 2: Write the failing tests**, with 3 trials on Task 3's synthetic
+- [x] **Step 1: Add the dependency.** Run `uv run poe typecheck`; treat a missing
+  type package as in Task 3, step 1. Optuna 5.1.0 ships its own types.
+- [x] **Step 2: Write the failing tests**, with 3 trials on Task 3's synthetic
   rows:
   - `test_every_trial_offers_every_tree_count_and_shrinkage`: 60 distinct
     settings, one column each.
@@ -527,11 +535,18 @@ trials one after another.
     forecast of `fit(training, setting)` on the same rows (`approx`).
   - `test_the_tabular_package_does_not_need_optuna`: in a subprocess,
     `sys.modules["optuna"] = None`, then importing `app.services.tabular`
-    succeeds. It passes at once; prove it as in Task 7, step 1.
-- [ ] **Step 3: Run; expect assertion failures** for the first three.
-- [ ] **Step 4: Implement.** A trial's objective is its lowest validation MAE over
+    succeeds. It passes at once; proved 2026-12-19 with `import optuna` at the
+    top of `tabular/__init__.py` ("import of optuna halted"), then reverted.
+    In its own file: the learner tests import Optuna at the top.
+  - The config tests: the shipped section loads; a falling range, no trials,
+    one leaf, a zero rate or leaf, a share outside (0, 1] or a zero penalty is
+    refused.
+- [x] **Step 3: Run; expect assertion failures** for the first three. The
+  repeatability test passed against the stub, which is deterministic; it
+  proves itself only against the real search.
+- [x] **Step 4: Implement.** A trial's objective is its lowest validation MAE over
   the 20 tree and shrinkage pairs.
-- [ ] **Step 5: Run; expect PASS.**
+- [x] **Step 5: Run; expect PASS.**
 - [ ] **Step 6: Propose the commit** `feat(nb04): add the Optuna search that checks the grid`.
 
 ### Task 9: The notebook
