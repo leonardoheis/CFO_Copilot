@@ -424,11 +424,17 @@ The values themselves are spec R13's table, written in `config/models.yaml`
   - `test_a_comparison_with_records_equals_one_with_their_evaluation`: the
     records of an evaluation give the same `ErrorComparison` as
     `compare_errors` with that evaluation.
-  - `test_records_of_another_horizon_are_refused`: `EvaluationError`.
-- [ ] **Step 2: Run; expect assertion failures.**
-- [ ] **Step 3: Implement** with `statsmodels.stats.multitest.multipletests(method="holm")`.
+  - `test_records_of_another_horizon_are_refused`: `EvaluationError`. The
+    target, the protocol (A) and a single model are checked the same way.
+  - `test_a_voided_comparison_still_counts_among_the_four_targets`
+    (characterization): a NaN p stays NaN, never beats, and still counts in
+    Holm's family, so the other targets face the bar of four.
+- [x] **Step 2: Run; expect assertion failures.**
+- [x] **Step 3: Implement** with `statsmodels.stats.multitest.multipletests(method="holm")`.
   Records repeat each forecast once per interval level: keep one level.
-- [ ] **Step 4: Run; expect PASS.**
+  `compare_errors` and `compare_with_records` share one private comparison
+  of a scored evaluation with another model's forecasts.
+- [x] **Step 4: Run; expect PASS.**
 - [ ] **Step 5: Propose the commit** `feat(evaluation): correct registered tests and compare with stored records`.
 
 ### Task 7: SHAP values, and the image still starts

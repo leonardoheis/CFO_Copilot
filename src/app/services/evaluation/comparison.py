@@ -1,10 +1,15 @@
+from collections.abc import Mapping
 from typing import Final
 
 import numpy as np
+import pandas as pd
 from pydantic import BaseModel, ConfigDict
 from scipy.stats import t as student_t
+from statsmodels.stats.multitest import multipletests
 
-from app.services.evaluation.harness import Evaluation
+from app.domain import TargetVariable
+from app.services.evaluation.exceptions import EvaluationError
+from app.services.evaluation.harness import KEYS, Evaluation
 from app.services.evaluation.metrics import diebold_mariano
 
 _SIGNIFICANCE_LEVEL: Final = 0.05
@@ -37,10 +42,49 @@ def compare_errors(
     Returns:
         Both pooled MAEs, the test, and whether the first model wins.
     """
-    keys = ["ticker", "origin_date"]
-    scored = evaluation.scored[[*keys, "y_scaled", "y_hat_scaled"]].merge(
-        other.scored[keys].assign(baseline_scaled=other.scored["y_hat_scaled"]),
-        on=keys,
+    return _compare_with_forecasts(evaluation, other.scored)
+
+
+def compare_with_records(
+    evaluation: Evaluation, records: pd.DataFrame
+) -> ErrorComparison:
+    """``compare_errors`` against one stored model's Protocol A records.
+
+    Returns:
+        The comparison ``compare_errors`` gives with the records' evaluation.
+
+    Raises:
+        EvaluationError: The records are not one model's Protocol A records
+            of the evaluation's target and horizon.
+    """
+    expected = {
+        "variable": evaluation.task.variable,
+        "horizon": evaluation.task.horizon,
+        "protocol": "A",
+    }
+    for column, value in expected.items():
+        found = set(records[column])
+        if found != {value}:
+            message = f"records hold {column} {sorted(found)}, not {value}"
+            raise EvaluationError(message)
+    models = set(records["model"])
+    if len(models) != 1:
+        message = f"records hold {len(models)} models, not one"
+        raise EvaluationError(message)
+    # A record repeats its forecast once per interval level.
+    forecasts = records.drop_duplicates(KEYS)
+    return _compare_with_forecasts(
+        evaluation,
+        forecasts.assign(origin_date=pd.to_datetime(forecasts["origin_date"])),
+    )
+
+
+def _compare_with_forecasts(
+    evaluation: Evaluation, forecasts: pd.DataFrame
+) -> ErrorComparison:
+    scored = evaluation.scored[[*KEYS, "y_scaled", "y_hat_scaled"]].merge(
+        forecasts[KEYS].assign(baseline_scaled=forecasts["y_hat_scaled"]),
+        on=KEYS,
         how="left",
         validate="one_to_one",
     )
@@ -69,3 +113,31 @@ def compare_errors(
         p_one_sided=p_one_sided,
         beats=bool(mae < against_mae and p_one_sided < _SIGNIFICANCE_LEVEL),
     )
+
+
+def holm_verdicts(
+    comparisons: Mapping[TargetVariable, ErrorComparison],
+) -> pd.DataFrame:
+    """One registered test over its targets, with Holm's correction (spec R6).
+
+    Returns:
+        Per target: both MAEs, the one-sided p before and after Holm's
+        correction, and whether the model beats: a lower MAE and a corrected
+        p under 5 %.
+    """
+    verdicts = pd.DataFrame(
+        [
+            {
+                "mae": comparison.mae,
+                "against_mae": comparison.against_mae,
+                "p_one_sided": comparison.p_one_sided,
+            }
+            for comparison in comparisons.values()
+        ],
+        index=pd.Index(list(comparisons), name="target"),
+    )
+    verdicts["p_holm"] = multipletests(verdicts["p_one_sided"], method="holm")[1]
+    verdicts["beats"] = verdicts["mae"].lt(verdicts["against_mae"]) & verdicts[
+        "p_holm"
+    ].lt(_SIGNIFICANCE_LEVEL)
+    return verdicts

@@ -1,5 +1,10 @@
 from .baselines import Baseline, BaselineForecaster, BaselineTargets, baseline_levels
-from .comparison import ErrorComparison, compare_errors
+from .comparison import (
+    ErrorComparison,
+    compare_errors,
+    compare_with_records,
+    holm_verdicts,
+)
 from .conformal import jackknife_half_widths, rolling_half_widths
 from .exceptions import (
     DatasetHorizonMismatchError,
@@ -81,11 +86,13 @@ __all__ = [
     "check_held_out",
     "check_no_look_ahead",
     "compare_errors",
+    "compare_with_records",
     "coverage_reliability_figure",
     "credibility_weighted_scale",
     "diebold_mariano",
     "error_by_history_figure",
     "evaluate_horizons",
+    "holm_verdicts",
     "in_sample_scale",
     "interval_metric_tables",
     "interval_metrics",
