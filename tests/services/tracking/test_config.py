@@ -70,8 +70,17 @@ def test_run_config_dumps_master_plan_keys() -> None:
         "horizon": None,
         "macro_source": "final_revised",
         "harness_version": None,
+        "models": {},
         "seed": 42,
     }
+
+
+def test_a_run_config_carries_the_models_values() -> None:
+    values = {"lightgbm": {"leaves": [7, 31], "learning_rate": 0.05}}
+
+    config = RunConfig(panel_size=60, n_rows=4860, models=values)
+
+    assert config.model_dump(mode="json")["models"] == values
 
 
 def test_run_config_rejects_unknown_keys() -> None:

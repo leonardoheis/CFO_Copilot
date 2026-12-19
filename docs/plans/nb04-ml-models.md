@@ -553,6 +553,13 @@ trials one after another.
 
 **Files:**
 - Modify: `src/app/playground/04_ml_models.ipynb` (today four `TODO` sections)
+- Create: `src/app/playground/nb04_pieces.py` (`Bench`, `PieceKey`, `Piece`,
+  `run_pieces`, `run_records`) and `src/app/playground/nb04_reports.py` (the
+  section 4 tables), as NB03 keeps `nb03_selective.py`: pylint refuses a
+  notebook over 600 lines, and a worker process returns a piece whose type a
+  module defines. Both are outside coverage, like every playground file.
+- Modify: `src/app/services/tracking/config.py` (`RunConfig.models`)
+- Test: `tests/services/tracking/test_config.py`
 
 Follow `03_statistical_models.ipynb`: frozen inputs, the provenance cell that
 refuses edited modules, `SweepStore` pieces, records, W&B. Section by section:
@@ -563,8 +570,9 @@ refuses edited modules, `SweepStore` pieces, records, W&B. Section by section:
    calibration window. The harness's own 16 and 12 would reach back to 2009,
    where a company has one or two rows to train on. Everything below then runs
    without touching a calibration or test row, and stops before section 5.
-   **The Optuna check** (spec R12) is one cell here, skipped when `REHEARSAL` is
-   False: the registered LightGBM against the same forecaster with
+   **The Optuna check** (spec R12) is section 1. It always scores R12's rows
+   (up to 2017, 8 origins) in a folder not pinned to a commit, so the full run
+   loads the Checkpoint 1 pieces instead of skipping the cells: the registered LightGBM against the same forecaster with
    `OptunaLightGbmLearner`, four targets, h = 1 and h = 4, stored as a piece. It
    shows `holm_verdicts` for h = 1, both MAEs for h = 4, the settings each one
    chose per origin, and the verdict "grid holds" or "grid too small" (A11).
@@ -575,8 +583,9 @@ refuses edited modules, `SweepStore` pieces, records, W&B. Section by section:
    the piece: a list shared with the notebook would stay empty. One piece per
    variant, target, horizon and protocol, under
    `data/sweeps/nb04/<rehearsal|full>-<commit>/run<n>/` (Review Focus 5). The
-   registered models use both protocols; the variants use `harness.evaluate`
-   only. Registered models run first. A piece holds its evaluations, its
+   registered models and seasonal naive use both protocols (seasonal naive
+   for Protocol B's viable history and the coverage report); the variants use
+   `harness.evaluate` only. Registered models run first. A piece holds its evaluations, its
    `Choice` list and its run time. The timing table follows, with the elapsed
    time beside the sum of the pieces.
 3. **A7:** a second run of Protocol A for every variant, six at once, and of
@@ -606,14 +615,16 @@ refuses edited modules, `SweepStore` pieces, records, W&B. Section by section:
    one W&B run per target and protocol, `nb04-tabular-{variable}-{A|B}`; save
    each registered model's final fit under `models/trained/nb04/`. Each run's
    config carries the file's values (`RunConfig` gains
-   `models: dict[str, object] | None = None`, test first), and the run logs a
+   `models: dict[str, object]`, empty by default, test first), and the run logs a
    `chosen_settings` table: model, horizon, origin, training rows, setting,
    converged (spec R13, A12). Section 4's λ figure (spec R5) reads the same
    choices. The
    provenance cell already refuses an uncommitted `config/models.yaml`.
 
-- [ ] **Step 1: Write the cells** while the author does not have the notebook
-  open. Keep existing outputs, if any.
+- [x] **Step 1: Write the cells** while the author does not have the notebook
+  open. Keep existing outputs, if any. The ETS comparison and the Technology
+  coverage are empty in the rehearsal, whose rows end in 2017; SHAP uses the
+  final fit at h = 1.
 - [ ] **Step 2: Run** `uv run poe check`; expect exit 0.
 - [ ] **Step 3: Propose the commit** `feat(nb04): add the runs and reports`.
 
