@@ -284,7 +284,7 @@ The values themselves are spec R13's table, written in `config/models.yaml`
 - [x] **Step 8: Implement**, and move the values from `learners.py` to the file.
 - [x] **Step 9: Run** every hook on the changed and new files; expect exit 0. On real pre-2018 rows ElasticNet's 140 settings
   converge without a warning, 0.05 s per tuned fit.
-- [ ] **Step 10: Propose the commit** `feat(nb04): add the LightGBM, Ridge and ElasticNet learners`.
+- [x] **Step 10: Propose the commit** `feat(nb04): add the LightGBM, Ridge and ElasticNet learners`.
 
 ### Task 4: The forecaster
 
@@ -299,8 +299,9 @@ The values themselves are spec R13's table, written in `config/models.yaml`
   - `company_groups(training: pd.DataFrame, grouping: Grouping) -> pd.Series`
     (group label by ticker)
   - `Choice(NamedTuple)`: `origin: pd.Timestamp, training_rows: int, setting: Hashable, converged: bool`
-  - `TabularForecaster(learner: Learner, *, grouping: Grouping = Grouping.ALL, choices: list[Choice] | None = None)`,
-    a `Forecaster`. `choices` is shared by a run's folds, as NB03 shares `fits`.
+  - `TabularForecaster[SettingT](learner: Learner[SettingT], *, choices: list[Choice], grouping: Grouping = Grouping.ALL)`,
+    a `Forecaster`. `choices` is required: spec R5 keeps every choice, and a
+    run's folds share one list, as NB03 shares `fits`.
 
 **Rules:**
 - Validation rows: those whose `target_date` is among the last four distinct
@@ -311,16 +312,25 @@ The values themselves are spec R13's table, written in `config/models.yaml`
 - Volatility groups: three equal groups by the rank of each company's standard
   deviation of `growth_yoy_lag1` over the training rows.
 - A non-finite forecast becomes NaN.
+- A group with no rows before, or none inside, the last four quarters takes no
+  part in the choice and is still refit. If no group can take part, `fit`
+  raises `NothingToValidateError`, naming the origin: that happens only when
+  the training rows span four quarters or fewer.
+- A held-out company's group comes from its own rows under `ALL` and `SECTOR`;
+  under `VOLATILITY` and `COMPANY` it has none, and its forecast is missing.
+- `Choice.origin` is the latest target date of the training rows.
 
-- [ ] **Step 1: Write the failing tests**, with a recording learner where the
+- [x] **Step 1: Write the failing tests**, with a recording learner where the
   test is about which rows are used:
   - `test_the_last_four_target_quarters_validate`: the trial's training rows
     contain none of them, and the refit contains them all.
   - `test_the_setting_with_the_lowest_pooled_error_wins`: two groups prefer
     different settings; the one with the lower joint error is used for both.
+  - `test_a_tie_goes_to_the_first_candidate`.
+  - `test_training_of_four_quarters_or_fewer_is_refused`.
+  - In `test_grouping.py`: `test_companies_are_grouped_by_the_grouping` and
+    `test_volatility_groups_pair_companies_by_their_training_spread`.
   - `test_each_company_is_forecast_by_its_own_group`.
-  - `test_volatility_groups_read_only_the_training_rows`: adding later rows
-    outside `training` changes no group; six companies give groups of two.
   - `test_a_non_finite_forecast_is_missing`.
   - `test_each_fit_records_its_choice`: origin, row count, setting, and whether
     every group's fit converged.
@@ -329,9 +339,9 @@ The values themselves are spec R13's table, written in `config/models.yaml`
     missing at H = 8 (Review Focus 3).
   - `test_a_held_out_company_never_reaches_a_learner`: no call to the recording
     learner contains the ticker being scored (spec A3).
-- [ ] **Step 2: Run; expect assertion failures.**
-- [ ] **Step 3: Implement.** `sector` and `ticker` come from the rows.
-- [ ] **Step 4: Run; expect PASS.**
+- [x] **Step 2: Run; expect assertion failures.**
+- [x] **Step 3: Implement.** `sector` and `ticker` come from the rows.
+- [x] **Step 4: Run; expect PASS.**
 - [ ] **Step 5: Propose the commit** `feat(nb04): tune and fit inside the training rows`.
 
 ### Task 5: Registered models and variants
@@ -349,7 +359,7 @@ The values themselves are spec R13's table, written in `config/models.yaml`
     `macro_seed: int | None = None`, `arm: TargetArm | None = None`
     (None is the default arm); property `name: str`; methods
     `rows(dataset, *, panels, task) -> pd.DataFrame` and
-    `forecaster(choices: list[Choice] | None = None) -> TabularForecaster`
+    `forecaster(choices: list[Choice]) -> TabularForecaster`
   - `REGISTERED: Final[tuple[Variant, ...]]`
   - `explaining_variants(variable: TargetVariable) -> tuple[Variant, ...]`
 
