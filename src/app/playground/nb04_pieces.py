@@ -215,17 +215,26 @@ def run_piece(folder: Path, name: str, evaluate: PieceEvaluation) -> Piece:
     return SweepStore(directory=folder).load_or_run(name, timed)
 
 
+def _run_named_piece(
+    folder: Path, key: PieceKey, evaluate: PieceEvaluation
+) -> tuple[PieceKey, Piece]:
+    return key, run_piece(folder, key.name, evaluate)
+
+
 def run_pieces(folder: Path, jobs: PieceJobs, *, n_jobs: int) -> Pieces:
     """Run ``jobs`` in ``n_jobs`` processes: a change of time, not of results.
 
     Returns:
         Each job's piece, in the order of ``jobs``.
     """
-    finished = Parallel(n_jobs=n_jobs, return_as="generator")(
-        delayed(run_piece)(folder, key.name, evaluate) for key, evaluate in jobs.items()
+    # Unordered, so the bar counts every piece as it finishes, not only those
+    # behind the slowest one still running.
+    finished = Parallel(n_jobs=n_jobs, return_as="generator_unordered")(
+        delayed(_run_named_piece)(folder, key, evaluate)
+        for key, evaluate in jobs.items()
     )
-    progress = tqdm(finished, total=len(jobs), desc=folder.name, unit="piece")
-    return dict(zip(jobs, progress, strict=True))
+    pieces = dict(tqdm(finished, total=len(jobs), desc=folder.name, unit="piece"))
+    return {key: pieces[key] for key in jobs}
 
 
 def run_records(pieces: Pieces, provenance: RunProvenance) -> pd.DataFrame:

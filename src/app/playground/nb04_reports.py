@@ -4,6 +4,7 @@ from collections.abc import Mapping
 from typing import Final
 
 import matplotlib.pyplot as plt
+import numpy as np
 import pandas as pd
 from matplotlib.figure import Figure
 
@@ -211,19 +212,36 @@ def viable_histories(pieces: Pieces, histories: tuple[int, ...]) -> pd.DataFrame
     ])
 
 
+def _widths(key: PieceKey, evaluation: Evaluation) -> pd.DataFrame:
+    intervals = evaluation.intervals
+    width = intervals["upper_scaled"] - intervals["lower_scaled"]
+    return pd.DataFrame({
+        "median_width": width.groupby(intervals["level"]).median(),
+        "unbounded": width.isin([np.inf]).groupby(intervals["level"]).sum(),
+        "mean_width": evaluation.interval_metrics.pooled.set_index("level")[
+            "mean_width"
+        ],
+    }).assign(
+        model=key.model,
+        variable=key.variable.value,
+        horizon=key.horizon,
+        history=str(evaluation.history or "all"),
+    )
+
+
 def interval_widths(pieces: Pieces) -> pd.DataFrame:
-    """NB02 A6: Protocol B's mean interval width from H = 8 to the full history.
+    """NB02 A6: Protocol B's interval widths from H = 8 to the full history.
+
+    ACI makes an interval unbounded where it asks for more than the
+    calibration errors support, and one such interval makes the mean infinite;
+    the median and the count keep the cell readable.
 
     Returns:
-        One row per target, model, horizon and level; one column per H.
+        One row per target, model, horizon and level; per H the median width,
+        the unbounded intervals and the harness's mean width.
     """
     widths = pd.concat([
-        evaluation.interval_metrics.pooled.assign(
-            model=key.model,
-            variable=key.variable.value,
-            horizon=key.horizon,
-            history=str(evaluation.history or "all"),
-        )
+        _widths(key, evaluation).reset_index(names="level")
         for key, piece in pieces.items()
         if key.model in REGISTERED_NAMES and key.protocol == "B"
         for evaluation in piece.evaluations
@@ -231,8 +249,8 @@ def interval_widths(pieces: Pieces) -> pd.DataFrame:
     return widths.pivot_table(
         index=["variable", "model", "horizon", "level"],
         columns="history",
-        values="mean_width",
-    ).reindex(columns=HISTORY_ORDER)
+        values=["median_width", "unbounded", "mean_width"],
+    ).reindex(columns=HISTORY_ORDER, level="history")
 
 
 def _technology_coverage(evaluation: Evaluation) -> pd.Series:
