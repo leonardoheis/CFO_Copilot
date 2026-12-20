@@ -168,6 +168,8 @@ metrics. A model notebook never filters rows for testing.
     known on day one. Under Protocol A the same label is mild look-ahead (its
     history includes the test quarters); NB04's spec decides whether to
     recompute it per origin.
+    - **Closed 2026-12-20 by `nb04-ml-models.md` (R3, decision 4):** from
+      NB04 on it is used in neither protocol. It is dropped, not recomputed.
 - **Origins and cut-off.** As in Protocol A, applied to the held-out company.
 - **Fit isolation.** Every scored company and origin starts with an unfitted
   model whose training state is independent of other folds. The fit is used
@@ -365,6 +367,9 @@ appears without its sector breakdown (master plan §7).
   example the last 20 quarters) may sharpen Protocol A's intervals. It is not
   changed now: picking the window after these results would tune on the test
   set; NB04's spec decides it, before scoring any model.
+  - **Closed 2026-12-20 by `nb04-ml-models.md` (decision 2):** Protocol A's
+    scale stays the full history to date. The case for a shorter window came
+    from test results, and a change would refit every NB02 and NB03 model.
 - MAPIE (named in the thesis) is the implementation where its API fits the
   calibration rule above. Where it does not, the harness calibrates itself
   rather than bend the rule.

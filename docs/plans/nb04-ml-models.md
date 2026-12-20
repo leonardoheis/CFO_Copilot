@@ -630,18 +630,36 @@ refuses edited modules, `SweepStore` pieces, records, W&B. Section by section:
 
 ### Checkpoint 1 — the author runs the rehearsal
 
-- [ ] Run sections 0 to 4 with `REHEARSAL = True`, revenue and operating income
+- [x] Run sections 0 to 4 with `REHEARSAL = True`, revenue and operating income
   only, except the Optuna check, which uses the four targets. It scores origins
-  from 2015 to 2017.
-- [ ] Check: no missing prediction; UNH and UNP are forecast; A7's comparison is
-  exact; the timing table gives the full run's estimate.
-- [ ] Record the times here. If the full run exceeds two nights, stop and decide
-  together; do not cut variants silently.
-- [ ] Record the Optuna check's verdict here and in the spec (A11). If the grid is
+  from 2015 to 2017. **Run 2026-12-19 at commit `91218198`; outputs in
+  `988e995`.**
+- [x] Check: no missing prediction; UNH and UNP are forecast; A7's comparison is
+  exact; the timing table gives the full run's estimate. **All met:** the A1/A2
+  table is empty; A7 compared 470,880 records exactly, the Protocol B repeat in
+  one process; every ElasticNet fit converged; no forecast lies 10 past ranges
+  from the last value.
+- [x] Record the times here. If the full run exceeds two nights, stop and decide
+  together; do not cut variants silently. **Times:** the Optuna check 12 min 46 s;
+  run 1, 352 pieces, 1.03 h elapsed for 6.17 h of pieces; run 2's Protocol A,
+  312 pieces, 14 min; its Protocol B repeat, 3 pieces in one process, 17 min.
+  LightGBM's Protocol B is about 26 min a piece, most of the time. The cell's
+  estimate, 4.8 h, ignores that later origins train on 2 to 3 times more rows:
+  the full run should take about 10 to 15 h, one night.
+- [x] Record the Optuna check's verdict here and in the spec (A11). If the grid is
   too small, widen it once as R12 states: propose the values, change Task 3's
   grid test first, rerun the check's LightGBM piece, and amend the spec.
-- [ ] **Last moment to change the design.** After Checkpoint 2 any change would
-  be chosen on the test rows.
+  **Grid holds** (spec R12): Optuna lower on 1 of 4 targets at h = 1, every p
+  1.0 after Holm.
+- [x] **Last moment to change the design.** After Checkpoint 2 any change would
+  be chosen on the test rows. **No design change.** Two report changes before
+  the full run, which change no forecast or record: the progress bar counts
+  pieces as they finish; Protocol B's width table adds the median width and the
+  count of unbounded intervals. Ridge, revenue, h = 4, gave six unbounded 95 %
+  intervals (GE and LLY, 2016-Q2 to Q4, H = 40 and all): ACI raised the level
+  after early misses of 16.9 % and 11.9 %, past what the calibration errors
+  support, and the harness then returns an unbounded interval by design
+  (`conformal.py`). One such interval makes the cell's mean width infinite.
 
 ### Task 10: Close the documents before scoring
 
@@ -651,7 +669,9 @@ refuses edited modules, `SweepStore` pieces, records, W&B. Section by section:
   `docs/CFO_COPILOT_MASTER_PLAN.md` (D8, D26, NB04),
   `docs/notes/validation-set-rationale.md`
 
-- [ ] **Step 1: Write the amendments**, dated, each pointing to the NB04 spec:
+- [x] **Step 1: Write the amendments**, dated, each pointing to the NB04 spec
+  (2026-12-20). The thesis's two paragraphs are drafted in the validation note;
+  `main.tex` changes in Task 11's thesis round, where its bib keys are added:
   - NB02 R3: `seasonality_regime` is used in neither protocol from NB04 on.
   - NB02 R8: Protocol A's scale window stays the full history.
   - Training rows R5: pooled models keep rows with missing features.

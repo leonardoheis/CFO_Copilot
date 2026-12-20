@@ -293,6 +293,12 @@ that costs accuracy.
 The rehearsal scores 8 origins, so the test detects only a large difference. A
 grid that holds means "no clear loss was found", not "the grid is optimal".
 
+**Result, 2026-12-19, before any calibration or test error (A11): the grid
+holds.** At h = 1 Optuna had the lower MAE on 1 of the 4 targets (revenue,
+0.0433 against 0.0436, one-sided p = 0.32); after Holm's correction every p is
+1.0. At h = 4 it was lower on revenue only. The grid is kept. Rehearsal commit
+`91218198`, outputs committed in `988e995`.
+
 ### R13 — The grids live in a file, and every value has a reason
 
 - **`config/models.yaml`** holds, per model, the values it chooses from and the
@@ -379,7 +385,7 @@ quantiles of the best values.
 | A8 | The NB02 and NB03 records are unchanged |
 | A9 | The production image builds and `GET /health` answers in it |
 | A10 | R11's first condition is reported as met or not met |
-| A11 | R12's check is reported for the four targets, with its verdict, and is dated before the first test error |
+| A11 | R12's check is reported for the four targets, with its verdict, and is dated before the first test error. **Met 2026-12-19:** grid holds (R12) |
 | A12 | The models read their values from `config/models.yaml`; a run with that file uncommitted is refused; W&B shows the file's values and the chosen settings |
 
 ## Out of scope
