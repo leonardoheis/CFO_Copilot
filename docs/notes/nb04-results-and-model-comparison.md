@@ -464,9 +464,11 @@ to a significant two-sided test at 5 %.
   issue is disclosed rather than re-run.
 
 **Reproduced 2026-12-21** from SEC companyfacts and the stored records, with
-the one-sided Diebold–Mariano test the thesis uses everywhere:
+the one-sided Diebold–Mariano test the thesis uses everywhere. Repeat it with
+`uv run python -m app.playground.restatement_check` (reads SEC; ignores
+filings after the 2026-10-30 freeze):
 
-- Restated quarters: 5.0 % of operating income (133 of 2,681, 27 companies);
+- Restated quarters: 5.0 % of operating income (133 of 2,668, 27 companies);
   5.1 to 5.7 % of revenue, depending on whether a change of tag counts. The
   higher revenue share includes scale typos in filings (KMB 2009, MDT 2010).
 - Affected Protocol A rows: 13.3 %, 14 companies.
