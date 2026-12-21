@@ -2,9 +2,10 @@ from collections.abc import Iterator
 from itertools import product
 
 import matplotlib.pyplot as plt
+import numpy as np
 import pandas as pd
 import pytest
-from matplotlib.collections import LineCollection
+from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 
 from app.services.evaluation import (
@@ -16,6 +17,7 @@ from app.services.evaluation import (
 MODELS = ("seasonal_naive", "naive")
 HORIZONS = (1, 4)
 HISTORIES = ("8", "12", "all")
+LEVELS = [0.8, 0.9, 0.95]
 pytestmark = pytest.mark.usefixtures("close_figures")
 
 
@@ -41,22 +43,42 @@ def test_mae_by_sector_draws_one_heatmap_per_model() -> None:
     assert figure.get_suptitle() == "revenue, Protocol A"
 
 
-def test_coverage_reliability_marks_each_nominal_level() -> None:
+def _dashed_levels(axes: Axes) -> list[float]:
+    return [
+        float(np.asarray(line.get_ydata())[0])
+        for line in axes.lines
+        if line.get_linestyle() == "--"
+    ]
+
+
+def test_coverage_reliability_draws_one_panel_per_model_over_the_horizons() -> None:
     pooled = pd.DataFrame([
-        {"model": model, "level": level, "coverage": level + 0.01}
-        for model, level in product(MODELS, (0.8, 0.9, 0.95))
+        {"model": model, "horizon": horizon, "level": level, "coverage": level + 0.01}
+        for model, horizon, level in product(MODELS, HORIZONS, LEVELS)
+    ])
+
+    figure = coverage_reliability_figure(pooled, title="revenue, Protocol A")
+
+    assert _titles(figure) == list(MODELS)
+    assert figure.get_suptitle() == "revenue, Protocol A"
+    for axes in figure.axes:
+        assert axes.get_xticks().tolist() == list(HORIZONS)
+        assert _dashed_levels(axes) == pytest.approx(LEVELS)
+
+
+def test_coverage_reliability_shades_the_range_over_histories() -> None:
+    pooled = pd.DataFrame([
+        {"model": "naive", "horizon": horizon, "level": 0.8, "coverage": coverage}
+        for horizon, coverage in product(HORIZONS, (0.78, 0.80, 0.85))
     ])
 
     figure = coverage_reliability_figure(pooled, title="revenue, Protocol B")
 
     (axes,) = figure.axes
-    assert axes.get_title() == "revenue, Protocol B"
-    nominal = [
-        lines.get_segments()[0][0][1]
-        for lines in axes.collections
-        if isinstance(lines, LineCollection)
-    ]
-    assert nominal == pytest.approx([0.8, 0.9, 0.95])
+    (band,) = axes.collections
+    heights = np.asarray(band.get_paths()[0].vertices)[:, 1]
+    assert (heights.min(), heights.max()) == pytest.approx((0.78, 0.85))
+    assert "range over the histories" in figure.get_supxlabel()
 
 
 def test_error_by_history_draws_one_panel_per_horizon_in_history_order() -> None:

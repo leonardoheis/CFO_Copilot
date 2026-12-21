@@ -28,13 +28,13 @@ class FakeRun:
 
     def __init__(self) -> None:
         self.tables: dict[str, pd.DataFrame] = {}
-        self.figures: list[str] = []
+        self.figures: dict[str, Figure] = {}
 
     def log_table(self, name: str, table: pd.DataFrame) -> None:
         self.tables[name] = table
 
-    def log_figure(self, name: str, _figure: Figure) -> None:
-        self.figures.append(name)
+    def log_figure(self, name: str, figure: Figure) -> None:
+        self.figures[name] = figure
 
 
 @pytest.fixture
@@ -102,4 +102,24 @@ def test_a_run_logs_its_protocols_tables_and_figures(
     assert run.tables.keys() == TABLE_NAMES
     for table in run.tables.values():
         assert table["protocol"].eq(protocol).all()
-    assert run.figures == figures
+    assert list(run.figures) == figures
+
+
+def test_a_table_only_model_is_logged_but_not_drawn(
+    tables: dict[str, pd.DataFrame],
+) -> None:
+    variant = "seasonal_naive_variant"
+    with_variant = {
+        name: pd.concat([table, table.assign(model=variant)], ignore_index=True)
+        for name, table in tables.items()
+    }
+    run = FakeRun()
+
+    log_evaluation_run(
+        run, with_variant, variable=REVENUE, protocol="A", table_only=[variant]
+    )
+
+    for table in run.tables.values():
+        assert set(table["model"]) == {"seasonal_naive", variant}
+    for figure in run.figures.values():
+        assert [axes.get_title() for axes in figure.axes] == ["seasonal_naive"]

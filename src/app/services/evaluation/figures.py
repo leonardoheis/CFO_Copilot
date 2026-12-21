@@ -40,29 +40,56 @@ def mae_by_sector_figure(by_sector: pd.DataFrame, *, title: str) -> Figure:
                 ax=panel,
             )
             panel.set(title=model, xlabel="horizon", ylabel="")
+        # Long sector names are drawn wider than measured, under the heatmap.
+        axes[0][0].tick_params(axis="y", pad=12)
         figure.suptitle(title)
         figure.set_layout_engine("tight")
     return figure
 
 
 def coverage_reliability_figure(pooled: pd.DataFrame, *, title: str) -> Figure:
-    """Empirical coverage at each nominal level, one point per run of a model.
+    """Empirical coverage by horizon, one panel per model, one colour per level.
 
-    ``pooled`` holds ``model, level, coverage``; a dashed line marks each
-    nominal level, so a point above it over-covers.
+    ``pooled`` holds ``model, horizon, level, coverage``; a dashed line marks
+    each nominal level, so a line above it over-covers.
 
     Returns:
-        The figure.
+        The figure, one panel per model in the order they appear.
     """
+    models = list(dict.fromkeys(pooled["model"]))
     levels = sorted(pooled["level"].unique())
+    colours = dict(zip(levels, sns.color_palette(n_colors=len(levels)), strict=True))
     with sns.axes_style(_STYLE):
-        figure, axes = plt.subplots(figsize=(7, 5))
-        sns.stripplot(pooled, x="level", y="coverage", hue="model", dodge=True, ax=axes)
-        for position, level in enumerate(levels):
-            axes.hlines(
-                level, position - 0.4, position + 0.4, colors="grey", linestyles="--"
+        figure, axes = plt.subplots(
+            1, len(models), figsize=(4 * len(models), 4), sharey=True, squeeze=False
+        )
+        for panel, model in zip(axes[0], models, strict=True):
+            sns.lineplot(
+                pooled[pooled["model"] == model],
+                x="horizon",
+                y="coverage",
+                hue="level",
+                palette=colours,
+                marker="o",
+                errorbar=("pi", 100),
+                legend=model == models[-1],
+                ax=panel,
             )
-        axes.set(title=title, xlabel="nominal level", ylabel="empirical coverage")
+            for level, colour in colours.items():
+                panel.axhline(level, color=colour, linestyle="--", linewidth=1)
+            panel.set(
+                title=model,
+                xlabel="horizon",
+                ylabel="empirical coverage",
+                xticks=sorted(pooled["horizon"].unique()),
+            )
+        sns.move_legend(
+            axes[0][-1], "center left", bbox_to_anchor=(1, 0.5), title="nominal level"
+        )
+        # Protocol B scores a horizon once per history: a line is then a mean.
+        if pooled.duplicated(["model", "horizon", "level"]).any():
+            figure.supxlabel("line: mean; shaded: range over the histories")
+        figure.suptitle(title)
         figure.set_layout_engine("tight")
     return figure
 

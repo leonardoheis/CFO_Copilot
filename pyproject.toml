@@ -73,6 +73,7 @@ dev = [
 research = [
     "ipykernel>=7.3.0",
     "setuptools<81",
+    "shap>=0.54.1",
     "tqdm>=4.70.1",
     "wandb>=0.26.1",
     "ydata-profiling>=4.18.4",
@@ -227,6 +228,7 @@ module = [
     "sklearn.*",
     "statsmodels.*",
     "ydata_profiling.*",
+    "shap.*",
 ]
 ignore_missing_imports = true
 
