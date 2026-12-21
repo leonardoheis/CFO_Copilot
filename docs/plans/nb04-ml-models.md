@@ -18,9 +18,11 @@ orchestrates, as NB03's does.
 accepted 2026-12-15, amended 2026-12-16 with the Optuna check (R12) and
 2026-12-18 with the values file (R13).
 
-**Status:** Tasks 1 to 10 and both checkpoints are done; the full run finished
-2026-12-21. Task 11: the [results note](../notes/nb04-results-and-model-comparison.md) is written and the thesis
-round is edited, waiting for the author's review. The pull request is left.
+**Status:** done, 2026-12-21. Tasks 1 to 11 and both checkpoints are complete:
+the full run, the [results note](../notes/nb04-results-and-model-comparison.md),
+the thesis round (thesis repository `0badf32` and after) and
+[pull request #23](https://github.com/leonardoheis/CFO_Copilot/pull/23).
+Follow-up work is in [`playground-reorganisation.md`](playground-reorganisation.md).
 
 ## Global Constraints
 
@@ -725,11 +727,15 @@ runs. To redraw the charts, run cell 1 and then section 6. They need
   - Met: propose a separate plan for R11's second condition. It is not started
     here.
 - [x] **Step 3: Propose the commit** `docs(nb04): record the results`. Done as `379f85a`.
-- [ ] **Step 4: Thesis** (`cfo-copilot-thesis`), in its own round and with the
+- [x] **Step 4: Thesis** (`cfo-copilot-thesis`), in its own round and with the
   author's approval: the paragraph "Sin conjunto de validación", and NB04's
-  method and results, the Optuna check included.
-- [ ] **Step 5: Propose the pull request.** Merge with a merge commit, so the
-  commit the records cite stays in `master`.
+  method and results, the Optuna check included. Done as `0badf32` in the thesis
+  repository, with the author's terminology in `a7e2254`. Later rounds added
+  the cumulative comparison and the restated SEC values
+  ([`thesis-update.md`](thesis-update.md)).
+- [x] **Step 5: Propose the pull request.** Merge with a merge commit, so the
+  commit the records cite stays in `master`. Opened as
+  [#23](https://github.com/leonardoheis/CFO_Copilot/pull/23), 2026-12-21.
 
 ## Spec coverage
 
