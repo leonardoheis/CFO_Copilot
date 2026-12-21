@@ -19,8 +19,8 @@ accepted 2026-12-15, amended 2026-12-16 with the Optuna check (R12) and
 2026-12-18 with the values file (R13).
 
 **Status:** Tasks 1 to 10 and both checkpoints are done; the full run finished
-2026-12-21. Task 11: the [results note](../notes/nb04-results-and-model-comparison.md) is written; the thesis
-round and the pull request are left.
+2026-12-21. Task 11: the [results note](../notes/nb04-results-and-model-comparison.md) is written and the thesis
+round is edited, waiting for the author's review. The pull request is left.
 
 ## Global Constraints
 
@@ -719,12 +719,12 @@ runs. To redraw the charts, run cell 1 and then section 6. They need
 
 - [x] **Step 1: Write the note** in the NB03 note's order: exit criterion,
   comparisons, pros and cons, what can and cannot be claimed.
-- [x] **Step 2: Report R11.** **Met, 2026-12-21** (spec R11). The author decides
-  whether the second condition gets its plan.
+- [x] **Step 2: Report R11.** **Met, 2026-12-21.** The author decided the
+  same day not to run the second condition: CatBoost is not used (spec R11).
   - Not met: CatBoost stays optional; add the sentence for the thesis.
   - Met: propose a separate plan for R11's second condition. It is not started
     here.
-- [ ] **Step 3: Propose the commit** `docs(nb04): record the results`.
+- [x] **Step 3: Propose the commit** `docs(nb04): record the results`. Done as `379f85a`.
 - [ ] **Step 4: Thesis** (`cfo-copilot-thesis`), in its own round and with the
   author's approval: the paragraph "Sin conjunto de validación", and NB04's
   method and results, the Optuna check included.

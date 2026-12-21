@@ -341,7 +341,7 @@ LightGBM against each linear model, h = 1, one-sided p:
 | Free cash flow | −2.1 % | 0.088 | −2.5 % | 0.081 | No |
 
 One target was enough. Trees are what helps, so a second tree model is a fair
-question. The second condition is not started here (section 9).
+question. The author decided not to pursue it (section 9).
 
 ## 5. Points to disclose
 
@@ -526,7 +526,8 @@ to a significant two-sided test at 5 %.
 - *Did you tune enough?* The grid was checked against a 50-trial Optuna search
   on data up to 2017: no clear loss. The tree count is the exception (5.3).
 - *Why not a neural network or CatBoost?* Foundation models come in a later
-  notebook. CatBoost has a rule written before the results (R11).
+  notebook. CatBoost is the same family as LightGBM, which already ties ETS, so
+  it would not change the conclusion's question (R11). It was not run.
 - *How do you know the test data did not guide the choices?* The grids, tests
   and variants were committed before the first test error, and every record
   names its commit.
@@ -536,9 +537,9 @@ to a significant two-sided test at 5 %.
 
 ## 9. Decisions and open items
 
-- **CatBoost (R11), the author's decision.** The second condition compares it
-  with LightGBM on the 12 calibration origins, which score nothing at h = 1. It
-  needs its own short plan, and it has not started.
+- **CatBoost is not used** (the author's decision, 2026-12-21; reasons in spec
+  R11). It would compare two tree libraries, not two approaches. It was never
+  run, so do not say it is worse.
 - **NB08:** ETS and LightGBM in the Model Confidence Set; whether to adopt
   volatility groups; whether to consider `log_diff4` for revenue, knowing it
   was seen on the test rows; whether combining ETS and LightGBM helps, since
