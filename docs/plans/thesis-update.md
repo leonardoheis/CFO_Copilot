@@ -109,7 +109,8 @@ section:
 
    ```bash
    OUT=../cfo-copilot-thesis/figuras/comparacion
-   uv run python -m app.playground.model_comparison_charts "$OUT"
+   uv run python -m app.playground.model_comparison_charts
+   cp build/model_comparison/*.html "$OUT"
    for chart in clasificacion_modelos comparaciones_modelos; do
      "/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe" --headless \
        --no-pdf-header-footer --print-to-pdf="$(cygpath -wa "$OUT/$chart.pdf")" \
@@ -190,7 +191,8 @@ NB04's limits are in its results section until then.
 
 ### 2026-12-21 — The cumulative comparison
 
-**Status:** edited and compiled; waits for the author's review and commit.
+**Status:** committed in the thesis repository (`2c3720b`, then `81873f0` with
+the chart PDFs and the restated SEC values' limitation).
 
 At the author's request, NB03's "Clasificación de modelos" and "Comparaciones y
 selección de modelos" moved to `sec:comparacion-acumulada`, at the end of the

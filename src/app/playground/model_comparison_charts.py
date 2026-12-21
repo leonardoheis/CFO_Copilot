@@ -2,10 +2,9 @@
 
 Run from the repository root, then print each page to PDF with a browser::
 
-    uv run python -m app.playground.model_comparison_charts <folder>
+    uv run python -m app.playground.model_comparison_charts
 """
 
-import sys
 from collections import Counter
 from collections.abc import Sequence
 from math import log
@@ -28,6 +27,9 @@ from app.playground.model_comparison import (
 )
 
 TEMPLATES: Final = Path(__file__).parent / "templates"
+# A fixed folder, not one named on the command line: SonarCloud reads that as
+# path traversal (pythonsecurity:S8707).
+CHARTS: Final = Path(__file__).parents[3] / "build" / "model_comparison"
 METRICS: Final = ("mae", "rmse", "mase", "mape")
 SHORTEST_HISTORY: Final = "8"
 HISTORIES: Final = (SHORTEST_HISTORY, "12", "20", "40", FULL_HISTORY)
@@ -274,4 +276,4 @@ def write_charts(
 
 
 if __name__ == "__main__":
-    write_charts(task_scores(), Path(sys.argv[1]))
+    write_charts(task_scores(), CHARTS)
