@@ -463,7 +463,22 @@ to a significant two-sided test at 5 %.
   the registered conclusions do not depend on the restated rows, so the
   issue is disclosed rather than re-run.
 
-**For the thesis (limitations):**
+**Reproduced 2026-12-21** from SEC companyfacts and the stored records, with
+the one-sided Diebold–Mariano test the thesis uses everywhere:
+
+- Restated quarters: 5.0 % of operating income (133 of 2,681, 27 companies);
+  5.1 to 5.7 % of revenue, depending on whether a change of tag counts. The
+  higher revenue share includes scale typos in filings (KMB 2009, MDT 2010).
+- Affected Protocol A rows: 13.3 %, 14 companies.
+- h = 1 to 3: every conclusion holds.
+- h = 4 against the baseline, without affected rows: **operating income keeps
+  its advantage** (−5.2 %, p = 0.015), EBITDA loses it (−3.9 %, p = 0.081) and
+  free cash flow gains it (−3.8 %, p = 0.013). The table above says operating
+  income loses it because its intervals are two-sided. The thesis reports
+  these one-sided results.
+
+**For the thesis (limitations), first draft; the thesis's text is
+`sec:limites-nb04`:**
 
 > SEC financial values are taken from each period's most recent filing, so
 > part of the history reflects restatements filed after the forecast origin,
@@ -510,9 +525,9 @@ to a significant two-sided test at 5 %.
 5. **`log_diff4` at h = 4 (4.5).** Do not present it as solving revenue one
    year ahead.
 6. **The variants.** None replaces a registered model.
-7. **Gains one year ahead.** Beating the baseline at h = 4 on operating income
-   and EBITDA does not survive removing the restated rows (5.5). Say *"about
-   as good as seasonal naive one year ahead."*
+7. **Gains one year ahead.** At h = 4 they are small and change with the
+   restated rows: EBITDA's does not survive removing them, and operating
+   income's does only on the one-sided test (5.5). Call them *"indications."*
 
 ## 8. Questions a committee is likely to ask
 
