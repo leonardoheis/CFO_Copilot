@@ -17,6 +17,11 @@ from app.services.tabular import (
     load_models_config,
 )
 from app.settings import Settings
+from tests.services.evaluation.conftest import (
+    TWO_COMPANIES,
+    Company,
+    growing_revenue_panels,
+)
 
 REVENUE = TargetVariable.REVENUE
 TARGET_QUARTERS = pd.date_range("2018-03-31", periods=12, freq="QE")
@@ -205,24 +210,11 @@ def harness() -> EvaluationHarness:
 
 @pytest.fixture
 def panels() -> dict[str, pd.DataFrame]:
-    rng = np.random.default_rng(0)
-    season = np.tile([1.0, 1.2, 1.1, 1.3], len(QUARTERS) // 4)
-    return {
-        ticker: pd.DataFrame({
-            "ticker": ticker,
-            "sector": sector,
-            "date": QUARTERS,
-            REVENUE: 100.0
-            * season
-            * growth ** (np.arange(len(QUARTERS)) / 4)
-            * np.exp(rng.normal(0.0, 0.01, len(QUARTERS))),
-        })
-        for ticker, sector, growth in (
-            ("AAA", "Technology", 1.10),
-            ("BBB", "Energy", 1.05),
-            ("CCC", "Energy", 0.97),
-        )
-    }
+    return growing_revenue_panels(
+        QUARTERS,
+        (*TWO_COMPANIES, Company("CCC", "Energy", 0.97)),
+        np.tile([1.0, 1.2, 1.1, 1.3], len(QUARTERS) // 4),
+    )
 
 
 @pytest.fixture
