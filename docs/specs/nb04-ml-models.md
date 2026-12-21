@@ -2,7 +2,10 @@
 
 Status: accepted 2026-12-15, with every default confirmed. Amended 2026-12-16:
 the Optuna check (R12). Amended 2026-12-18: the grids live in a file, and every
-value has a stated reason (R13). Plan:
+value has a stated reason (R13). **Results recorded 2026-12-21** (R6, R7, R8,
+R11 and Acceptance); no requirement changed after the run. Results note:
+[`docs/notes/nb04-results-and-model-comparison.md`](../notes/nb04-results-and-model-comparison.md).
+Plan:
 [`docs/plans/nb04-ml-models.md`](../plans/nb04-ml-models.md).
 
 ## Problem
@@ -187,6 +190,19 @@ Each is a one-sided HLN-corrected Diebold–Mariano test (NB02 R9), with Holm's
 correction over its four targets, at 5 %. Every other comparison is
 descriptive: its p-value is shown and it supports no claim alone.
 
+**Result, 2026-12-21** (run `run-5a974f3077d44be4b470fc4f7446a8f7`, commit
+`81b7e7e`): **T1 holds on all four targets; T2 holds on none.** MAE at h = 1:
+
+| Target | Pooled | Local | T1, Holm p | With macro | Without | T2, Holm p |
+|---|---|---|---|---|---|---|
+| Revenue | 0.0477 | 0.0522 | 0.0015 | 0.0477 | 0.0479 | 1.0 |
+| Operating income | 0.0121 | 0.0136 | 0.0015 | 0.0121 | 0.0120 | 1.0 |
+| EBITDA | 0.0122 | 0.0135 | 0.0015 | 0.0122 | 0.0121 | 1.0 |
+| Free cash flow | 0.0176 | 0.0192 | 0.0012 | 0.0176 | 0.0177 | 1.0 |
+
+So the exit criterion is met, with a positive answer on pooling and a negative
+one on macro.
+
 ### R7 — Variants that explain the result
 
 Protocol A only, LightGBM and Ridge, all horizons. Each changes one thing from
@@ -217,6 +233,11 @@ test error would select on the test data. Whether clustered pooling is adopted
 (the master plan's fallback rule) is decided in NB08, with the Model
 Confidence Set.
 
+**Result, 2026-12-21, descriptive.** Against pooling all 60 companies,
+LightGBM's MAE is higher within sector in all 16 cells (+0.7 to +7.3 %), and
+not clearly different within volatility groups (−1.5 to +2.3 %). Shuffled
+macro is as good as real macro at h = 1 (−0.3 to +0.9 %).
+
 ### R8 — Reports
 
 - Each registered model against the baseline to beat **and against ETS**,
@@ -230,6 +251,21 @@ Confidence Set.
   compared between cyclical and defensive sectors (D24).
 - Forecasts far outside a company's past range are listed with their share of
   the cell's error, as NB03 did for its failed fits.
+
+**Result, 2026-12-21, descriptive** (sections 4.1 to 4.8 of the results note):
+
+- LightGBM beats the baseline to beat in 13 of 16 target and horizon cells
+  (p < 0.05). With full history it ties ETS: 1 of 16 cells.
+- Minimum viable H: 8 for all three models on operating income, EBITDA and
+  free cash flow; none on revenue, because of h = 4.
+- With 8 or 12 quarters of history, LightGBM's MAE is lower than ETS's in all
+  32 cells, with p < 0.05 in 29.
+- **Closes NB02 A6's question:** intervals do not narrow from H = 8 to the full
+  history. The median width falls in 59 of 144 cells.
+- **Closes NB02 R8's question:** growth features help Technology revenue, but
+  do not solve it. At the last two origins LightGBM's 80 % intervals held
+  56 % of the values, seasonal naive's 44 %.
+- No forecast was more than 10 past ranges from the last reported value.
 
 ### R9 — Records, tracking, reproducibility
 
@@ -264,6 +300,12 @@ computed. CatBoost then runs in full and is reported whatever its result. If
 either fails, it stays optional and the thesis says why, without claiming it
 is worse: it was not tested on the test rows. Testing it first on the test rows
 and keeping it if it won would select on the test data.
+
+**Result, 2026-12-21: the first condition is met.** At h = 1 LightGBM beats
+both Ridge and ElasticNet on revenue, operating income and EBITDA (every
+p < 0.001), and not on free cash flow (p = 0.088 and 0.081). The second
+condition has not been run. It needs its own plan, and the author decides
+whether to start it. Until then CatBoost stays optional.
 
 ### R12 — LightGBM's grid is checked once against Optuna
 
@@ -372,6 +414,9 @@ quantiles of the best values.
 | S14 | Optuna's LightGBM tuner, `optuna-integration`, `optimize.py` at commit `d91f451` | https://github.com/optuna/optuna-integration/blob/d91f451eedaff48c40e4d4a85477990e05435f98/optuna_integration/lightgbm/_lightgbm_tuner/optimize.py | L212–214: `lambda_l1`, `lambda_l2` 1e-8 to 10, log; L222–227: `feature_fraction`, `bagging_fraction` 0.4 to 1; L580–585: `min_child_samples` grid 5, 10, 25, 50, 100 |
 
 ## Acceptance
+
+**All met, 2026-12-21.** A3 is covered by the test suite; A9 was checked
+2026-12-19. The evidence for each is in section 3 of the results note.
 
 | # | Check |
 |---|---|

@@ -118,6 +118,36 @@ edited files to the author and wait; the author commits.
 
 ## Round log
 
+### 2026-12-21 — NB04, the pooled models (planned, not started)
+
+**Status:** waits for the author's approval. Nothing in the thesis repo has
+changed.
+
+Not a data round: NB04 ran on the `thesis_2026-10-30` freeze, so steps 1–3 and
+the NB00/NB01 figures do not apply. Inputs: run
+`run-5a974f3077d44be4b470fc4f7446a8f7` at `81b7e7e` (harness `nb02-v1.3.0`);
+its records, eight W&B runs `nb04-tabular-{target}-{A|B}` and the notebook's
+section 6 charts; spec `nb04-ml-models.md` and note
+`nb04-results-and-model-comparison.md`.
+
+Planned edits to `main.tex`:
+
+| Location | Change |
+|---|---|
+| Sin conjunto de validación | Ridge and ElasticNet choose a penalty, so they move to the models that tune. Text drafted in `validation-set-rationale.md` |
+| New `sec:met-nb04` (Metodología) | pooled and direct models, features and the naive anchor, tuning on the last four training quarters, the grid values (R13, drafted in the same note), the Optuna check (R12), T1 and T2 with Holm's correction, the variants |
+| New `sec:res-nb04` (Resultados) | note sections 4 and 5: MAE table, T1, T2, short histories against ETS, minimum viable H, intervals, SHAP. The limits in 5 go with the results |
+| `tab:notebooks` exit-criterion text | NB04's criterion met: pooling helps, macro does not |
+| CatBoost | one sentence, once the author decides on R11's second condition. Not run, so never "worse" |
+
+Wording follows note section 7: "matches" ETS with full history, not "beats";
+the short-history result is descriptive; `log_diff4` is not presented as a
+result.
+
+`references.bib`: the keys proposed in `validation-set-rationale.md`;
+`ke2017lightgbm`, `lundberg2017shap` and `lundberg2020treeshap` are there
+already. Figures: copy the chosen section 6 charts to `figuras/nb04/`.
+
 ### 2026-12-14 — NB03, the corrected N8 pair's provenance
 
 Not a data round. Inputs: run `run-5f15862118424c99b7cf0d52e292e6ca`

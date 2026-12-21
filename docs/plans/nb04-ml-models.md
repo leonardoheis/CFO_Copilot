@@ -18,7 +18,9 @@ orchestrates, as NB03's does.
 accepted 2026-12-15, amended 2026-12-16 with the Optuna check (R12) and
 2026-12-18 with the values file (R13).
 
-**Status:** in progress.
+**Status:** Tasks 1 to 10 and both checkpoints are done; the full run finished
+2026-12-21. Task 11: the [results note](../notes/nb04-results-and-model-comparison.md) is written; the thesis
+round and the pull request are left.
 
 ## Global Constraints
 
@@ -342,7 +344,7 @@ The values themselves are spec R13's table, written in `config/models.yaml`
 - [x] **Step 2: Run; expect assertion failures.**
 - [x] **Step 3: Implement.** `sector` and `ticker` come from the rows.
 - [x] **Step 4: Run; expect PASS.**
-- [ ] **Step 5: Propose the commit** `feat(nb04): tune and fit inside the training rows`.
+- [x] **Step 5: Propose the commit** `feat(nb04): tune and fit inside the training rows`.
 
 ### Task 5: Registered models and variants
 
@@ -401,7 +403,7 @@ The values themselves are spec R13's table, written in `config/models.yaml`
 - [x] **Step 2: Run; expect assertion failures.**
 - [x] **Step 3: Implement.**
 - [x] **Step 4: Run; expect PASS.**
-- [ ] **Step 5: Propose the commit** `feat(nb04): register the models and their variants`.
+- [x] **Step 5: Propose the commit** `feat(nb04): register the models and their variants`.
 
 ### Task 6: The registered tests and ETS
 
@@ -417,7 +419,7 @@ The values themselves are spec R13's table, written in `config/models.yaml`
   - `compare_with_records(evaluation: Evaluation, records: pd.DataFrame) -> ErrorComparison`:
     against one stored model's Protocol A records for the same task
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - `test_holm_s_correction_matches_the_hand_worked_values`: p of 0.01, 0.02,
     0.03 and 0.04 become 0.04, 0.06, 0.06 and 0.06, so only the first beats.
   - `test_a_lower_p_with_a_higher_error_does_not_beat`.
@@ -435,7 +437,7 @@ The values themselves are spec R13's table, written in `config/models.yaml`
   `compare_errors` and `compare_with_records` share one private comparison
   of a scored evaluation with another model's forecasts.
 - [x] **Step 4: Run; expect PASS.**
-- [ ] **Step 5: Propose the commit** `feat(evaluation): correct registered tests and compare with stored records`.
+- [x] **Step 5: Propose the commit** `feat(evaluation): correct registered tests and compare with stored records`.
 
 ### Task 7: SHAP values, and the image still starts
 
@@ -456,7 +458,7 @@ The values themselves are spec R13's table, written in `config/models.yaml`
     the mean absolute value by sector. Ablation groups overlap, so they cannot
     be summed.
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - `test_contributions_and_the_base_value_sum_to_the_forecast`.
   - `test_a_feature_the_model_ignores_contributes_nothing`.
   - `test_the_api_starts_without_lightgbm`: in a fresh interpreter
@@ -469,7 +471,8 @@ The values themselves are spec R13's table, written in `config/models.yaml`
     only, the one package that injects.
 - [x] **Step 2: Run; expect assertion failures for the first two.**
 - [x] **Step 3: Implement** with LightGBM's own `predict(pred_contrib=True)`
-  (TreeSHAP). The `shap` package is not added.
+  (TreeSHAP). **Changed 2026-12-21:** `shap` is in the `research` group, only to
+  draw section 6's charts. LightGBM still calculates the values.
 - [x] **Step 4: Run; expect PASS.**
 - [x] **Step 5: Build and start the image** (spec A9), with Docker Desktop
   running: `uv run poe docker-build`, then `uv run poe docker-run`, then
@@ -480,7 +483,7 @@ The values themselves are spec R13's table, written in `config/models.yaml`
   (`{"status":"healthy",...}`), no traceback. `import lightgbm` in the image
   fails: `OSError: libgomp.so.1: cannot open shared object file`. **NB09 must
   install `libgomp1` in the image before it serves LightGBM.**
-- [ ] **Step 6: Propose the commit** `feat(nb04): explain LightGBM by sector`.
+- [x] **Step 6: Propose the commit** `feat(nb04): explain LightGBM by sector`.
 
 ### Task 8: The Optuna check's learner
 
@@ -547,7 +550,7 @@ trials one after another.
 - [x] **Step 4: Implement.** A trial's objective is its lowest validation MAE over
   the 20 tree and shrinkage pairs.
 - [x] **Step 5: Run; expect PASS.**
-- [ ] **Step 6: Propose the commit** `feat(nb04): add the Optuna search that checks the grid`.
+- [x] **Step 6: Propose the commit** `feat(nb04): add the Optuna search that checks the grid`.
 
 ### Task 9: The notebook
 
@@ -625,8 +628,8 @@ refuses edited modules, `SweepStore` pieces, records, W&B. Section by section:
   open. Keep existing outputs, if any. The ETS comparison and the Technology
   coverage are empty in the rehearsal, whose rows end in 2017; SHAP uses the
   final fit at h = 1.
-- [ ] **Step 2: Run** `uv run poe check`; expect exit 0.
-- [ ] **Step 3: Propose the commit** `feat(nb04): add the runs and reports`.
+- [x] **Step 2: Run** `uv run poe check`; expect exit 0.
+- [x] **Step 3: Propose the commit** `feat(nb04): add the runs and reports`.
 
 ### Checkpoint 1 — the author runs the rehearsal
 
@@ -681,16 +684,31 @@ refuses edited modules, `SweepStore` pieces, records, W&B. Section by section:
     LightGBM; the paragraph for `main.tex` is corrected.
   - Thesis methodology: one paragraph summarizing spec R13's table, citing its
     sources, with λ called the thesis's own design.
-- [ ] **Step 2: Propose the commit** `docs(nb04): close the questions left to NB04`.
+- [x] **Step 2: Propose the commit** `docs(nb04): close the questions left to NB04`.
   It comes before Checkpoint 2, so the history shows the rules preceded the
   scores.
 
 ### Checkpoint 2 — the author runs the full run
 
-- [ ] Restart the kernel, set `REHEARSAL = False`, run sections 0 to 4.
-- [ ] Check A1, A2, A4, A5, A6, A7 and A10, and report the results together.
-- [ ] With the author's explicit approval, run section 5: it writes the results
-  store and publishes to W&B.
+- [x] Restart the kernel, set `REHEARSAL = False`, run sections 0 to 4.
+  **Run at commit `81b7e7e`, finished 2026-12-21.** Times, with 8 workers: run 1,
+  688 pieces, 3 h 37 min; run 2's Protocol A 1 h 1 min; its Protocol B repeat
+  44 min. Checkpoint 1 expected 10 to 15 h.
+- [x] Check A1, A2, A4, A5, A6, A7 and A10, and report the results together.
+  **All met.** T1 holds on the four targets, T2 on none, R11's first condition
+  is met; A7 compared 1,786,800 records exactly.
+- [x] With the author's explicit approval, run section 5: it writes the results
+  store and publishes to W&B. **Run ID `run-5a974f3077d44be4b470fc4f7446a8f7`**,
+  eight W&B runs, earlier records unchanged (A8). Outputs in `2177876`.
+- [x] **Added 2026-12-21: section 6, the charts** (`636a72e`). At the author's
+  request it draws the results and SHAP values from the stored pieces, and
+  adds the charts to the eight W&B runs. Its code is in
+  `src/app/playground/nb04_charts.py` and `WandbTracker.continue_run`. It fits
+  and scores nothing new for the records.
+
+**Do not run section 5 or "Run All" again:** it would create duplicate W&B
+runs. To redraw the charts, run cell 1 and then section 6. They need
+`data/sweeps/nb04/full-81b7e7e2b529`, which git ignores: keep that folder.
 
 ### Task 11: Results
 
@@ -699,9 +717,10 @@ refuses edited modules, `SweepStore` pieces, records, W&B. Section by section:
 - Modify: the NB04 spec (results of T1, T2 and R11's first condition), this
   plan (status), `docs/plans/thesis-update.md` (a dated round)
 
-- [ ] **Step 1: Write the note** in the NB03 note's order: exit criterion,
+- [x] **Step 1: Write the note** in the NB03 note's order: exit criterion,
   comparisons, pros and cons, what can and cannot be claimed.
-- [ ] **Step 2: Report R11.**
+- [x] **Step 2: Report R11.** **Met, 2026-12-21** (spec R11). The author decides
+  whether the second condition gets its plan.
   - Not met: CatBoost stays optional; add the sentence for the thesis.
   - Met: propose a separate plan for R11's second condition. It is not started
     here.
