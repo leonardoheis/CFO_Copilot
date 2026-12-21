@@ -2,6 +2,58 @@
 
 <!-- version list -->
 
+## v0.14.0 (2026-12-21)
+
+### Bug Fixes
+
+- **nb04**: Count pieces as they finish, and show unbounded intervals
+  ([`12bdf45`](https://github.com/leonardoheis/CFO_Copilot/commit/12bdf45e6b899b1e8ff0705e72b99e3c845a540c))
+
+### Features
+
+- **docs**: Update plans and specs for NB04 results
+  ([`379f85a`](https://github.com/leonardoheis/CFO_Copilot/commit/379f85a536c48f08f19f764b83c92d379f5db5fb))
+
+- **evaluation**: Correct registered tests and compare with stored records
+  ([`018aa36`](https://github.com/leonardoheis/CFO_Copilot/commit/018aa36976a53b888ec35fa8dc232c3cf041e032))
+
+- **nb04**: Add the LightGBM, Ridge and ElasticNet learners
+  ([`bebba2d`](https://github.com/leonardoheis/CFO_Copilot/commit/bebba2de4a52cd73f8ef76658fd10a7ca95afeec))
+
+- **nb04**: Add the Optuna search that checks the grid
+  ([`6fdeebd`](https://github.com/leonardoheis/CFO_Copilot/commit/6fdeebd430b1831f4c968f2b12c5562e7c4b28d1))
+
+- **nb04**: Add the runs and reports
+  ([`9121819`](https://github.com/leonardoheis/CFO_Copilot/commit/91218198de632774e1732a52e7b4af3969ef15cd))
+
+- **nb04**: Build the rows of one task
+  ([`61c3488`](https://github.com/leonardoheis/CFO_Copilot/commit/61c34888cd55bc7e6002318362d580319559bf59))
+
+- **nb04**: Draw the charts in the notebook and add them to W&B
+  ([`636a72e`](https://github.com/leonardoheis/CFO_Copilot/commit/636a72ee9715d5fc76b0ec1a9c864fc1d2368af9))
+
+- **nb04**: Explain LightGBM by sector, and keep it out of the API
+  ([`e01d49d`](https://github.com/leonardoheis/CFO_Copilot/commit/e01d49dde5acb2bab1faa4228830e43b747c30f8))
+
+- **nb04**: Name the feature groups
+  ([`f1e608a`](https://github.com/leonardoheis/CFO_Copilot/commit/f1e608ade365b0eddba28f7287957e29e60c7292))
+
+- **nb04**: Record the full run and its results
+  ([`2177876`](https://github.com/leonardoheis/CFO_Copilot/commit/21778761181e5dbcd8938e16a8235aa2a487170b))
+
+- **nb04**: Register the models and their variants
+  ([`bf9173f`](https://github.com/leonardoheis/CFO_Copilot/commit/bf9173f8e87e44d27456029b67a4c73bdb5eeb85))
+
+- **nb04**: Tune and fit inside the training rows
+  ([`d060919`](https://github.com/leonardoheis/CFO_Copilot/commit/d0609196c9069748fbcd445a0c2e3fa3f5dba089))
+
+- **playground**: Add the repeatable SEC restatement check
+  ([`845eb5e`](https://github.com/leonardoheis/CFO_Copilot/commit/845eb5ef17e9bf4909a0bd3a4c597a343e949629))
+
+- **playground**: Generate the cumulative model comparison charts
+  ([`8bc6296`](https://github.com/leonardoheis/CFO_Copilot/commit/8bc62962a3d1a9c4aeb270c2ec705fc781c476b2))
+
+
 ## v0.13.0 (2026-12-15)
 
 ### Features
