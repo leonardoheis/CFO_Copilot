@@ -118,35 +118,47 @@ edited files to the author and wait; the author commits.
 
 ## Round log
 
-### 2026-12-21 — NB04, the pooled models (planned, not started)
+### 2026-12-21 — NB04, the pooled models
 
-**Status:** waits for the author's approval. Nothing in the thesis repo has
-changed.
+**Status:** edited and compiled; waits for the author's review and commit in the
+thesis repo.
 
 Not a data round: NB04 ran on the `thesis_2026-10-30` freeze, so steps 1–3 and
 the NB00/NB01 figures do not apply. Inputs: run
 `run-5a974f3077d44be4b470fc4f7446a8f7` at `81b7e7e` (harness `nb02-v1.3.0`);
-its records, eight W&B runs `nb04-tabular-{target}-{A|B}` and the notebook's
-section 6 charts; spec `nb04-ml-models.md` and note
-`nb04-results-and-model-comparison.md`.
+spec `nb04-ml-models.md` and note `nb04-results-and-model-comparison.md`.
 
-Planned edits to `main.tex`:
+`main.tex`:
 
 | Location | Change |
 |---|---|
-| Sin conjunto de validación | Ridge and ElasticNet choose a penalty, so they move to the models that tune. Text drafted in `validation-set-rationale.md` |
-| New `sec:met-nb04` (Metodología) | pooled and direct models, features and the naive anchor, tuning on the last four training quarters, the grid values (R13, drafted in the same note), the Optuna check (R12), T1 and T2 with Holm's correction, the variants |
-| New `sec:res-nb04` (Resultados) | note sections 4 and 5: MAE table, T1, T2, short histories against ETS, minimum viable H, intervals, SHAP. The limits in 5 go with the results |
-| `tab:notebooks` exit-criterion text | NB04's criterion met: pooling helps, macro does not |
-| CatBoost | one sentence, once the author decides on R11's second condition. Not run, so never "worse" |
+| New `sec:met-nb04` (Metodología) | one model for 60 companies, features and the naive anchor, missing values, tuning and the grid's reasons (R13), the Optuna check (R12), T1 and T2 with Holm, the variants |
+| New `sec:res-nb04` (Resultados) | `tab:mae-nb04`, `tab:hipotesis-nb04`, `tab:ablacion-nb04`, `tab:historia-nb04`, two figures, intervals, limits |
+| New `sec:catboost` | why CatBoost is not used; never "worse", it was not run |
+| Sin conjunto de validación | Ridge and ElasticNet moved to the models that tune |
+| Method opening, results opening | they cover NB00 to NB04; NB04's exit criterion |
+| NB02 results | the two questions left to NB04 are answered: Technology revenue, and the scale window (full history kept) |
+| `sec:res-nb03`, h = 4 | points to NB04 for the direct model |
+| `ap:atributos` | NB04 drops the seasonality regime and adds the naive anchor |
+| Acronyms | SHAP |
 
-Wording follows note section 7: "matches" ETS with full history, not "beats";
-the short-history result is descriptive; `log_diff4` is not presented as a
-result.
+`references.bib`, ten entries, each checked 2026-12-21 at its DOI, its
+publisher's page or R's manual (Holm): `friedman2001greedy`,
+`hastie2009elements`, `hoerl1970ridge`, `zou2005elasticnet`,
+`friedman2010glmnet`, `bates1969combination`, `clark2009combining`,
+`akiba2019optuna`, `holm1979simple`, `prokhorenkova2018catboost`.
 
-`references.bib`: the keys proposed in `validation-set-rationale.md`;
-`ke2017lightgbm`, `lundberg2017shap` and `lundberg2020treeshap` are there
-already. Figures: copy the chosen section 6 charts to `figuras/nb04/`.
+Figures, `figuras/nb04/` (2): byte-identical to W&B run `oarn2qyt`'s
+`shap_by_feature_13` and `mae_by_sector_12`.
+
+Checked: the MAEs, T1, T2, the ablations, the comparison with ETS by history,
+coverage and widths at the 80 % level were recomputed from the stored records
+and match. The rest comes from the results note. Compile: 126 pages, no
+undefined references; the three overfull boxes are bibliography URLs. Summary for
+the author: `cfo-copilot-thesis/RESUMEN_NB04_MODELOS_SOBRE_ATRIBUTOS.md`.
+
+Open: "Puntos fuertes y limitaciones" and the conclusion are still placeholders;
+NB04's limits are in its results section until then.
 
 ### 2026-12-14 — NB03, the corrected N8 pair's provenance
 

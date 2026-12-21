@@ -303,9 +303,22 @@ and keeping it if it won would select on the test data.
 
 **Result, 2026-12-21: the first condition is met.** At h = 1 LightGBM beats
 both Ridge and ElasticNet on revenue, operating income and EBITDA (every
-p < 0.001), and not on free cash flow (p = 0.088 and 0.081). The second
-condition has not been run. It needs its own plan, and the author decides
-whether to start it. Until then CatBoost stays optional.
+p < 0.001), and not on free cash flow (p = 0.088 and 0.081).
+
+**Decision, 2026-12-21 (the author's): CatBoost is not used, and the second
+condition is not run.** Why:
+
+- It would answer no question of the thesis. Trees already beat the linear
+  models and tie ETS with full history. A second library of the same family
+  compares libraries, not approaches.
+- One of its two new ideas is how it handles categorical features. Here there
+  are two, sector and target quarter, and removing either changes LightGBM's
+  MAE by 1.6 % at most. The other, ordered boosting, is untested.
+- A fourth registered model needs its own justified grid, both protocols and
+  the repeat run. That time goes to NB05 to NB07.
+
+**CatBoost was never run, so nothing says it is worse.** The decision came
+after the test results, but it adds and removes no forecast.
 
 ### R12 — LightGBM's grid is checked once against Optuna
 
@@ -435,7 +448,7 @@ quantiles of the best values.
 
 ## Out of scope
 
-- Running CatBoost (R11 states what would bring it in).
+- Running CatBoost (closed 2026-12-21, reasons in R11).
 - The Model Confidence Set and the choice of a final model (NB08).
 - Quantile regression and bootstrap intervals (decision 1 below).
 - Own-history features of the other lines (growth of opex, EBITDA
