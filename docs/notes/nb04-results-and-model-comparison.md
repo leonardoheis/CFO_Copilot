@@ -4,10 +4,10 @@ Run `run-5a974f3077d44be4b470fc4f7446a8f7`, commit `81b7e7e`, data freeze
 `thesis_2026-10-30`, harness `nb02-v1.3.0`; finished 2026-12-21. Spec
 [`nb04-ml-models.md`](../specs/nb04-ml-models.md), plan
 [`nb04-ml-models.md`](../plans/nb04-ml-models.md). Numbers come from the
-stored records (`data/results/`) and the notebook's outputs. Three analyses
+stored records (`data/results/`) and the notebook's outputs. Four analyses
 were run on the same records outside the notebook (2026-12-21): LightGBM
-against ETS by history (4.6), the per-company counts (4.2) and the grid's edge
-(5.3). ETS is NB03's, from run `run-d1f95425707e453584aaae0c96ce01d0`.
+against ETS by history (4.6), the per-company counts (4.2), the grid's edge
+(5.3) and the restatement check (5.5). ETS is NB03's, from run `run-d1f95425707e453584aaae0c96ce01d0`.
 
 Sections 2.1 to 2.7 of the [NB03 note](nb03-results-and-model-comparison.md)
 explain the data, the error scale, both protocols, the intervals and the
@@ -372,6 +372,110 @@ With 60 companies it is already there: the mean λ was 0.90 to 0.99 in every
 cell, with no consistent relation to the number of rows (Spearman −0.31 to
 +0.30).
 
+### 5.5 SEC values are latest-filed, so some history is restated
+
+*Checked 2026-12-21 on the stored records, without refitting any model.*
+
+**What happens.** SEC's companyfacts API returns every value a company filed
+for a period, once per filing: the
+[EDGAR API page](https://www.sec.gov/search-filings/edgar-application-programming-interfaces)
+says `companyconcept` returns "all the XBRL disclosures from a single company
+(CIK) and concept", and each fact in the JSON carries its `accn`, `filed`,
+`form`, `fy` and `fp`. Ingestion keeps the latest one:
+
+- `src/app/data/sources/sec_edgar/xbrl_facts.py:88-89`: `_latest_filed`
+  keeps the fact with the greatest `filed` date.
+- `src/app/data/sources/sec_edgar/xbrl.py:117, 125`: a native quarter comes
+  from `latest_fact_per_period`.
+- `xbrl.py:172-200`: a quarter derived as a total minus earlier quarters takes
+  the first-reported value when both agree, else the one nearer the previous
+  quarter.
+
+So a quarter's history can hold a restatement filed after a forecast origin:
+a real forecaster at that origin saw the original value.
+
+**Examples** (revenue, USD millions; SEC companyfacts, fetched 2026-12-21):
+
+| Quarter | First reported | Latest, in the panel |
+|---|---|---|
+| KO Q2 2018 | 8,927 — 10-Q filed 2018-07-26, accn 0000021344-18-000032 | 9,421 — 10-Q filed 2019-07-25, accn 0000021344-19-000034 |
+| KO Q4 2017 (year minus 9 months, 27,898) | 7,512 — year 35,410, 10-K filed 2018-02-23, accn 0000021344-18-000008 | 8,314 — year 36,212, 8-K filed 2019-09-20, accn 0000021344-19-000039 |
+| IBM Q1 2021 | 17,730 — 10-Q filed 2021-04-27, accn 0001558370-21-004922 | 13,187 — 10-Q filed 2022-04-26, accn 0001558370-22-005983 (after the Kyndryl spin-off) |
+| AT&T Q1 2022 | 38,105 — 10-Q filed 2022-05-03, accn 0000732717-22-000042 | 29,712 — 10-K filed 2023-02-13, accn 0000732717-23-000011 (after the WarnerMedia spin-off) |
+
+The two KO quarters were already recorded in
+[`sec-companyfacts-coverage.md`](../specs/sec-companyfacts-coverage.md).
+
+**How much.** For each native quarterly fact, first-filed against latest-filed
+value, keeping only quarters whose latest value matches the frozen panel.
+Revenue and operating income only, so this is a lower bound.
+
+| Target | Quarters checked | Moved by more than 0.5 % of revenue | Companies | Median move |
+|---|---|---|---|---|
+| Revenue | 3,030 | 134 (4.4 %) | 32 | 7.8 % of revenue |
+| Operating income | 2,665 | 130 (4.9 %) | 27 | 1.3 % of revenue |
+
+The largest are spin-off and discontinued-operations recasts (IBM 2021, AT&T
+2021–22, APD 2016, ABT 2012). 46 of the operating-income cases are 2017
+quarters, recast for the pension-cost reclassification adopted in 2018
+(ASU 2017-07).
+
+**Effect on the results.** A test row is *affected* if a restated quarter
+falls between 8 quarters before its origin (the longest lag a feature reads)
+and its target quarter: 13.6 % of Protocol A test rows, 14 companies. The
+stored LightGBM, ETS and baseline records were re-scored on the other rows.
+Each cell shows the mean difference in MAE across the 16 origins, as a share
+of the other model's MAE, with a 95 % interval: Student's t on 15 degrees of
+freedom, with the Harvey–Leybourne–Newbold correction and Newey–West
+variance up to lag h − 1, the same construction as the Diebold–Mariano test
+(NB02 R9). Where that variance estimate came out negative, the plain standard
+error of the 16 origins was used. An interval that excludes zero corresponds
+to a significant two-sided test at 5 %.
+
+| Target | h | LightGBM vs baseline to beat, all rows | Without affected rows | LightGBM vs ETS, all rows | Without affected rows |
+|---|---|---|---|---|---|
+| Revenue | 1 | −16.9 [−21.8, −12.0] | −15.2 [−20.4, −10.0] | −3.6 [−10.4, +3.2] | −4.0 [−11.5, +3.5] |
+| | 2 | −14.6 [−24.7, −4.4] | −12.2 [−21.1, −3.3] | +5.0 [−11.0, +20.9] | +4.5 [−11.5, +20.5] |
+| | 3 | −9.2 [−27.3, +8.9] | −12.6 [−30.3, +5.1] | +7.1 [−11.9, +26.1] | +4.9 [−14.0, +23.7] |
+| | 4 | +3.0 [−20.2, +26.3] | −1.2 [−21.1, +18.6] | +5.9 [−10.7, +22.5] | +2.5 [−11.0, +16.1] |
+| Operating income | 1 | −19.3 [−27.8, −10.7] | −18.8 [−27.7, −9.9] | −0.2 [−8.4, +8.0] | +1.0 [−7.0, +9.0] |
+| | 2 | −15.9 [−20.1, −11.6] | −15.1 [−18.6, −11.7] | +1.1 [−8.6, +10.7] | +4.3 [−5.6, +14.2] |
+| | 3 | −9.9 [−16.2, −3.7] | −10.0 [−16.7, −3.3] | −0.3 [−12.0, +11.3] | +1.6 [−9.4, +12.7] |
+| | 4 | −5.1 [−6.8, −3.4] | −4.5 [−9.5, +0.5] | −3.1 [−9.1, +2.9] | −2.4 [−3.8, −0.9] |
+| EBITDA | 1 | −18.4 [−26.5, −10.4] | −17.9 [−26.1, −9.7] | −0.4 [−7.7, +6.9] | +0.6 [−6.7, +7.8] |
+| | 2 | −16.0 [−22.4, −9.6] | −15.9 [−21.2, −10.6] | −0.9 [−8.8, +6.9] | +1.4 [−5.9, +8.6] |
+| | 3 | −11.5 [−18.6, −4.4] | −11.4 [−19.2, −3.7] | −3.0 [−12.8, +6.9] | −0.9 [−10.8, +9.0] |
+| | 4 | −5.2 [−9.3, −1.0] | −3.2 [−9.9, +3.6] | −3.9 [−7.0, −0.7] | −2.4 [−7.7, +3.0] |
+| Free cash flow | 1 | −12.2 [−17.8, −6.5] | −11.5 [−16.3, −6.7] | −0.0 [−4.6, +4.6] | +1.1 [−4.3, +6.5] |
+| | 2 | −6.5 [−9.9, −3.2] | −7.0 [−9.1, −4.9] | +0.9 [−6.2, +8.0] | +1.3 [−6.6, +9.3] |
+| | 3 | −6.6 [−10.5, −2.8] | −7.2 [−11.4, −2.9] | −2.9 [−8.2, +2.5] | −2.6 [−7.9, +2.7] |
+| | 4 | −2.7 [−5.4, +0.1] | −3.9 [−6.0, −1.7] | −1.6 [−7.4, +4.2] | −2.3 [−8.1, +3.4] |
+
+- **Every conclusion at h = 1 to 3 holds** without the affected rows: the same
+  cells beat the baseline, and LightGBM stays tied with ETS.
+- **At h = 4 the gains are small and fragile.** Against the baseline,
+  operating income and EBITDA lose significance without the affected rows,
+  and free cash flow gains it. Read h = 4 as "about as good as seasonal
+  naive", not as a win.
+- **Why not re-run.** A first-reported panel would mean a new data freeze and
+  re-running NB00 to NB04 (more than 18 hours of computing for NB03 and NB04
+  alone), and new run IDs beside the registered ones. The check above shows
+  the registered conclusions do not depend on the restated rows, so the
+  issue is disclosed rather than re-run.
+
+**For the thesis (limitations):**
+
+> SEC financial values are taken from each period's most recent filing, so
+> part of the history reflects restatements filed after the forecast origin,
+> mainly spin-off recasts (IBM 2021, AT&T 2021–22) and the 2018
+> reclassification of pension costs. Comparing first-filed with latest-filed
+> XBRL facts, 4.4 % of revenue quarters and 4.9 % of operating-income quarters
+> differ by more than 0.5 % of revenue; they touch 13.6 % of Protocol A test
+> rows. Baselines and models read the same panel, so comparisons between them
+> are fair, but absolute errors may be slightly optimistic. Excluding the
+> affected rows leaves every conclusion at h = 1 to 3 unchanged; one year
+> ahead, the small gains over the baseline are not robust.
+
 ## 6. Pros and cons of each model
 
 | Model | Pros | Cons | Verdict |
@@ -406,6 +510,9 @@ cell, with no consistent relation to the number of rows (Spearman −0.31 to
 5. **`log_diff4` at h = 4 (4.5).** Do not present it as solving revenue one
    year ahead.
 6. **The variants.** None replaces a registered model.
+7. **Gains one year ahead.** Beating the baseline at h = 4 on operating income
+   and EBITDA does not survive removing the restated rows (5.5). Say *"about
+   as good as seasonal naive one year ahead."*
 
 ## 8. Questions a committee is likely to ask
 
@@ -423,6 +530,9 @@ cell, with no consistent relation to the number of rows (Spearman −0.31 to
 - *How do you know the test data did not guide the choices?* The grids, tests
   and variants were committed before the first test error, and every record
   names its commit.
+- *Did the models see restated data?* Yes, the SEC values are latest-filed.
+  Without the 13.6 % of test rows a restatement touches, every conclusion at
+  h = 1 to 3 holds (5.5).
 
 ## 9. Decisions and open items
 
