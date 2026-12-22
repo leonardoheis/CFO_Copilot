@@ -192,9 +192,10 @@ def test_a_fit_that_runs_out_of_iterations_says_so(rows: pd.DataFrame) -> None:
     # Two nearly equal features take the solver many passes to share out.
     nearly_equal = rows.assign(margin=rows["growth"] + 0.01 * rows["margin"])
     setting = ElasticNetSetting(l1_ratio=0.5, penalty_share=0.001)
+    learner = ElasticNetLearner(FEATURES, one_iteration)
 
     with pytest.warns(ConvergenceWarning):
-        fitted = ElasticNetLearner(FEATURES, one_iteration).fit(nearly_equal, setting)
+        fitted = learner.fit(nearly_equal, setting)
 
     assert not fitted.converged
     assert np.isfinite(fitted.predict(nearly_equal)).all()

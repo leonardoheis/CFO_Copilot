@@ -55,9 +55,8 @@ table { border-spacing:0; border-collapse:separate; table-layout:fixed; width:10
   transform:translate(-50%,-50%); background:#865a98; box-shadow:0 0 0 1.5px white; }
 .point.frontier { color:#115d43; }
 .point.frontier i { background:#087859; }
-.point span { position:absolute; top:-11px; left:8px; }
+.point span { position:absolute; top:-6px; left:8px; }
 .point small { font-size:8.6px; font-weight:500; }
-.point span { top:-6px; }
 .point.left span { left:auto; right:18px; }
 .axis-label { text-align:center; position:absolute; top:calc(100% + 17px); width:100%;
   color:#42594d; font-size:8.5px; }
@@ -98,11 +97,11 @@ table { border-spacing:0; border-collapse:separate; table-layout:fixed; width:10
     <section class="panel">
       <h2>Tiempo frente a precisión</h2>
       <p class="detail">Rango medio por MAE en A. El rango 1 es el mejor.</p>
-      <div class="chart" role="img" aria-label="Rango medio por MAE frente al tiempo de evaluación de cada modelo">
+      <figure class="chart" aria-label="Rango medio por MAE frente al tiempo de evaluación de cada modelo">
         $grid
         <ul class="points">$points</ul>
         <span class="axis-label">Tiempo de evaluación en minutos · escala logarítmica</span>
-      </div>
+      </figure>
       <p class="annotate">En verde, los modelos que ningún otro supera a la vez en tiempo y en rango.</p>
     </section>
     <section class="panel">

@@ -128,13 +128,15 @@ def task_scores(models: Sequence[ComparedModel] = COMPARED) -> pd.DataFrame:
         scored["history"].astype(int).astype(str).replace("0", FULL_HISTORY)
     )
     score = partial(point_metrics, by=["model", "protocol", "history", "horizon"])
+    by_variable = dict(tuple(scored.groupby("variable")))
     return pd.concat(
         [
-            score(rows.assign(baseline_scaled=np.nan), variable=variable).assign(
-                variable=variable.value
-            )
+            score(
+                by_variable[variable.value].assign(baseline_scaled=np.nan),
+                variable=variable,
+            ).assign(variable=variable.value)
             for variable in TARGET_VARIABLES
-            if len(rows := scored[scored["variable"].eq(variable.value)])
+            if variable.value in by_variable
         ],
         ignore_index=True,
     )

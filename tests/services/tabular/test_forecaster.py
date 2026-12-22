@@ -188,9 +188,10 @@ def test_each_fit_records_its_choice() -> None:
 def test_training_of_four_quarters_or_fewer_is_refused() -> None:
     train = _training_rows({"AAA": "Energy"})
     four_quarters = train[train["target_date"].isin(LAST_FOUR)]
+    forecaster = TabularForecaster(ConstantLearner((0.0,)), choices=[])
 
     with pytest.raises(NothingToValidateError, match="2020-12-31"):
-        TabularForecaster(ConstantLearner((0.0,)), choices=[]).fit(four_quarters)
+        forecaster.fit(four_quarters)
 
 
 QUARTERS = pd.date_range("2016-03-31", periods=28, freq="QE")

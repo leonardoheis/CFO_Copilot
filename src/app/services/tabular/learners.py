@@ -163,6 +163,7 @@ class _LinearDesign:
                     # A company may never report a feature (UNH's gross margin).
                     SimpleImputer(strategy="median", keep_empty_features=True),
                     StandardScaler(),
+                    memory=None,
                 ),
                 self._numeric,
             ),

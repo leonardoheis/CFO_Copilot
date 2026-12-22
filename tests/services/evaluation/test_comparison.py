@@ -199,9 +199,10 @@ def test_records_of_another_horizon_are_refused(
 ) -> None:
     growth, naive = growth_and_naive
     records = naive.records(model="seasonal_naive", provenance=PROVENANCE)
+    another_horizon = records.assign(horizon=TASK.horizon + 1)
 
     with pytest.raises(EvaluationError, match="horizon"):
-        compare_with_records(growth, records.assign(horizon=TASK.horizon + 1))
+        compare_with_records(growth, another_horizon)
 
 
 def test_a_voided_comparison_still_counts_among_the_four_targets() -> None:
