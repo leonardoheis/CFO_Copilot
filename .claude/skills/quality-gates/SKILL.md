@@ -102,6 +102,11 @@ pass, rerun `quality-gates` to confirm the row is gone, then stop. Propose a spl
 over the threshold; extract duplicated code only when it is a genuine rule,
 not a repeated call. Run the project's full checks before reporting done.
 
+A duplicate pair you review and keep goes under `dry.reviewed` in the config,
+keyed `left.py:line ↔ right.py:line` as the report prints it, with the verdict
+as its value: the report shows the verdict instead of the proposed fix. When
+either line moves, the key no longer matches and the pair asks for review again.
+
 ## 4. Mutation (on request)
 
 ```bash

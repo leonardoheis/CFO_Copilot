@@ -145,6 +145,16 @@ def test_the_report_links_each_finding(project: Path) -> None:
     assert "[src/app/data/a.py:6](../src/app/data/a.py#L6) ↔ [src/app/main.py:1]" in report
 
 
+def test_a_reviewed_pair_shows_its_verdict_instead_of_the_proposed_fix(project: Path) -> None:
+    reviewed = {"src/app/data/a.py:6 ↔ src/app/main.py:1": "kept: same shape, different rules"}
+    config = {**CONFIG, "dry": {**CONFIG["dry"], "reviewed": reviewed}}
+
+    report = render_report(config, [], dry_findings())
+
+    assert "| 1.00 | reviewed, kept: same shape, different rules |" in report
+    assert "extract only if" not in report
+
+
 def test_a_blocking_gate_with_findings_fails_the_report(project: Path) -> None:
     report = render_report(CONFIG, crap_findings(CONFIG), dry_findings())
 

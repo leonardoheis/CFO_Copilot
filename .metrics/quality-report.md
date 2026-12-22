@@ -15,7 +15,7 @@ Do not edit: fix the code and commit again.
 |---|---|---|---|
 | dry | [src/app/services/diagnostics/transform_comparison.py:59](../src/app/services/diagnostics/transform_comparison.py#L59) ↔ [src/app/services/features/transforms.py:52](../src/app/services/features/transforms.py#L52) | 1.00 | extract only if it is one rule, not a repeated call |
 | dry | [src/app/services/diagnostics/transform_comparison.py:96](../src/app/services/diagnostics/transform_comparison.py#L96) ↔ [src/app/services/features/transforms.py:76](../src/app/services/features/transforms.py#L76) | 1.00 | extract only if it is one rule, not a repeated call |
-| dry | [src/app/services/tabular/learners.py:79](../src/app/services/tabular/learners.py#L79) ↔ [src/app/services/tabular/optuna_learner.py:40](../src/app/services/tabular/optuna_learner.py#L40) | 0.87 | extract only if it is one rule, not a repeated call |
+| dry | [src/app/services/tabular/learners.py:79](../src/app/services/tabular/learners.py#L79) ↔ [src/app/services/tabular/optuna_learner.py:40](../src/app/services/tabular/optuna_learner.py#L40) | 0.87 | reviewed, kept: two constructors that store three arguments; a fitted model and a search config share no rule |
 
 **Near the CRAP threshold** (8 ≤ CRAP ≤ 10, passing)
 
