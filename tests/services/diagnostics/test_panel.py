@@ -57,9 +57,10 @@ def test_companies_without_a_full_diagnosis_get_no_regime() -> None:
 
 def test_fewer_companies_than_regimes_is_a_named_error() -> None:
     diagnostics = _diagnostics({"A": 0.1, "B": 0.9})
+    clusterer = _clusterer(n_regimes=3)
 
     with pytest.raises(TooFewCompaniesError) as caught:
-        _clusterer(n_regimes=3).assign(diagnostics, variable="revenue_usd_m")
+        clusterer.assign(diagnostics, variable="revenue_usd_m")
 
     assert (caught.value.companies, caught.value.regimes) == (2, 3)
 

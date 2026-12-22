@@ -42,8 +42,11 @@ def test_a_builder_that_peeks_one_quarter_ahead_is_caught(
         features = builder.build(panel, horizon=1, regimes=REGIMES)
         return features.assign(peek=panel["revenue_usd_m"].shift(-1))
 
+    panel = make_panel()
+
     with pytest.raises(LeakageError, match="peek") as caught:
-        guard.check(leaky, make_panel(), origins=[8])
+        guard.check(leaky, panel, origins=[8])
+
     assert caught.value.columns == ("peek",)
 
 

@@ -154,11 +154,11 @@ def test_real_rate_is_fed_funds_minus_cpi(make_panel: PanelFactory) -> None:
 
 def test_static_group_needs_a_regime_for_the_company(make_panel: PanelFactory) -> None:
     panel = make_panel(ticker="AAA")
+    builder = FeatureBuilder(spec=_spec(FeatureGroup.STATIC))
+    other_company_only = pd.Series({"BBB": 1})
 
     with pytest.raises(MissingRegimeError, match="AAA"):
-        FeatureBuilder(spec=_spec(FeatureGroup.STATIC)).build(
-            panel, horizon=1, regimes=pd.Series({"BBB": 1})
-        )
+        builder.build(panel, horizon=1, regimes=other_company_only)
 
 
 def test_static_group_carries_sector_and_regime(make_panel: PanelFactory) -> None:
@@ -184,21 +184,21 @@ def test_flags_are_copied_from_the_origin_row(make_panel: PanelFactory) -> None:
 
 
 def test_group_f_without_flag_columns_is_refused(make_panel: PanelFactory) -> None:
+    panel = make_panel()
+    builder = FeatureBuilder(spec=_spec(FeatureGroup.FLAGS))
+
     with pytest.raises(MissingFlagsError, match="covid"):
-        FeatureBuilder(spec=_spec(FeatureGroup.FLAGS)).build(
-            make_panel(), horizon=1, regimes=REGIMES
-        )
+        builder.build(panel, horizon=1, regimes=REGIMES)
 
 
 def test_a_panel_of_two_companies_is_refused(make_panel: PanelFactory) -> None:
     mixed = pd.concat(
         [make_panel(ticker="AAA"), make_panel(ticker="BBB")], ignore_index=True
     )
+    builder = FeatureBuilder(spec=_spec(FeatureGroup.LAGS))
 
     with pytest.raises(MixedTickerPanelError):
-        FeatureBuilder(spec=_spec(FeatureGroup.LAGS)).build(
-            mixed, horizon=1, regimes=REGIMES
-        )
+        builder.build(mixed, horizon=1, regimes=REGIMES)
 
 
 def test_default_spec_builds_every_group() -> None:

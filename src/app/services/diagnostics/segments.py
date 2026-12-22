@@ -51,9 +51,10 @@ def segment_frame(
         ],
         ignore_index=True,
     )
-    return target_frame.merge(labels, on=["ticker", "date"], how="left").assign(
-        regime=lambda frame: frame["ticker"].map(regimes)
+    labelled = target_frame.merge(
+        labels, on=["ticker", "date"], how="left", validate="many_to_one"
     )
+    return labelled.assign(regime=lambda frame: frame["ticker"].map(regimes))
 
 
 def seasonal_profile(frame: pd.DataFrame) -> pd.DataFrame:

@@ -34,8 +34,10 @@ def test_load_returns_datetime_dates(tmp_path: Path, make_panel: PanelFactory) -
 
 
 def test_missing_file_names_the_ticker(tmp_path: Path) -> None:
+    store = PanelStore(tmp_path)
+
     with pytest.raises(PanelNotFoundError, match="ZZZ"):
-        PanelStore(tmp_path).load("zzz")
+        store.load("zzz")
 
 
 def test_missing_column_is_named(tmp_path: Path, make_panel: PanelFactory) -> None:
@@ -147,6 +149,8 @@ def test_projected_rows_are_left_out(nb00_outputs: Nb00Outputs) -> None:
 
 
 def test_a_missing_consolidated_file_is_named(tmp_path: Path) -> None:
+    store = PanelStore(tmp_path)
+
     with pytest.raises(
         PanelNotFoundError,
         match=(
@@ -154,7 +158,7 @@ def test_a_missing_consolidated_file_is_named(tmp_path: Path) -> None:
             r".*panel_long\.parquet, .*macro_q\.parquet$"
         ),
     ):
-        PanelStore(tmp_path).load_consolidated()
+        store.load_consolidated()
 
 
 def test_a_panel_date_absent_from_macro_q_is_named(nb00_outputs: Nb00Outputs) -> None:

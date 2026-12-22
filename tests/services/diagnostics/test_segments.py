@@ -70,6 +70,18 @@ def test_segment_frame_labels_sector_regime_and_period(
     )
 
 
+def test_a_panel_repeating_a_quarter_is_refused_rather_than_doubling_rows(
+    panels: dict[str, pd.DataFrame],
+    target_frame: pd.DataFrame,
+) -> None:
+    aaa = panels["AAA"]
+    panels["AAA"] = pd.concat([aaa, aaa.iloc[[3]]], ignore_index=True)
+    regimes = pd.Series({"AAA": 0, "BBB": 2})
+
+    with pytest.raises(pd.errors.MergeError):
+        segment_frame(target_frame, panels, regimes)
+
+
 def test_by_segment_has_one_row_per_segment_value(
     profiler: SegmentProfiler,
     panels: dict[str, pd.DataFrame],

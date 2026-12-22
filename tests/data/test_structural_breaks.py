@@ -27,13 +27,17 @@ def test_loads_sorted_quarters_by_ticker(tmp_path: Path) -> None:
 
 
 def test_a_date_that_is_not_a_quarter_end_is_refused(tmp_path: Path) -> None:
+    path = _write(tmp_path, "breaks:\n  ABT: [2013-03-15]\n")
+
     with pytest.raises(ConfigError, match="quarter"):
-        load_structural_breaks(_write(tmp_path, "breaks:\n  ABT: [2013-03-15]\n"))
+        load_structural_breaks(path)
 
 
 def test_unknown_keys_are_refused(tmp_path: Path) -> None:
+    path = _write(tmp_path, "breaks: {}\nsurprise: 1\n")
+
     with pytest.raises(ConfigError, match="surprise"):
-        load_structural_breaks(_write(tmp_path, "breaks: {}\nsurprise: 1\n"))
+        load_structural_breaks(path)
 
 
 def test_the_shipped_file_names_only_registry_tickers(

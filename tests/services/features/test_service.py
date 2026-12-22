@@ -138,12 +138,10 @@ def test_a_signed_target_gets_the_revenue_scaled_target(
 def test_an_arm_foreign_to_the_target_is_refused(
     panels: dict[str, pd.DataFrame],
 ) -> None:
-    spec = FeatureSpec(target_variable=TargetVariable.EBITDA)
+    service = _service(FeatureSpec(target_variable=TargetVariable.EBITDA))
 
     with pytest.raises(UnsupportedArmError, match="ebitda_usd_m") as caught:
-        _service(spec).assemble(
-            panels, horizon=1, arm=TargetArm.LOG_DIFF4, regimes=REGIMES
-        )
+        service.assemble(panels, horizon=1, arm=TargetArm.LOG_DIFF4, regimes=REGIMES)
 
     assert caught.value.arm == TargetArm.LOG_DIFF4
 
