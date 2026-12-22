@@ -1,6 +1,8 @@
-from typing import Self, override
+from collections.abc import Iterable
+from typing import NamedTuple, Self, override
 
 import numpy as np
+import numpy.typing as npt
 import pandas as pd
 import pytest
 
@@ -74,24 +76,44 @@ def harness() -> EvaluationHarness:
     )
 
 
+class Company(NamedTuple):
+    ticker: str
+    sector: str
+    growth: float
+
+
+TWO_COMPANIES = (Company("AAA", "Technology", 1.10), Company("BBB", "Energy", 1.05))
+
+
+def growing_revenue_panels(
+    quarters: pd.DatetimeIndex,
+    companies: Iterable[Company],
+    season: npt.NDArray[np.float64],
+) -> dict[str, pd.DataFrame]:
+    """Build each company's seasonal revenue, growing steadily with 1 % noise.
+
+    Returns:
+        One panel per ticker.
+    """
+    rng = np.random.default_rng(0)
+    return {
+        company.ticker: pd.DataFrame({
+            "ticker": company.ticker,
+            "sector": company.sector,
+            "date": quarters,
+            REVENUE: 100.0
+            * season
+            * company.growth ** (np.arange(len(quarters)) / 4)
+            * np.exp(rng.normal(0.0, 0.01, len(quarters))),
+        })
+        for company in companies
+    }
+
+
 @pytest.fixture
 def panels(request: pytest.FixtureRequest) -> dict[str, pd.DataFrame]:
     # Steady year-over-year growth plus 1 % noise: seasonal naive with growth
     # beats seasonal naive, which misses the whole year's growth.
-    season = getattr(request, "param", SEASON)
-    rng = np.random.default_rng(0)
-    return {
-        ticker: pd.DataFrame({
-            "ticker": ticker,
-            "sector": sector,
-            "date": QUARTERS,
-            REVENUE: 100.0
-            * season
-            * growth ** (np.arange(len(QUARTERS)) / 4)
-            * np.exp(rng.normal(0.0, 0.01, len(QUARTERS))),
-        })
-        for ticker, sector, growth in (
-            ("AAA", "Technology", 1.10),
-            ("BBB", "Energy", 1.05),
-        )
-    }
+    return growing_revenue_panels(
+        QUARTERS, TWO_COMPANIES, getattr(request, "param", SEASON)
+    )

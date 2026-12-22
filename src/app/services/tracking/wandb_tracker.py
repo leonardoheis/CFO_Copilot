@@ -98,6 +98,37 @@ class WandbTracker(BaseModel):
         Yields:
             A handle for logging metrics, tables, figures, HTML and datasets.
         """
+        with self._opened(
+            name=_timestamped(name, self.clock),
+            group=name,
+            job_type=job_type,
+            config=config.model_dump(mode="json"),
+        ) as run:
+            yield run
+
+    @contextmanager
+    def continue_run(self, run_id: str) -> Generator[WandbRun]:
+        """Reopen a finished run to add to it, and finish it again.
+
+        Yields:
+            A handle for logging to the same run.
+        """
+        wandb = import_wandb()
+        # The run's metadata names the commit that produced its results; the
+        # commit that adds to it later must not replace it.
+        keep_metadata = wandb.Settings(
+            console="off",
+            disable_git=True,
+            disable_job_creation=True,
+            save_code=False,
+            x_disable_meta=True,
+            x_save_requirements=False,
+        )
+        with self._opened(id=run_id, resume="must", settings=keep_metadata) as run:
+            yield run
+
+    @contextmanager
+    def _opened(self, **identity: object) -> Generator[WandbRun]:
         wandb = import_wandb()
         self._login_when_online(wandb)
         self.settings.run_directory.mkdir(parents=True, exist_ok=True)
@@ -105,11 +136,8 @@ class WandbTracker(BaseModel):
             dir=str(self.settings.run_directory),
             project=self.settings.project,
             entity=self.settings.entity,
-            name=_timestamped(name, self.clock),
-            group=name,
-            job_type=job_type,
-            config=config.model_dump(mode="json"),
             mode=self.settings.mode,
+            **identity,
         )
         try:
             yield WandbRun(run, wandb)

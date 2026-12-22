@@ -19,6 +19,9 @@ crap:
 dry:                           # report-only: dryer never fails on findings
   threshold: 0.82              # similarity (0-1) at which code counts as duplicate
   min_nodes: 50                # smallest syntax tree compared; 20 flagged same-shape exceptions and one-line wrappers
+  reviewed:                    # pairs checked by hand: the report shows the verdict; a moved line brings the pair back for review
+    "src/app/services/tabular/learners.py:79 ↔ src/app/services/tabular/optuna_learner.py:40": >-
+      kept: two constructors that store three arguments; a fitted model and a search config share no rule
 
 mutate:                        # `poe mutate`: each file against only the tests that reach it
   exclude_markers: [vcr]       # recorded-HTTP tests fail inside mutator's workers

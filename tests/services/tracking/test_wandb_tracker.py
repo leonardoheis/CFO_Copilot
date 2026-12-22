@@ -61,6 +61,7 @@ class _FakeWandb(ModuleType):
         self.tables: list[pd.DataFrame] = []
         self.Table = self._record_table
         self.Html = lambda html: ("html", html)
+        self.Settings = lambda **settings: settings
 
     def _record_table(self, dataframe: pd.DataFrame) -> tuple[str, int]:
         self.tables.append(dataframe)
@@ -215,3 +216,31 @@ def test_container_builds_the_tracker_without_wandb_installed(
         tracker.start_run("r", CONFIG, job_type="eda"),
     ):
         pass
+
+
+def test_a_continued_run_keeps_its_name_config_and_metadata(
+    wandb: _FakeWandb, tmp_path: Path
+) -> None:
+    tracker = _tracker(tmp_path)
+
+    with tracker.continue_run("oarn2qyt") as run:
+        run.log_metrics({"mae": 0.1})
+
+    assert wandb.seen["init"] == {
+        "dir": str(tmp_path),
+        "project": "cfo-copilot",
+        "entity": None,
+        "id": "oarn2qyt",
+        "resume": "must",
+        "mode": "offline",
+        "settings": {
+            "console": "off",
+            "disable_git": True,
+            "disable_job_creation": True,
+            "save_code": False,
+            "x_disable_meta": True,
+            "x_save_requirements": False,
+        },
+    }
+    assert wandb.run.logged == [{"mae": 0.1}]
+    assert wandb.run.finished

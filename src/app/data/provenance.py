@@ -10,6 +10,8 @@ from app.data.panel_store import PanelStore
 
 # When this process loaded the code: a notebook kernel keeps it until restarted.
 CODE_LOADED_AT: Final = time.time()
+# The grids are read at run time, so they are code for provenance (NB04 R13).
+MODELS_CONFIG: Final = "config/models.yaml"
 
 
 def data_freeze_id(backup: Path) -> str:
@@ -63,7 +65,7 @@ def head_commit(repository: Path) -> str:
 
 
 def uncommitted_source(repository: Path) -> list[str]:
-    """Name the code under ``src/app``, and ``uv.lock``, that differs from HEAD.
+    """Name the code, ``uv.lock`` and the models' values that differ from HEAD.
 
     Returns:
         Their paths relative to ``repository``, sorted; empty on a clean checkout.
@@ -72,11 +74,12 @@ def uncommitted_source(repository: Path) -> list[str]:
     # uv.lock must not make committed code look different (NB03 execution plan).
     # Imported on use: GitPython needs the git program, which the image lacks.
     git = importlib.import_module("git")
+    exact = ("uv.lock", MODELS_CONFIG)
     status: str = git.Repo(repository).git.status(
-        "--porcelain", "--untracked-files=all", "--", "src/app", "uv.lock"
+        "--porcelain", "--untracked-files=all", "--", "src/app", *exact
     )
     paths = (line[3:] for line in status.splitlines())
-    return sorted(path for path in paths if path.endswith(".py") or path == "uv.lock")
+    return sorted(path for path in paths if path.endswith(".py") or path in exact)
 
 
 def modules_edited_since(moment: float, package: str = "app") -> list[str]:

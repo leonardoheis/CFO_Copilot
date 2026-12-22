@@ -9,6 +9,11 @@ repos:
     hooks:
     -   id: pre-commit-update
         args: ["--exclude", "pylint"]
+        # It rewrites this file whenever a tool has a release, which rejects the
+        # commit. Run it on request:
+        # uv run pre-commit run pre-commit-update --hook-stage manual --all-files
+        stages:
+        -   manual
 
 -   repo: https://github.com/pre-commit/pre-commit-hooks
     rev: "v6.0.0"
@@ -77,8 +82,11 @@ repos:
         -   "matplotlib>=3.11.2"
         -   "statsmodels>=0.15.0"
         -   "statsforecast>=2.1.1"
+        -   "lightgbm>=4.7.0"
+        -   "optuna>=5.1.0"
         -   "scipy>=1.16.1"
         -   "seaborn>=0.13"
+        -   "shap>=0.54.1"
         -   "gitpython>=3.1.45"
 
 -   repo: https://github.com/pre-commit/mirrors-mypy
@@ -113,6 +121,8 @@ repos:
         -   "matplotlib>=3.11.2"
         -   "statsmodels>=0.15.0"
         -   "statsforecast>=2.1.1"
+        -   "lightgbm>=4.7.0"
+        -   "optuna>=5.1.0"
         -   "scipy>=1.16.1"
         -   "scipy-stubs>=1.18.1.1"
         -   "types-seaborn>=0.13.2"
@@ -173,6 +183,8 @@ repos:
         -   "matplotlib>=3.11.2"
         -   "statsmodels>=0.15.0"
         -   "statsforecast>=2.1.1"
+        -   "lightgbm>=4.7.0"
+        -   "optuna>=5.1.0"
         -   "scipy>=1.16.1"
         -   "scipy-stubs>=1.18.1.1"
         -   "types-seaborn>=0.13.2"

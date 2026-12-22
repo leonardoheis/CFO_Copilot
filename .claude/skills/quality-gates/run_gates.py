@@ -299,9 +299,12 @@ def render_report(config: dict, crap: list[dict], dry: list[dict], near: Sequenc
             else f"test the uncovered branches ({coverage:.0f} % covered)"
         )
         rows.append(f"| crap | {_link(path.as_posix(), line)} `{finding['name']}` | {float(finding['crap']):.1f} | {fix} |")
+    reviewed = dry_settings.get("reviewed", {})
     for pair in dry:
         where = f"{_link(pair['left_file'], pair['left_start'])} ↔ {_link(pair['right_file'], pair['right_start'])}"
-        rows.append(f"| dry | {where} | {float(pair['score']):.2f} | extract only if it is one rule, not a repeated call |")
+        key = f"{pair['left_file']}:{pair['left_start']} ↔ {pair['right_file']}:{pair['right_start']}"
+        fix = f"reviewed, {reviewed[key]}" if key in reviewed else "extract only if it is one rule, not a repeated call"
+        rows.append(f"| dry | {where} | {float(pair['score']):.2f} | {fix} |")
 
     def gate_line(label: str, findings: list[dict], unit: str, condition: str, settings: dict) -> str:
         blocking = settings.get("blocking", False)

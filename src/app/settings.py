@@ -104,6 +104,10 @@ class _Settings(BaseSettings):
         return self.ROOT_PATH / "config" / "ingestion_defects.yaml"
 
     @property
+    def MODELS_CONFIG_PATH(self) -> Path:
+        return self.ROOT_PATH / "config" / "models.yaml"
+
+    @property
     def PROCESSED_DIRECTORY(self) -> Path:
         return self.DATA_DIRECTORY / "processed"
 

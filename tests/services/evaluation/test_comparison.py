@@ -2,17 +2,28 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from app.domain import TARGET_VARIABLES
 from app.services.evaluation import (
     Baseline,
     BaselineForecaster,
+    ErrorComparison,
     Evaluation,
+    EvaluationError,
     EvaluationHarness,
+    RunProvenance,
     compare_errors,
+    compare_with_records,
+    holm_verdicts,
     point_metric_tables,
 )
 from tests.services.evaluation.conftest import TASK, harness_features
 
 FIVE_PERCENT = 0.05
+PROVENANCE = RunProvenance(
+    harness_version="nb02-v1.3.0",
+    data_freeze="thesis_2026-10-30-0123456789ab",
+    git_commit="0" * 40,
+)
 
 
 @pytest.fixture
@@ -119,3 +130,103 @@ def test_a_missing_baseline_prediction_is_counted_and_voids_the_comparison(
     assert np.isnan(result.p_two_sided)
     assert np.isnan(result.p_one_sided)
     assert not result.beats
+
+
+def test_holm_s_correction_matches_the_hand_worked_values() -> None:
+    comparisons = {
+        variable: ErrorComparison(
+            rows=64,
+            missing=0,
+            mae=0.01,
+            against_mae=0.02,
+            against_missing=0,
+            change=-0.5,
+            dm_statistic=-2.0,
+            p_two_sided=2 * p_one_sided,
+            p_one_sided=p_one_sided,
+            beats=True,
+        )
+        for variable, p_one_sided in zip(
+            TARGET_VARIABLES, (0.01, 0.02, 0.03, 0.04), strict=True
+        )
+    }
+
+    verdicts = holm_verdicts(comparisons)
+
+    assert list(verdicts.index) == list(TARGET_VARIABLES)
+    assert verdicts["p_holm"].tolist() == pytest.approx([0.04, 0.06, 0.06, 0.06])
+    assert verdicts["beats"].tolist() == [True, False, False, False]
+
+
+def test_a_lower_p_with_a_higher_error_does_not_beat() -> None:
+    comparisons = {
+        variable: ErrorComparison(
+            rows=64,
+            missing=0,
+            mae=mae,
+            against_mae=0.02,
+            against_missing=0,
+            change=mae / 0.02 - 1,
+            dm_statistic=1.0,
+            p_two_sided=0.002,
+            p_one_sided=0.001,
+            beats=False,
+        )
+        for variable, mae in zip(
+            TARGET_VARIABLES, (0.03, 0.01, 0.01, 0.01), strict=True
+        )
+    }
+
+    verdicts = holm_verdicts(comparisons)
+
+    assert verdicts["p_holm"].lt(FIVE_PERCENT).all()
+    assert verdicts["beats"].tolist() == [False, True, True, True]
+
+
+def test_a_comparison_with_records_equals_one_with_their_evaluation(
+    growth_and_naive: tuple[Evaluation, Evaluation],
+) -> None:
+    growth, naive = growth_and_naive
+    records = naive.records(model="seasonal_naive", provenance=PROVENANCE)
+
+    comparison = compare_with_records(growth, records)
+
+    assert comparison == compare_errors(growth, naive)
+
+
+def test_records_of_another_horizon_are_refused(
+    growth_and_naive: tuple[Evaluation, Evaluation],
+) -> None:
+    growth, naive = growth_and_naive
+    records = naive.records(model="seasonal_naive", provenance=PROVENANCE)
+    another_horizon = records.assign(horizon=TASK.horizon + 1)
+
+    with pytest.raises(EvaluationError, match="horizon"):
+        compare_with_records(growth, another_horizon)
+
+
+def test_a_voided_comparison_still_counts_among_the_four_targets() -> None:
+    comparisons = {
+        variable: ErrorComparison(
+            rows=64,
+            missing=0,
+            mae=0.01,
+            against_mae=0.02,
+            against_missing=0,
+            change=-0.5,
+            dm_statistic=-2.0,
+            p_two_sided=2 * p_one_sided,
+            p_one_sided=p_one_sided,
+            beats=True,
+        )
+        for variable, p_one_sided in zip(
+            TARGET_VARIABLES, (0.01, np.nan, 0.03, 0.04), strict=True
+        )
+    }
+
+    verdicts = holm_verdicts(comparisons)
+
+    assert verdicts["p_holm"].tolist() == pytest.approx(
+        [0.04, np.nan, 0.09, 0.09], nan_ok=True
+    )
+    assert verdicts["beats"].tolist() == [True, False, False, False]

@@ -1,0 +1,29 @@
+# The values each model chooses from (lists) and the values it fixes.
+# Why each value: docs/specs/nb04-ml-models.md, R13. Change a value there too,
+# and commit before a run: a run refuses this file with uncommitted changes.
+lightgbm:
+  learning_rate: 0.05
+  leaves: [7, 31]
+  minimum_leaf: [20]
+  # One model per company (spec R7): it has 27 to 75 rows.
+  local_minimum_leaf: [5, 20]
+  trees: [25, 50, 100, 200, 400]
+  shrinkage: [0.25, 0.5, 0.75, 1.0]
+ridge:
+  penalties: [0.01, 0.0316, 0.1, 0.316, 1.0, 3.16, 10.0, 31.6, 100.0, 316.0, 1000.0, 3160.0, 10000.0, 31600.0, 100000.0]
+elasticnet:
+  l1_ratios: [0.1, 0.5, 0.7, 0.9, 0.95, 0.99, 1.0]
+  # Shares of the smallest penalty that sets every coefficient to zero.
+  penalty_shares: [1.0, 0.695, 0.483, 0.336, 0.234, 0.162, 0.113, 0.0785, 0.0546, 0.0379, 0.0264, 0.0183, 0.0127, 0.00886, 0.00616, 0.00428, 0.00298, 0.00207, 0.00144, 0.001]
+  max_iterations: 10000
+# Spec R12's check only, never a registered result: Optuna searches each
+# [low, high], on a log scale but for the two shares.
+lightgbm_optuna_check:
+  trials: 50
+  leaves: [4, 63]
+  learning_rate: [0.01, 0.2]
+  minimum_leaf: [5, 100]
+  feature_share: [0.4, 1.0]
+  row_share: [0.4, 1.0]
+  l1: [0.001, 10.0]
+  l2: [0.001, 10.0]

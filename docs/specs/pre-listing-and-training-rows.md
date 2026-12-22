@@ -42,6 +42,12 @@ into pre-listing financials.
 **R5. Training uses only rows with a known target and every feature
 present.** Selecting them is a tested library function; NB02 calls it.
 
+- **Amended 2026-12-20 by `nb04-ml-models.md`, R4:** NB04's models train on
+  every row with a known target, including rows with missing features.
+  LightGBM takes the missing values as they are; Ridge and ElasticNet fill
+  them with the median of the training rows at that origin. NB02's and
+  NB03's models are unchanged.
+
 ## Acceptance criteria
 
 1. `panel_long["pre_listing"].sum() == 16`, all TSLA, 2006-06-30 to 2010-03-31.

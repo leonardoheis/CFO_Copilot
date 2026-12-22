@@ -1,7 +1,8 @@
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.domain import EvaluationProtocol, short_target_name
 from app.services.tracking.exceptions import InvalidRunNameError
@@ -51,6 +52,8 @@ class RunConfig(BaseModel):
     horizon: int | None = None
     macro_source: Literal["final_revised", "point_in_time"] = "final_revised"
     harness_version: str | None = None
+    # config/models.yaml as loaded, for the notebooks that tune (spec NB04 R13).
+    models: Mapping[str, object] = Field(default_factory=dict)
     seed: int = RANDOM_SEED
 
 

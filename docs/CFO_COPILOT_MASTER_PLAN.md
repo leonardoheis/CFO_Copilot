@@ -22,7 +22,7 @@
 | D5 | Horizons: **h ∈ {1,2,3,4}**, direct (one model per h). **Exception (2026-11-19):** NB03's ETS, Theta and ARIMA forecast h = 1–4 iterated from one fit; SARIMAX keeps one fit per h | Avoids recursive error compounding. The exception: those models are defined by one iterated equation, and for them iterated forecasts match or beat direct ones [`marcellino2006comparison`] (NB03 spec, N5) |
 | D6 | Mandatory baseline: **seasonal naive**, reported even when it wins | Currently beats everything; hiding that would be dishonest |
 | D7 | **Protocol A first, then Protocol B.** Both required. | A is the standard result; B is what the app needs |
-| D8 | Both protocols emit **both** PI and CI | Their difference separates irreducible volatility from model ignorance |
+| D8 | Both protocols emit **both** PI and CI | Their difference separates irreducible volatility from model ignorance. **Amended 2026-12-20 (NB04 spec, decision 1):** NB03 and NB04 report the harness's conformal intervals only; native and bootstrap intervals wait for NB08, for the models still in contention |
 | D9 | Intervals via **conformal prediction** | Model-agnostic, coverage guarantees, works in both protocols |
 | D10 | Tracking + registry: **Weights & Biases** | Artifact lineage makes the notebook→API handoff auditable |
 | D11 | Deployment: **Render Standard ($25/mo, 2 GB, 1 CPU)** | Free tier's 512 MB cannot host the app plus any model |
@@ -40,7 +40,7 @@
 | D23 | The residual-shrinkage design is framed as **forecast combination with a benchmark anchor** | Puts it in an established literature (FFORMA, M4 combination findings) rather than presenting it as ad hoc [`monteromanso2020fforma`, `makridakis2020m4`] |
 | D24 | Macro block expanded to 10 variables: +yield_spread_10y2y, +mfg_confidence, +sp500_return_lag1 | Yield spread and mfg_confidence are FRED, same pipeline as the existing 7; S&P500 is yfinance and must be lagged to avoid reverse causality with the panel's own constituents |
 | D25 | **One metric set, shared with the thesis:** RMSE, MAE and MASE for every target; MAPE for revenue only; R² as **out-of-sample R² against the baseline to beat**. Intervals: coverage, width, Winkler (CRPS/pinball when quantiles exist). Significance: HLN-corrected DM (D22). All on the per-target error scale of `docs/specs/nb02-evaluation-harness.md` (R5) | The thesis committed to RMSE, MAE, MAPE and R²; MASE is added. On the frozen data (2026-10-31) seasonal naive at h = 1 gives a level R² of 0.98 (company size, not skill) and MAPE means of 71 % (operating income) and 221 % (FCF), from near-zero quarters. Decided 2026-10-31 |
-| D26 | **Model roster: core = the thesis commitments, made concrete; the rest optional.** Core: baselines (NB02); ARIMA/SARIMA(X) and ETS via StatsForecast (NB03); linear regression (RidgeCV/ElasticNet) and LightGBM (NB04); LSTM (NB05); foundation models TabPFN-TS, Chronos-2 and TimesFM-2.5, plus the tabular TabICLv2 pooled on NB01's features, run locally and offline (NB06); AutoGluon-TimeSeries (NB07); final ensemble (NB08). Optional: CatBoost, NHITS, N-BEATS, TFT, PatchTST, and NB06's secondary models | Keeps the thesis contract (ARIMA/SARIMA, LSTM, AutoML, linear regression, ensemble) and makes each one runnable. AutoGluon replaces PyCaret, whose TS module is local-only and cannot pool 60 companies. Conformal intervals use MAPIE where it fits (named in the thesis). Decided 2026-10-31; foundation models made core 2026-11-17 |
+| D26 | **Model roster: core = the thesis commitments, made concrete; the rest optional.** Core: baselines (NB02); ARIMA/SARIMA(X) and ETS via StatsForecast (NB03); linear regression (RidgeCV/ElasticNet) and LightGBM (NB04); LSTM (NB05); foundation models TabPFN-TS, Chronos-2 and TimesFM-2.5, plus the tabular TabICLv2 pooled on NB01's features, run locally and offline (NB06); AutoGluon-TimeSeries (NB07); final ensemble (NB08). Optional: CatBoost, NHITS, N-BEATS, TFT, PatchTST, and NB06's secondary models | Keeps the thesis contract (ARIMA/SARIMA, LSTM, AutoML, linear regression, ensemble) and makes each one runnable. AutoGluon replaces PyCaret, whose TS module is local-only and cannot pool 60 companies. Conformal intervals use MAPIE where it fits (named in the thesis). Decided 2026-10-31; foundation models made core 2026-11-17. CatBoost becomes core only by the NB04 spec's R11 (2026-12-20); **closed 2026-12-21: not used**, reasons in R11 |
 
 ### 0.2 Deferred — decide at the named point, not now
 
@@ -375,6 +375,10 @@ The thesis's ARIMA/SARIMA arm (D26). ETS, Theta, AutoARIMA (SARIMA orders), **SA
 
 ### NB04 — Gradient boosting & linear
 The thesis's linear-regression arm plus LightGBM (D26): pooled LightGBM, RidgeCV, ElasticNet; CatBoost optional. Quantile regression for PI, bootstrap for CI.
+
+**Amended 2026-12-20** (`docs/specs/nb04-ml-models.md`): the intervals are the harness's conformal ones; quantile regression and the bootstrap wait for NB08 (decision 1, D8). CatBoost is added only if R11's two conditions hold.
+
+**Results 2026-12-21** (`docs/notes/nb04-results-and-model-comparison.md`): exit met. Pooling beats one LightGBM per company on all four targets; the macro group adds nothing on any. The author closed CatBoost: not used (R11).
 
 **Three target arms** (measured at 7 companies, Appendix D; ranking changes with feature count so nothing is locked):
 

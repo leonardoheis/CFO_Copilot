@@ -1,4 +1,4 @@
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping
 from typing import Final, Protocol
 
 import pandas as pd
@@ -67,8 +67,13 @@ def log_evaluation_run(
     *,
     variable: TargetVariable,
     protocol: EvaluationProtocol,
+    table_only: Collection[str] = (),
 ) -> None:
-    """Log one target and protocol's rows of ``tables``, with their figures."""
+    """Log one target and protocol's rows of ``tables``, with their figures.
+
+    The figures leave out the ``table_only`` models: a panel each for NB04's
+    variants would be unreadable.
+    """
     title = f"{variable.value}, Protocol {protocol}"
     of_run = {
         name: table[
@@ -78,17 +83,20 @@ def log_evaluation_run(
     }
     for name, table in of_run.items():
         run.log_table(name, table)
+    drawn = {
+        name: table[~table["model"].isin(table_only)] for name, table in of_run.items()
+    }
     run.log_figure(
         "coverage_reliability",
-        coverage_reliability_figure(of_run["interval_pooled"], title=title),
+        coverage_reliability_figure(drawn["interval_pooled"], title=title),
     )
     if protocol == "A":
         run.log_figure(
             "mae_by_sector",
-            mae_by_sector_figure(of_run["point_by_sector"], title=title),
+            mae_by_sector_figure(drawn["point_by_sector"], title=title),
         )
     else:
         run.log_figure(
             "error_by_history",
-            error_by_history_figure(of_run["point_pooled"], title=title),
+            error_by_history_figure(drawn["point_pooled"], title=title),
         )
