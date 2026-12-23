@@ -133,12 +133,10 @@ def test_a_break_applies_to_its_own_company_only(panel_long: pd.DataFrame) -> No
 
 
 def test_a_break_for_an_unknown_company_is_refused(panel_long: pd.DataFrame) -> None:
+    unknown_company_break = {"ZZZ": (date(2015, 12, 31),)}
+
     with pytest.raises(ConsolidationError, match="ZZZ"):
-        add_flags(
-            panel_long,
-            {"ZZZ": (date(2015, 12, 31),)},
-            last_reported_quarter=FAR_FUTURE,
-        )
+        add_flags(panel_long, unknown_company_break, last_reported_quarter=FAR_FUTURE)
 
 
 def _priced_company(prices: list[float | None]) -> pd.DataFrame:

@@ -18,8 +18,10 @@ def _defects() -> IngestionDefects:
 
 
 def test_a_blocked_target_is_refused_naming_its_spec() -> None:
+    defects = _defects()
+
     with pytest.raises(BlockedTargetError, match="ingestion-defects-cop-ge") as caught:
-        _defects().require_selectable("opex_usd_m")
+        defects.require_selectable("opex_usd_m")
 
     assert caught.value.variable == "opex_usd_m"
     assert caught.value.spec == SPEC

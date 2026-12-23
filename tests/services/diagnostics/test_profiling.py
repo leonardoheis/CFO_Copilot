@@ -113,9 +113,10 @@ def test_missing_library_is_a_named_error(
     monkeypatch: pytest.MonkeyPatch, profiler: AutoProfiler
 ) -> None:
     monkeypatch.setitem(sys.modules, "ydata_profiling", None)
+    frame = _frame()
 
     with pytest.raises(ProfilingUnavailableError, match="research"):
-        profiler.profile(_frame(), title="Panel", name="panel.html")
+        profiler.profile(frame, title="Panel", name="panel.html")
 
 
 def test_container_builds_the_profiler_without_ydata_installed(

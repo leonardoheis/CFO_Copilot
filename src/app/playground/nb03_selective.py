@@ -113,14 +113,13 @@ def pinned_pieces(
         for variable in TARGET_VARIABLES
     }
     for (model, variable), (evaluations, _) in pinned.items():
-        # Seasonal naive is NB02's, whose records predate run IDs.
-        source = (
-            stored["run_id"].isna()
-            if model == Baseline.SEASONAL_NAIVE
-            else stored["run_id"].eq(
-                _CORRECTED_PAIR_RUN if model in MODELS else _ORIGINAL_NB03
-            )
-        )
+        if model == Baseline.SEASONAL_NAIVE:
+            # NB02's model, whose records predate run IDs.
+            source = stored["run_id"].isna()
+        elif model in MODELS:
+            source = stored["run_id"].eq(_CORRECTED_PAIR_RUN)
+        else:
+            source = stored["run_id"].eq(_ORIGINAL_NB03)
         expected = stored[
             source
             & stored["model"].eq(model.value)
