@@ -49,6 +49,10 @@ charts. It is not for code that several notebooks trust.
 survive an interruption. If NB05 needs something else, drop the task: a runner
 with one user belongs beside that user.
 
+**Gate passed 2026-12-25.** NB05's spec (`docs/specs/nb05-neural-models.md`, R11)
+has a full run of about 9 h that must continue after an interruption. Tasks 1
+and 2 are next, in one pull request, before NB05 is built.
+
 ## Global constraints
 
 - **Saved checkpoints must still open.** The 688 pieces in

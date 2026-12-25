@@ -125,7 +125,8 @@ To settle in the spec:
 
 ## React frontend with StrykerJS mutation testing
 
-*Parked 2026-12-01.* The Streamlit UI (`src/app/frontend/`) is to be replaced
+*Parked 2026-12-01; the React UI itself is planned for NB09 since 2026-12-25
+(master plan, D27).* The Streamlit UI (`src/app/frontend/`) is to be replaced
 by a React app. When that happens, its code gets mutation testing from
 StrykerJS, next to mutator for the Python code. Today the repository has no
 JS/TS files, so nothing is added yet: StrykerJS mutates only JS/TS (and
