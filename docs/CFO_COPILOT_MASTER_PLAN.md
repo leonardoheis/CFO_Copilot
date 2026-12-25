@@ -2,7 +2,7 @@
 
 **Project:** Quarterly financial forecasting for public companies, conditioned on macroeconomic variables, with a natural-language layer for querying and explaining results.
 **Repo:** `leonardoheis/CFO_Copilot` (ELC FastAPI production template)
-**Deliverable:** FastAPI + Streamlit app on Render, serving per-series model selection with calibrated intervals, charts, and an NL-SQL chat.
+**Deliverable:** FastAPI + React app in one Docker container (host open, O5), serving per-series model selection with calibrated intervals, charts, and an NL-SQL chat.
 **Thesis scope:** ML / time-series forecasting. The chat layer is a product feature, not a thesis contribution.
 **Status:** per-company panels ingested for 60 of 60 companies; NB00 consolidation next (`docs/plans/nb00-ingest-and-consolidate.md`).
 **Last updated:** 2026-09-16 — rev 4 (adds Appendix F literature grounding + references.bib)
@@ -22,10 +22,10 @@
 | D5 | Horizons: **h ∈ {1,2,3,4}**, direct (one model per h). **Exception (2026-11-19):** NB03's ETS, Theta and ARIMA forecast h = 1–4 iterated from one fit; SARIMAX keeps one fit per h | Avoids recursive error compounding. The exception: those models are defined by one iterated equation, and for them iterated forecasts match or beat direct ones [`marcellino2006comparison`] (NB03 spec, N5) |
 | D6 | Mandatory baseline: **seasonal naive**, reported even when it wins | Currently beats everything; hiding that would be dishonest |
 | D7 | **Protocol A first, then Protocol B.** Both required. | A is the standard result; B is what the app needs |
-| D8 | Both protocols emit **both** PI and CI | Their difference separates irreducible volatility from model ignorance. **Amended 2026-12-20 (NB04 spec, decision 1):** NB03 and NB04 report the harness's conformal intervals only; native and bootstrap intervals wait for NB08, for the models still in contention |
+| D8 | Both protocols emit **both** PI and CI | Their difference separates irreducible volatility from model ignorance. **Amended 2026-12-20 (NB04 spec, decision 1):** NB03 and NB04 report the harness's conformal intervals only; native and bootstrap intervals wait for NB08, for the models still in contention. NB05 follows the same rule (2026-12-25) |
 | D9 | Intervals via **conformal prediction** | Model-agnostic, coverage guarantees, works in both protocols |
 | D10 | Tracking + registry: **Weights & Biases** | Artifact lineage makes the notebook→API handoff auditable |
-| D11 | Deployment: **Render Standard ($25/mo, 2 GB, 1 CPU)** | Free tier's 512 MB cannot host the app plus any model |
+| D11 | Deployment: **one Docker container, on a host still to be chosen (O5). Reference size: 2 GB, 1 CPU, no GPU** | Reopened 2026-12-25; it was "Render Standard ($25/mo, 2 GB, 1 CPU)". The author may use an Azure or Google Cloud subscription. A container runs on all three, so nothing built before NB09 may depend on one host. The reference size is kept so that models can be measured now. Render's free tier (512 MB) cannot host the app plus any model |
 | D12 | Collection: **SEC EDGAR XBRL first**, yfinance for prices, FRED for macro, Alpha Vantage last resort | Alpha Vantage free tier ~25 req/day makes 60 tickers impossible; EDGAR is unlimited and is the filer's own tagged data |
 | D13 | Macro: **final revised values + documented look-ahead limitation** | Vintages (ALFRED) are the optional upgrade; affects only gdp_yoy, unemployment_rate, cpi_yoy |
 | D14 | Chat layer: **NL-SQL over six curated DuckDB views**, single-company scope | Natural language in, validated SQL out, no free-form table access |
@@ -40,16 +40,18 @@
 | D23 | The residual-shrinkage design is framed as **forecast combination with a benchmark anchor** | Puts it in an established literature (FFORMA, M4 combination findings) rather than presenting it as ad hoc [`monteromanso2020fforma`, `makridakis2020m4`] |
 | D24 | Macro block expanded to 10 variables: +yield_spread_10y2y, +mfg_confidence, +sp500_return_lag1 | Yield spread and mfg_confidence are FRED, same pipeline as the existing 7; S&P500 is yfinance and must be lagged to avoid reverse causality with the panel's own constituents |
 | D25 | **One metric set, shared with the thesis:** RMSE, MAE and MASE for every target; MAPE for revenue only; R² as **out-of-sample R² against the baseline to beat**. Intervals: coverage, width, Winkler (CRPS/pinball when quantiles exist). Significance: HLN-corrected DM (D22). All on the per-target error scale of `docs/specs/nb02-evaluation-harness.md` (R5) | The thesis committed to RMSE, MAE, MAPE and R²; MASE is added. On the frozen data (2026-10-31) seasonal naive at h = 1 gives a level R² of 0.98 (company size, not skill) and MAPE means of 71 % (operating income) and 221 % (FCF), from near-zero quarters. Decided 2026-10-31 |
-| D26 | **Model roster: core = the thesis commitments, made concrete; the rest optional.** Core: baselines (NB02); ARIMA/SARIMA(X) and ETS via StatsForecast (NB03); linear regression (RidgeCV/ElasticNet) and LightGBM (NB04); LSTM (NB05); foundation models TabPFN-TS, Chronos-2 and TimesFM-2.5, plus the tabular TabICLv2 pooled on NB01's features, run locally and offline (NB06); AutoGluon-TimeSeries (NB07); final ensemble (NB08). Optional: CatBoost, NHITS, N-BEATS, TFT, PatchTST, and NB06's secondary models | Keeps the thesis contract (ARIMA/SARIMA, LSTM, AutoML, linear regression, ensemble) and makes each one runnable. AutoGluon replaces PyCaret, whose TS module is local-only and cannot pool 60 companies. Conformal intervals use MAPIE where it fits (named in the thesis). Decided 2026-10-31; foundation models made core 2026-11-17. CatBoost becomes core only by the NB04 spec's R11 (2026-12-20); **closed 2026-12-21: not used**, reasons in R11 |
+| D26 | **Model roster: core = the thesis commitments, made concrete; the rest optional.** Core: baselines (NB02); ARIMA/SARIMA(X) and ETS via StatsForecast (NB03); linear regression (RidgeCV/ElasticNet) and LightGBM (NB04); LSTM (NB05); foundation models TabPFN-TS, Chronos-2 and TimesFM-2.5, plus the tabular TabICLv2 pooled on NB01's features, run locally and offline (NB06); AutoGluon-TimeSeries (NB07); final ensemble (NB08). Optional: CatBoost, NHITS, N-BEATS, TFT, PatchTST, and NB06's secondary models | Keeps the thesis contract (ARIMA/SARIMA, LSTM, AutoML, linear regression, ensemble) and makes each one runnable. AutoGluon replaces PyCaret, whose TS module is local-only and cannot pool 60 companies. Conformal intervals use MAPIE where it fits (named in the thesis). Decided 2026-10-31; foundation models made core 2026-11-17. CatBoost becomes core only by the NB04 spec's R11 (2026-12-20); **closed 2026-12-21: not used**, reasons in R11. **2026-12-25 (NB05 spec):** NHITS runs only if the LSTM does not beat the baseline to beat (R9); N-BEATS, TFT and PatchTST are out of NB05's scope; GRU and xLSTM were considered and left out (R2) |
+| D27 | UI: **React, replacing Streamlit** | Decided 2026-12-25. Built to static files that FastAPI serves, so the container runs one process instead of two and needs no Node.js at run time. Built in NB09; until then the Streamlit pages stay as they are and get no new features. Mutation testing with StrykerJS comes with it (`docs/notes/backlog.md`) |
 
 ### 0.2 Deferred — decide at the named point, not now
 
 | # | Open question | Decide at | Notes |
 |---|---|---|---|
 | O1 | Transform beyond log — sqrt, Box-Cox, per-sector? | NB01 / NB04 | Log is the default; alternatives run as arms and the data decides |
-| O2 | Which model sizes / how many prompts for the chat SLM | NB10 | **Partly settled 2026-11-17:** sized for the 8 GB GPU (RTX A4000). GGUF Q4_K_M files run through llama.cpp (`llama-cpp-python`, which also gives §11.1's GBNF grammars). **The model is Gemma 4 E4B** (Apache 2.0; already downloaded in the author's `Trabajo-Integrador/models`), paired with TabPFN-TS (NB10). Measured on the GPU it is the lightest of the candidates: 4.2 GB at n_ctx 8192, against 6.1 GB for Llama 3.1 8B, which leaves room for TabPFN-TS beside it. The file is a setting in `.env`, per machine, never in git, so moving to the Mac (M4 Max, 36 GB) only swaps the file. Still open: how many prompts, and what fits Render's 2 GB (O3) |
-| O3 | Which models are actually deployable on 2 GB CPU | NB08 / NB10 | `torch-cpu` wheel is ~200 MB, so more is deployable than first assumed. Measure, don't guess. |
+| O2 | Which model sizes / how many prompts for the chat SLM | NB10 | **Partly settled 2026-11-17:** sized for the 8 GB GPU (RTX A4000). GGUF Q4_K_M files run through llama.cpp (`llama-cpp-python`, which also gives §11.1's GBNF grammars). **The model is Gemma 4 E4B** (Apache 2.0; already downloaded in the author's `Trabajo-Integrador/models`), paired with TabPFN-TS (NB10). Measured on the GPU it is the lightest of the candidates: 4.2 GB at n_ctx 8192, against 6.1 GB for Llama 3.1 8B, which leaves room for TabPFN-TS beside it. The file is a setting in `.env`, per machine, never in git, so moving to the Mac (M4 Max, 36 GB) only swaps the file. Still open: how many prompts, and what fits the reference 2 GB (O3) |
+| O3 | Which models are actually deployable on 2 GB CPU | NB08 / NB10 | `torch-cpu` wheel is ~200 MB, so more is deployable than first assumed. Measure, don't guess. **2026-12-25:** NB05 measures the LSTM and LightGBM first (NB05 spec, R13), and NB08 measures its other candidates the same way, before it chooses |
 | O4 | Macro vintages upgrade | After M6 | Only if time allows and results look revision-sensitive |
+| O5 | Where to host the app | NB09 | Opened 2026-12-25. Candidates: Render (the only one used today), Azure and Google Cloud; compared in §2.4. NB08 records each model's needs in terms any host understands: peak memory, disk space, forecast time on 1 CPU, and whether it needs a GPU. NB09 then compares the hosts against those numbers |
 
 ### 0.3 Blocking task
 
@@ -71,7 +73,7 @@
 
 ```
 ┌──────────────────┐   ┌───────────────────┐   ┌──────────────────────┐
-│  Streamlit UI    │──▶│  FastAPI service  │──▶│  Artifacts (baked    │
+│  React UI        │──▶│  FastAPI service  │──▶│  Artifacts (baked    │
 │  forecast page   │   │  /forecast        │   │  into Docker image   │
 │  chat page       │   │  /simulate        │   │  at build time from  │
 │  comparison page │◀──│  /chat            │◀──│  W&B registry)       │
@@ -91,7 +93,9 @@
       policy_table.parquet                    anthropic | openai | vertex)
 ```
 
-Render instance: 2 GB RAM, 1 CPU. Everything above runs in one container; `__main__.py` already starts API (:8000) and Streamlit (:10000) in parallel processes.
+Everything above runs in one container of the reference size (D11: 2 GB RAM, 1 CPU). FastAPI is the only process: it answers the API and serves the React files, so both share one address and one port, and the browser needs no cross-origin (CORS) setup. The user's browser draws the charts.
+
+**Today** `__main__.py` starts two processes, the API (:8000) and Streamlit (:10000). NB09 replaces the second one (D27).
 
 ### 2.1 FastAPI endpoints
 
@@ -108,7 +112,9 @@ Render instance: 2 GB RAM, 1 CPU. Everything above runs in one container; `__mai
 
 **Design rule: the API never trains.** It loads fitted artifacts at startup. Training happens offline in notebooks and writes versioned W&B artifacts.
 
-### 2.2 Streamlit pages
+### 2.2 React pages
+
+The pages only call the API of §2.1. They hold no business rule and never compute a forecast. Their types are generated from FastAPI's OpenAPI schema, so a change in the API that breaks a page fails the build.
 
 1. **Forecast** — company + variable + horizon; fan chart (PI outer band, CI inner band); model name and its backtest MAE inline
 2. **New company** — CSV upload, schema validation, cold-start forecast, explicit "history is H quarters, so model M is used"
@@ -163,17 +169,27 @@ seed: 42
 | `policy_table` | dataset | NB08 | API |
 | `views.sql`, `nl2sql_fewshot.json` | code | NB10 | API |
 
-**Registry.** Two aliases: `staging` (NB08 winner) and `production` (integration test green). Pull artifacts during the **GitHub Actions build** and `COPY` into the image — never at runtime. Render's filesystem is ephemeral and cold starts are already slow; a startup W&B call would make both worse. Record resolved versions in `/health`.
+**Registry.** Two aliases: `staging` (NB08 winner) and `production` (integration test green). Pull artifacts during the **GitHub Actions build** and `COPY` into the image — never at runtime. A container's filesystem is usually temporary and cold starts are already slow; a startup W&B call would make both worse. Record resolved versions in `/health`.
 
 **Offline fallback.** `WANDB_MODE=offline` + `wandb sync` so a tracking outage never blocks a training run.
 
 ### 2.4 Deployment and dependency split
 
-Render Standard: 2 GB RAM, 1 CPU, always on, no GPU (Render offers no GPU tiers at any price). Two uv groups keep the image inside 2 GB:
+**Where to host is open until NB09 (O5).** What we know on 2026-12-25; check limits and prices again before choosing:
+
+| Host | Size it offers | Stops when idle? | To check in NB09 |
+|---|---|---|---|
+| Render Standard | 2 GB, 1 CPU, $25/month, no GPU | No, always on | The deploy workflow already uses it |
+| [Azure Container Apps](https://learn.microsoft.com/en-us/azure/container-apps/workload-profiles-overview) (Consumption) | Up to 8 GB and 4 CPUs per replica | Yes, by default. [Monthly free allowance](https://azure.microsoft.com/en-us/pricing/details/container-apps/) | Whether the subscription covers it; start time after being idle |
+| [Google Cloud Run](https://docs.cloud.google.com/run/docs/configuring/services/memory-limits) | Up to 32 GB; 1 CPU allows up to 4 GB | To confirm. [Monthly free allowance](https://cloud.google.com/run/pricing) | Whether the subscription covers it; start time after being idle |
+
+Compare them on: enough memory for the chosen model, monthly cost at the expected use, start time after being idle (a model takes time to load), and the work to change the deploy workflow. **Until then, use nothing that only one host offers.** Settings come from environment variables, and artifacts are inside the image.
+
+Two uv groups keep the app inside the reference 2 GB:
 
 ```toml
 [dependency-groups]
-serve = ["fastapi", "streamlit", "duckdb", "lightgbm", "statsmodels",
+serve = ["fastapi", "duckdb", "lightgbm", "statsmodels",
          "pandas", "pyarrow", "sqlglot", "llama-cpp-python",
          "torch"]          # CPU-only index, ~200 MB not ~2.5 GB
 research = ["torch",        # CUDA build, local only
@@ -181,17 +197,17 @@ research = ["torch",        # CUDA build, local only
             "shap", "wandb", "unsloth"]
 ```
 
-`serve` goes in the Docker image. `research` is local-only and never built. Configure the CPU torch index in `pyproject.toml` so the deployed build can't accidentally pull CUDA wheels.
+`serve` goes in the Docker image. `research` is local-only and never built. React is built in its own stage of the Dockerfile, and only its static files are copied into the final image. Configure the CPU torch index in `pyproject.toml` so the deployed build can't accidentally pull CUDA wheels.
 
-**GPU is for training, not serving.** Inference for LightGBM, SARIMAX, small LSTM/NHITS and small foundation models runs on CPU. Whether the specific NB08 winner fits in 2 GB is O3, measured at NB10.
+**GPU is for training, not serving.** Inference for LightGBM, SARIMAX, small LSTM/NHITS and small foundation models runs on CPU. Whether a candidate fits in 2 GB is O3, measured by NB08 before it chooses, starting with the LSTM and LightGBM in NB05.
 
 **LLM backends**, one protocol, chosen by env var:
 
 | Environment | `LLM_BACKEND` | Notes |
 |---|---|---|
 | Local dev / experiments | `llamacpp` | 8B Q4_K_M on the A4000 (8 GB) |
-| Render — router + NL-SQL | `llamacpp` | ~3B GGUF on CPU; short outputs (20–80 tokens) make this viable |
-| Render — explainer | `anthropic` / `openai` / `vertex` | ~300-token outputs are too slow on 1 CPU |
+| Server — router + NL-SQL | `llamacpp` | ~3B GGUF on CPU; short outputs (20–80 tokens) make this viable |
+| Server — explainer | `anthropic` / `openai` / `vertex` | ~300-token outputs are too slow on 1 CPU |
 | Thesis demo (optional) | tunnel to the A4000 | Free, self-hosted, laptop is in the room |
 
 ---
@@ -284,6 +300,7 @@ One row per `(model, ticker, origin_date, horizon, level)` with point, actual, b
 ### Protocol B — cold start (new company) — SECOND
 
 - Leave one company out (`LeaveOneGroupOut` on ticker): 60 folds, each trains on the other 59. Held-out companies appear in zero training rows. Replaces 12 folds × 5 (2026-11-12): no stratified splitter spreads 9 sectors of 3–9 companies over 12 folds (NB02 spec R3)
+- **NB05 holds out 10 groups of 6 instead (2026-12-25)**, because 60 folds would take about 34 h for the LSTM, against 5.6 h. Companies are dealt by sector, so no group has two of the same sector. LightGBM runs again with the same groups, and only that run is compared with the LSTM (NB05 spec R4)
 - Truncate each held-out company's own history to H ∈ {8, 12, 20, 40, all} and forecast from there
 - Produces the accuracy-vs-history-length surface that becomes the app's routing policy
 
@@ -306,7 +323,7 @@ One row per `(model, ticker, origin_date, horizon, level)` with point, actual, b
 |---|---|---|
 | SARIMAX | Analytic state-space | `se_mean` |
 | LightGBM / CatBoost | Quantile regression | 50-resample bootstrap spread |
-| LSTM / NHITS / TFT | Quantile head / DistributionLoss | 10-seed ensemble |
+| LSTM / NHITS / TFT | Quantile head / DistributionLoss; not in NB05, NB08 decides (D8) | None in NB05: 5 seeds show the spread of the MAE and are not an ensemble (2026-12-25) |
 | Foundation models | Sample paths / native quantiles | Context-length jitter ensemble |
 | AutoGluon-TS | Native quantile_levels | Bagged-fold variance |
 
@@ -417,7 +434,12 @@ that's a sign of residual endogeneity rather than genuine macro signal, and the
 variable should be dropped or the lag lengthened.
 
 ### NB05 — Deep global
-LSTM (committed in TP5 — **performed regardless of outcome**; core per D26). NHITS, N-BEATS, TFT, PatchTST via `neuralforecast` are optional. Static covariates = ticker, sector, regime. 10-seed ensembles for CI. TFT variable importances → explainability artifact.
+LSTM (committed in TP5 — **performed regardless of outcome**; core per D26). NHITS, N-BEATS, TFT, PatchTST via `neuralforecast` are optional. Spec: `docs/specs/nb05-neural-models.md`. **Amended 2026-12-25:**
+- One LSTM trained on all companies, one fit per horizon. NHITS joins only under the spec's condition (R9); no other network runs.
+- The only static input is the sector. Ticker means nothing for a new company, and regime is look-ahead (NB02 spec R3).
+- One scored seed, with four more to show how much luck matters. This replaces the 10-seed ensemble, about 56 h for Protocol B alone.
+- Protocol B uses 10 groups of 6 companies (R4).
+- Memory, disk and time are measured for the LSTM and LightGBM (R13), as input to NB08.
 - **Exit:** reported honestly even if LSTM loses to NHITS and to LightGBM. A documented negative result on deep learning under small-sample financial data is a legitimate finding.
 
 ### NB06 — Foundation models (core, D26)
@@ -457,11 +479,20 @@ Check the GIFT-Eval leaderboard before finalising; it moves monthly.
 - **Final ensemble** (thesis commitment, D26): forecast combination with a benchmark anchor (D23), scored through the harness like any model
 - **Diebold-Mariano** vs the baseline to beat for every model; corrected resampled t-test across companies
 - Calibration curves; conformal coverage verification
-- **`policy_table.parquet`** with two winners per cell: `best_model` (thesis result) and `best_deployable_model` (fits 2 GB CPU — O3). **Report the accuracy gap between them** — the cost of deployment constraints is a finding, not something to hide
+- **What each candidate costs to run:** peak memory, disk space, forecast time on 1 CPU and whether it needs a GPU, all measured as in the NB05 spec's R13
+- **How the deployable model is chosen (a starting proposal, 2026-12-25; the author reviews it when NB08 starts, before seeing its comparison).** Three steps, in this order, for each cell of the policy table:
+  1. **It must qualify.** It fits the reference size (D11: 2 GB, 1 CPU, no GPU), and its 80 % interval covers within ±5 points of 80 %.
+  2. **Lowest error.** Among those, find the model with the lowest MAE.
+  3. **If the difference is not clear, the cheapest wins.** Any model whose error is not significantly different from the lowest (HLN-corrected DM, D22) is a tie. Among the ties, take the lowest peak memory, then the fastest forecast. Training time comes last, because the server never trains.
+
+  Next quarter (h = 1) is the headline result. `best_model` is simply the lowest MAE, whatever it costs
+- **`policy_table.parquet`** with two winners per cell: `best_model` (thesis result) and `best_deployable_model` (the three steps above). **Report the accuracy gap between them** — the cost of deployment constraints is a finding, not something to hide
 - Model card per selected model
 - **Exit:** policy table covers every routable combination; no cell falls back to an unvalidated model
 
 ### NB09 — Deployment integration
+- Choose the host (O5, §2.4) with NB08's measurements, and adapt the deploy workflow
+- Build the React UI and remove Streamlit (D27)
 - `Forecaster` protocol (extends `MLModel` with intervals and drivers) in `domain/`
 - `forecasting` + `simulation` services with DI registration, domain exceptions, error handlers
 - Artifacts pulled in CI and baked into the image
@@ -549,7 +580,7 @@ Altman Z / Z″ per company-quarter; ordinal target (distress <1.81 / grey / saf
 
 ```
 CFO_Copilot/
-├── .github/workflows/          # lint_and_test, publish, deploy (Render)
+├── .github/workflows/          # lint_and_test, publish, deploy (host: O5)
 ├── config/companies.yaml       # 60 tickers  ← D12 entry point
 ├── notebooks/                  # NB00 … NB11 (orchestration only)
 ├── src/app/
@@ -569,8 +600,8 @@ CFO_Copilot/
 │   ├── api/
 │   │   ├── routes/             # forecast/ simulate/ chat/ diagnostics/
 │   │   └── error_handlers/     # OODScenarioError, UnsafeSQLError, …
-│   ├── frontend/pages/         # forecast, cold_start, chat, comparison, diagnostics
 │   └── data/sources/           # sec, yahoo, fred, alpha_vantage (existing)
+├── frontend/                   # NEW: React app (D27): forecast, cold_start, chat, comparison, diagnostics
 ├── sql/views.sql               # the six curated views
 ├── results/                    # local mirror; W&B artifacts are canonical
 ├── artifacts/                  # pulled in CI, COPYed into image
@@ -598,11 +629,11 @@ Notebooks orchestrate and visualise. Reusable code lives in `src/app/`. A notebo
 | Macro is a time/regime proxy, not a macro effect | High | NB04 exit re-measures at 60 with sector-varying sensitivity |
 | Seasonal naive never beaten | High | Acceptable if documented; scaling to 60 is the mitigation |
 | Fiscal-calendar misalignment | High | NB00 audit first |
-| NB08 winner doesn't fit 2 GB CPU | Medium | Two-winner policy table; O3 measured at NB10 |
+| NB08 winner doesn't fit 2 GB CPU | Medium | Two-winner policy table; O3 measured in NB05 and NB08, before the choice |
 | Generated SQL is unsafe | Medium | Read-only connection, sqlglot AST check, view allowlist (§11) |
 | LLM fabricates a number | Medium | Numeric validator, §11 |
 | Sweep leaks test origins | Medium | Sweeps inside the training fold only |
-| Render cold start / cost | Low | Standard tier is always-on; verify whether a workspace fee applies on top |
+| Host cold start / cost | Medium | Compared in NB09 (§2.4). Render Standard is always on; hosts that stop when idle cost less but start slowly |
 | Alpha Vantage rate limit | Low | D12 — EDGAR-first makes it non-blocking |
 
 ---
@@ -618,7 +649,7 @@ Notebooks orchestrate and visualise. Reusable code lives in `src/app/`. A notebo
 | M4 | Statistical + boosting arms | NB03, NB04 exit |
 | M5 | Deep + foundation + AutoML arms | NB05–NB07 exit |
 | M6 | Policy table, DM tests | NB08 exit |
-| M7 | App deployed on Render, cold-start test green | NB09 exit |
+| M7 | App deployed on the chosen host (O5), cold-start test green | NB09 exit |
 | M8 | Chat layer | NB10 exit — **after M6** |
 | M9 | Distress chapter | NB11 exit — if time (D18) |
 

@@ -146,6 +146,15 @@ metrics. A model notebook never filters rows for testing.
   - **Cost.** 60 fits per origin instead of 12, about 5× for models trained
     on the panel. Zero-shot foundation models are not trained on it, so
     holding a company out costs them nothing.
+  - **Exception: groups in NB05 (2026-12-25).** NB05 holds out 10 groups of
+    6 companies, because 60 folds would take the LSTM about 34 h. The
+    objection to 12 folds of 5 does not apply: companies are sorted by sector
+    and dealt in turn, so no group has two companies of one sector, and every
+    sector still keeps all but one. Training uses 54 companies instead of 59.
+    One fit may serve a whole group at an origin, because none of its
+    companies is in the training rows. Grouped results are compared only as
+    `nb05-neural-models.md` (R4) allows. The harness does not change, and
+    leave-one-out stays the rule for every other notebook.
 - **History.** Each held-out company is forecast from its own history cut to
   H ∈ {8, 12, 20, 40, all} quarters ending at the origin. Features that need
   more history than H are missing, not imputed.
