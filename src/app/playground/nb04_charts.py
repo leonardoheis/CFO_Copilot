@@ -19,11 +19,11 @@ from app.playground.nb04_pieces import (
     LIGHTGBM,
     PROTOCOLS,
     REGISTERED,
-    PieceKey,
     Pieces,
 )
 from app.services.evaluation import (
     ForecastTask,
+    PieceKey,
     coverage_reliability_figure,
     error_by_history_figure,
     mae_by_sector_figure,

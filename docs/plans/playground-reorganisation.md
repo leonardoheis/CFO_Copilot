@@ -149,7 +149,7 @@ def test_a_model_is_compared_with_the_baseline_its_rows_were_scored_against(
 - Unchanged: `run_pieces(folder, jobs, *, n_jobs) -> Pieces` in
   `nb04_pieces.py`, in the order of `jobs`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```python
 def _refuse() -> int:
@@ -175,21 +175,21 @@ def test_a_piece_is_named_after_its_model_target_horizon_and_protocol() -> None:
     assert key.name == "lightgbm_revenue_usd_m_h1_A"
 ```
 
-- [ ] **Step 2: Run them.** Start from a `run_all` that yields nothing.
+- [x] **Step 2: Run them.** Start from a `run_all` that yields nothing.
   Expected: FAIL, `{} == {"ets": 1, "theta": 2}`.
-- [ ] **Step 3: Implement `run_all`** with
+- [x] **Step 3: Implement `run_all`** with
   `Parallel(n_jobs=n_jobs, return_as="generator_unordered")`, as `run_pieces`
   does today. Keep that function's comment on why it is unordered.
-- [ ] **Step 4: Run them again.** Expected: PASS.
-- [ ] **Step 5: Make `run_pieces` call `run_all`**, still timing each piece and
+- [x] **Step 4: Run them again.** Expected: PASS.
+- [x] **Step 5: Make `run_pieces` call `run_all`**, still timing each piece and
   drawing the `tqdm` bar. `Piece` stays defined in this module.
-- [ ] **Step 6: Prove NB04's checkpoints still open.** A scratch script, not
+- [x] **Step 6: Prove NB04's checkpoints still open.** A scratch script, not
   committed: call `run_pieces` on the `run1` folder with one job per
   registered model, target, horizon and protocol, each job raising an error if
   it is evaluated. Expected: 96 pieces, no error, and `run_records` of them
   equal to the stored registered models of
   `run-5a974f3077d44be4b470fc4f7446a8f7` value for value.
-- [ ] **Step 7: Run `uv run poe check`, then propose the commit**
+- [x] **Step 7: Run `uv run poe check`, then propose the commit**
   `refactor(data): let SweepStore run pieces in parallel`.
 
 ### Task 3: Ranks and win shares, with tests

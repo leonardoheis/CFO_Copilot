@@ -9,17 +9,17 @@ from pathlib import Path
 from typing import Final, NamedTuple
 
 import pandas as pd
-from joblib import Parallel, delayed
 from tqdm import tqdm
 
 from app.data import SweepStore
-from app.domain import EvaluationProtocol, TargetVariable
+from app.domain import EvaluationProtocol
 from app.services.evaluation import (
     Baseline,
     BaselineForecaster,
     Evaluation,
     EvaluationHarness,
     ForecastTask,
+    PieceKey,
     RunProvenance,
 )
 from app.services.tabular import (
@@ -38,18 +38,6 @@ REGISTERED: Final = tuple(Variant(model=model) for model in TabularModel)
 LIGHTGBM: Final = Variant(model=TabularModel.LIGHTGBM)
 SEASONAL_NAIVE: Final = Baseline.SEASONAL_NAIVE
 OPTUNA: Final = "lightgbm_optuna"
-
-
-class PieceKey(NamedTuple):
-    model: str
-    variable: TargetVariable
-    horizon: int
-    protocol: EvaluationProtocol
-
-    @property
-    def name(self) -> str:
-        """The piece's file name in its sweep folder."""
-        return f"{self.model}_{self.variable.value}_h{self.horizon}_{self.protocol}"
 
 
 class Piece(NamedTuple):
@@ -199,26 +187,11 @@ class Bench:
         }
 
 
-def run_piece(folder: Path, name: str, evaluate: PieceEvaluation) -> Piece:
-    """Load a finished piece, or evaluate and save it.
-
-    Returns:
-        The piece, with the seconds it took when it was evaluated.
-    """
-
-    def timed() -> Piece:
-        started = time.perf_counter()
-        choices: list[Choice] = []
-        evaluations = evaluate(choices)
-        return Piece(evaluations, choices, time.perf_counter() - started)
-
-    return SweepStore(directory=folder).load_or_run(name, timed)
-
-
-def _run_named_piece(
-    folder: Path, key: PieceKey, evaluate: PieceEvaluation
-) -> tuple[PieceKey, Piece]:
-    return key, run_piece(folder, key.name, evaluate)
+def _timed_piece(evaluate: PieceEvaluation) -> Piece:
+    started = time.perf_counter()
+    choices: list[Choice] = []
+    evaluations = evaluate(choices)
+    return Piece(evaluations, choices, time.perf_counter() - started)
 
 
 def run_pieces(folder: Path, jobs: PieceJobs, *, n_jobs: int) -> Pieces:
@@ -227,14 +200,12 @@ def run_pieces(folder: Path, jobs: PieceJobs, *, n_jobs: int) -> Pieces:
     Returns:
         Each job's piece, in the order of ``jobs``.
     """
-    # Unordered, so the bar counts every piece as it finishes, not only those
-    # behind the slowest one still running.
-    finished = Parallel(n_jobs=n_jobs, return_as="generator_unordered")(
-        delayed(_run_named_piece)(folder, key, evaluate)
-        for key, evaluate in jobs.items()
+    finished = SweepStore(directory=folder).run_all(
+        {key.name: partial(_timed_piece, evaluate) for key, evaluate in jobs.items()},
+        n_jobs=n_jobs,
     )
     pieces = dict(tqdm(finished, total=len(jobs), desc=folder.name, unit="piece"))
-    return {key: pieces[key] for key in jobs}
+    return {key: pieces[key.name] for key in jobs}
 
 
 def run_records(pieces: Pieces, provenance: RunProvenance) -> pd.DataFrame:

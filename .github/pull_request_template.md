@@ -17,7 +17,7 @@ this PR?
 - [ ] Model changes are tracked with experiment tracker (e.g., versioned
 artifacts, experiment logs).
 - [ ] Can all the notebooks be run top to bottom?
-- [ ] Are all the notebooks outputs cleared?
+- [ ] Are the notebooks' outputs saved, and do they show no secrets?
 
 ### Documentation
 - [ ] Relevant README or docs updated.

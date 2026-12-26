@@ -39,6 +39,7 @@ from .models import (
     EvaluationSettings,
     ForecastTask,
     IntervalMetrics,
+    PieceKey,
     PointMetrics,
     RunProvenance,
 )
@@ -76,6 +77,7 @@ __all__ = [
     "HeldOutCompany",
     "IntervalMetricTables",
     "IntervalMetrics",
+    "PieceKey",
     "PointMetricTables",
     "PointMetrics",
     "RunLog",

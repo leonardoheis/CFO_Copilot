@@ -1,8 +1,9 @@
-from collections.abc import Callable
+from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
 from typing import cast
 
 import joblib
+from joblib import Parallel, delayed
 
 
 class SweepStore:
@@ -27,3 +28,23 @@ class SweepStore:
         joblib.dump(result, pending)
         pending.replace(path)
         return result
+
+    def run_all[T](
+        self, runs: Mapping[str, Callable[[], T]], *, n_jobs: int
+    ) -> Iterator[tuple[str, T]]:
+        """Load or run every piece, ``n_jobs`` at a time.
+
+        Yields:
+            Each piece's name and result as it finishes, in no fixed order.
+        """
+        # Unordered, so the caller sees every piece as it finishes, not only those
+        # behind the slowest one still running.
+        yield from Parallel(n_jobs=n_jobs, return_as="generator_unordered")(
+            delayed(_named_piece)(self, piece, run) for piece, run in runs.items()
+        )
+
+
+def _named_piece[T](
+    store: SweepStore, piece: str, run: Callable[[], T]
+) -> tuple[str, T]:
+    return piece, store.load_or_run(piece, run)

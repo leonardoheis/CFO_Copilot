@@ -5,7 +5,12 @@ import pytest
 from pydantic import ValidationError
 
 from app.domain import TargetVariable
-from app.services.evaluation import EvaluationRecord, EvaluationSettings, RunProvenance
+from app.services.evaluation import (
+    EvaluationRecord,
+    EvaluationSettings,
+    PieceKey,
+    RunProvenance,
+)
 from app.services.features import TargetArm
 
 RECORD: dict[str, Any] = {
@@ -27,6 +32,12 @@ RECORD: dict[str, Any] = {
     "data_freeze": "thesis_2026-10-30",
     "git_commit": "2949c0d",
 }
+
+
+def test_a_piece_is_named_after_its_model_target_horizon_and_protocol() -> None:
+    key = PieceKey("lightgbm", TargetVariable.REVENUE, 1, "A")
+
+    assert key.name == "lightgbm_revenue_usd_m_h1_A"
 
 
 def test_defaults_are_the_specs_values() -> None:
