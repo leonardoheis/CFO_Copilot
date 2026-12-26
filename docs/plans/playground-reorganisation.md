@@ -98,7 +98,7 @@ and 2 are next, in one pull request, before NB05 is built.
   ErrorComparison`, exported by `app.services.evaluation`. It keeps its name, so
   the notebooks change one import and no call.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 ```python
 def test_a_model_is_compared_with_the_baseline_its_rows_were_scored_against(
@@ -117,17 +117,17 @@ def test_a_model_is_compared_with_the_baseline_its_rows_were_scored_against(
   To see an assertion fail and not an import error, first add the function
   returning `compare_errors(evaluation, evaluation)`.
 
-- [ ] **Step 2: Run it.** `uv run pytest tests/services/evaluation/test_comparison.py --no-cov -q`.
+- [x] **Step 2: Run it.** `uv run pytest tests/services/evaluation/test_comparison.py --no-cov -q`.
   Expected: FAIL on `against_mae`, 0.079 against 0.012 (checked 2026-12-21).
   The fixture's baseline to beat is seasonal naive with growth, so its other
   evaluation would pass and prove nothing.
-- [ ] **Step 3: Move the body** from `nb03_selective.py` unchanged, and delete
+- [x] **Step 3: Move the body** from `nb03_selective.py` unchanged, and delete
   it there.
-- [ ] **Step 4: Run it again.** Expected: PASS.
-- [ ] **Step 5: Change both notebooks' imports** to `app.services.evaluation`.
+- [x] **Step 4: Run it again.** Expected: PASS.
+- [x] **Step 5: Change both notebooks' imports** to `app.services.evaluation`.
   Check with `git diff --stat` that only a few lines changed in each, and that
   every cell's `outputs` equal `HEAD`'s.
-- [ ] **Step 6: Run `uv run poe check`, then propose the commit**
+- [x] **Step 6: Run `uv run poe check`, then propose the commit**
   `refactor(evaluation): move the comparison with the baseline to beat`.
 
 ### Task 2: A parallel, resumable run in `SweepStore`

@@ -1,6 +1,7 @@
 from .baselines import Baseline, BaselineForecaster, BaselineTargets, baseline_levels
 from .comparison import (
     ErrorComparison,
+    against_reference_baseline,
     compare_errors,
     compare_with_records,
     holm_verdicts,
@@ -82,6 +83,7 @@ __all__ = [
     "Split",
     "TooFewOriginsError",
     "UndefinedMetricError",
+    "against_reference_baseline",
     "baseline_levels",
     "check_held_out",
     "check_no_look_ahead",

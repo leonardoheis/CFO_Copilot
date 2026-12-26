@@ -25,13 +25,11 @@ from app.data import (
 from app.domain import TARGET_VARIABLES, EvaluationProtocol, TargetVariable
 from app.services.evaluation import (
     Baseline,
-    ErrorComparison,
     Evaluation,
     EvaluationHarness,
     EvaluationSettings,
     ForecastTask,
     RunProvenance,
-    compare_errors,
     evaluate_horizons,
     log_evaluation_run,
     protocol_a_splits,
@@ -228,18 +226,6 @@ def log_corrected_runs(
                     )
                     run.log_model(f"{path.stem}_corrected", path)
         plt.close("all")
-
-
-def against_reference_baseline(evaluation: Evaluation) -> ErrorComparison:
-    """Compare a model with the reference the harness scored each row against.
-
-    Returns:
-        The model's errors against its baseline to beat, on the same rows.
-    """
-    reference = evaluation.scored.assign(
-        y_hat_scaled=evaluation.scored["baseline_scaled"]
-    )
-    return compare_errors(evaluation, evaluation._replace(scored=reference))
 
 
 def _forecaster_factory(
