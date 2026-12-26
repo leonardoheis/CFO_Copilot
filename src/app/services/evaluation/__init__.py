@@ -1,6 +1,7 @@
 from .baselines import Baseline, BaselineForecaster, BaselineTargets, baseline_levels
 from .comparison import (
     ErrorComparison,
+    against_reference_baseline,
     compare_errors,
     compare_with_records,
     holm_verdicts,
@@ -38,6 +39,7 @@ from .models import (
     EvaluationSettings,
     ForecastTask,
     IntervalMetrics,
+    PieceKey,
     PointMetrics,
     RunProvenance,
 )
@@ -75,6 +77,7 @@ __all__ = [
     "HeldOutCompany",
     "IntervalMetricTables",
     "IntervalMetrics",
+    "PieceKey",
     "PointMetricTables",
     "PointMetrics",
     "RunLog",
@@ -82,6 +85,7 @@ __all__ = [
     "Split",
     "TooFewOriginsError",
     "UndefinedMetricError",
+    "against_reference_baseline",
     "baseline_levels",
     "check_held_out",
     "check_no_look_ahead",

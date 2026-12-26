@@ -45,6 +45,18 @@ def compare_errors(
     return _compare_with_forecasts(evaluation, other.scored)
 
 
+def against_reference_baseline(evaluation: Evaluation) -> ErrorComparison:
+    """Compare a model with the reference the harness scored each row against.
+
+    Returns:
+        The model's errors against its baseline to beat, on the same rows.
+    """
+    reference = evaluation.scored.assign(
+        y_hat_scaled=evaluation.scored["baseline_scaled"]
+    )
+    return compare_errors(evaluation, evaluation._replace(scored=reference))
+
+
 def compare_with_records(
     evaluation: Evaluation, records: pd.DataFrame
 ) -> ErrorComparison:

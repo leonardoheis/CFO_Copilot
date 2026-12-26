@@ -13,10 +13,14 @@ from app.playground.nb04_pieces import (
     LIGHTGBM,
     REGISTERED,
     SEASONAL_NAIVE,
-    PieceKey,
     Pieces,
 )
-from app.services.evaluation import Evaluation, compare_errors, minimum_viable_history
+from app.services.evaluation import (
+    Evaluation,
+    PieceKey,
+    compare_errors,
+    minimum_viable_history,
+)
 from app.services.tabular import LightGbmSetting, TabularModel, explaining_variants
 
 NEW_LISTINGS: Final = ("UNH", "UNP")

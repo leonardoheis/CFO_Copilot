@@ -1,5 +1,5 @@
 from datetime import date
-from typing import Annotated, Self
+from typing import Annotated, NamedTuple, Self
 from uuid import uuid4
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
@@ -48,6 +48,20 @@ class EvaluationSettings(BaseModel):
     seed: int = RANDOM_SEED
     # NB02 plan step 18 documents compatibility with the saved baseline scores.
     harness_version: str = "nb02-v1.3.0"
+
+
+class PieceKey(NamedTuple):
+    """One model scored on one target, horizon and protocol of a long run."""
+
+    model: str
+    variable: TargetVariable
+    horizon: int
+    protocol: EvaluationProtocol
+
+    @property
+    def name(self) -> str:
+        """The piece's file name in its sweep folder."""
+        return f"{self.model}_{self.variable.value}_h{self.horizon}_{self.protocol}"
 
 
 class RunProvenance(BaseModel):

@@ -11,6 +11,7 @@ from app.services.evaluation import (
     EvaluationError,
     EvaluationHarness,
     RunProvenance,
+    against_reference_baseline,
     compare_errors,
     compare_with_records,
     holm_verdicts,
@@ -181,6 +182,19 @@ def test_a_lower_p_with_a_higher_error_does_not_beat() -> None:
 
     assert verdicts["p_holm"].lt(FIVE_PERCENT).all()
     assert verdicts["beats"].tolist() == [False, True, True, True]
+
+
+def test_a_model_is_compared_with_the_baseline_its_rows_were_scored_against(
+    growth_and_naive: tuple[Evaluation, Evaluation],
+) -> None:
+    _, naive = growth_and_naive
+    scored = naive.scored
+    baseline_mae = (scored["baseline_scaled"] - scored["y_scaled"]).abs().mean()
+
+    comparison = against_reference_baseline(naive)
+
+    assert comparison.mae == pytest.approx(naive.metrics.pooled.iloc[0]["mae"])
+    assert comparison.against_mae == pytest.approx(baseline_mae)
 
 
 def test_a_comparison_with_records_equals_one_with_their_evaluation(

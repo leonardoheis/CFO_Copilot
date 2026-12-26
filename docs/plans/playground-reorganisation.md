@@ -98,7 +98,7 @@ and 2 are next, in one pull request, before NB05 is built.
   ErrorComparison`, exported by `app.services.evaluation`. It keeps its name, so
   the notebooks change one import and no call.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 ```python
 def test_a_model_is_compared_with_the_baseline_its_rows_were_scored_against(
@@ -117,17 +117,17 @@ def test_a_model_is_compared_with_the_baseline_its_rows_were_scored_against(
   To see an assertion fail and not an import error, first add the function
   returning `compare_errors(evaluation, evaluation)`.
 
-- [ ] **Step 2: Run it.** `uv run pytest tests/services/evaluation/test_comparison.py --no-cov -q`.
+- [x] **Step 2: Run it.** `uv run pytest tests/services/evaluation/test_comparison.py --no-cov -q`.
   Expected: FAIL on `against_mae`, 0.079 against 0.012 (checked 2026-12-21).
   The fixture's baseline to beat is seasonal naive with growth, so its other
   evaluation would pass and prove nothing.
-- [ ] **Step 3: Move the body** from `nb03_selective.py` unchanged, and delete
+- [x] **Step 3: Move the body** from `nb03_selective.py` unchanged, and delete
   it there.
-- [ ] **Step 4: Run it again.** Expected: PASS.
-- [ ] **Step 5: Change both notebooks' imports** to `app.services.evaluation`.
+- [x] **Step 4: Run it again.** Expected: PASS.
+- [x] **Step 5: Change both notebooks' imports** to `app.services.evaluation`.
   Check with `git diff --stat` that only a few lines changed in each, and that
   every cell's `outputs` equal `HEAD`'s.
-- [ ] **Step 6: Run `uv run poe check`, then propose the commit**
+- [x] **Step 6: Run `uv run poe check`, then propose the commit**
   `refactor(evaluation): move the comparison with the baseline to beat`.
 
 ### Task 2: A parallel, resumable run in `SweepStore`
@@ -149,7 +149,7 @@ def test_a_model_is_compared_with_the_baseline_its_rows_were_scored_against(
 - Unchanged: `run_pieces(folder, jobs, *, n_jobs) -> Pieces` in
   `nb04_pieces.py`, in the order of `jobs`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```python
 def _refuse() -> int:
@@ -175,21 +175,21 @@ def test_a_piece_is_named_after_its_model_target_horizon_and_protocol() -> None:
     assert key.name == "lightgbm_revenue_usd_m_h1_A"
 ```
 
-- [ ] **Step 2: Run them.** Start from a `run_all` that yields nothing.
+- [x] **Step 2: Run them.** Start from a `run_all` that yields nothing.
   Expected: FAIL, `{} == {"ets": 1, "theta": 2}`.
-- [ ] **Step 3: Implement `run_all`** with
+- [x] **Step 3: Implement `run_all`** with
   `Parallel(n_jobs=n_jobs, return_as="generator_unordered")`, as `run_pieces`
   does today. Keep that function's comment on why it is unordered.
-- [ ] **Step 4: Run them again.** Expected: PASS.
-- [ ] **Step 5: Make `run_pieces` call `run_all`**, still timing each piece and
+- [x] **Step 4: Run them again.** Expected: PASS.
+- [x] **Step 5: Make `run_pieces` call `run_all`**, still timing each piece and
   drawing the `tqdm` bar. `Piece` stays defined in this module.
-- [ ] **Step 6: Prove NB04's checkpoints still open.** A scratch script, not
+- [x] **Step 6: Prove NB04's checkpoints still open.** A scratch script, not
   committed: call `run_pieces` on the `run1` folder with one job per
   registered model, target, horizon and protocol, each job raising an error if
   it is evaluated. Expected: 96 pieces, no error, and `run_records` of them
   equal to the stored registered models of
   `run-5a974f3077d44be4b470fc4f7446a8f7` value for value.
-- [ ] **Step 7: Run `uv run poe check`, then propose the commit**
+- [x] **Step 7: Run `uv run poe check`, then propose the commit**
   `refactor(data): let SweepStore run pieces in parallel`.
 
 ### Task 3: Ranks and win shares, with tests
