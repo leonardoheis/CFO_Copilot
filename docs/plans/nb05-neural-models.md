@@ -17,7 +17,7 @@ reuses NB04's pieces.
 **Spec:** [`docs/specs/nb05-neural-models.md`](../specs/nb05-neural-models.md),
 accepted 2026-12-25, amended 2026-12-27 (the Optuna check, and stopping any day).
 
-**Status:** accepted by the author, 2026-12-26. In progress: Tasks 1 to 4 are done.
+**Status:** accepted by the author, 2026-12-26. In progress: Tasks 1 to 5 are done.
 Tasks 6b and 6c were added on 2026-12-27, for the author's review.
 
 ## The plan in one minute
@@ -344,7 +344,8 @@ lstm:
 - Consumes: `company_sequence`, `LstmSetting`.
 - Produces:
   - `type Device = Literal["gpu", "cpu"]`
-  - `lstm_network(setting: LstmSetting, *, horizon: int, sectors: tuple[str, ...], seed: int, device: Device) -> LSTM`
+  - `lstm_options(setting: LstmSetting, *, horizon: int, sectors: tuple[str, ...], seed: int, device: Device) -> dict[str, object]`,
+    the arguments of the library's `LSTM`: it has no types, so strict mypy refuses to return one
   - `LstmForecaster(setting: LstmSetting, *, panels: Mapping[str, pd.DataFrame], task: ForecastTask, seed: int, device: Device)`,
     a `Forecaster`
 
@@ -365,12 +366,15 @@ lstm:
 - `predict` reads step h only. For revenue it subtracts the growth at the origin.
   A company without a sequence gets NaN, and the harness reports it.
 
-- [ ] **Step 1: Write the failing tests,** on the CPU with a tiny setting (lookback
+- [x] **Step 1: Write the failing tests,** on the CPU with a tiny setting (lookback
   8, size 8, 5 steps) unless noted:
   - `test_only_quarter_h_counts_in_the_training_error`: at h = 3, `network.loss` is
     0 when only quarters 1 and 2 are wrong, and above 0 when quarter 3 is.
   - `test_it_learns_a_pattern`: with 200 steps, on sequences that alternate
     between two values, its MAE is under half that of forecasting zero.
+  - `test_a_revenue_forecast_is_the_change_of_growth`: with growth always 0.2, the
+    forecast is near 0, not near 0.2.
+  - `test_the_network_takes_the_setting_s_values`.
   - `test_every_row_gets_a_forecast`: through both harness protocols, at every
     history and at h = 1 and h = 4; no value is missing (A4, Review Focus 2).
   - `test_later_quarters_do_not_change_a_forecast` and
@@ -384,14 +388,24 @@ lstm:
     different for two (A10, on the CPU).
   - `test_a_saved_fit_forecasts_the_same_on_the_cpu`: fit, predict, `joblib` dump
     and load, predict: equal, and every weight is on the CPU (Review Focus 1).
-- [ ] **Step 2: Run; expect assertion failures.**
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Run; expect PASS.** Then, on the GPU, in a scratch script on
+- [x] **Step 2: Run; expect assertion failures.**
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Run; expect PASS.** Then, on the GPU, in a scratch script on
   targets up to 2015 and without printing any error: two fits with seed 1 agree
   within 1e-6 (A10), and a saved GPU fit loads and forecasts with
   `CUDA_VISIBLE_DEVICES=""` (Review Focus 1). If the first check fails, the full
   run uses the CPU (R7). Record both results here.
-- [ ] **Step 5: Propose the commit** `feat(nb05): add the LSTM forecaster`.
+
+  Results, 2026-12-27, revenue h = 1 and operating income h = 4, 1,000 steps and
+  128 units:
+
+  | Check | Result |
+  |---|---|
+  | Two GPU fits with seed 1 | Identical forecasts, so the full run uses the GPU |
+  | A GPU fit opened without a GPU | Identical forecasts |
+  | Size of a saved fit, and time to open it | 2.0 MB, 0.03 s |
+  | One company's forecast on the CPU | 0.019 s: about 15 min in all of Protocol B with groups, three at once |
+- [x] **Step 5: Propose the commit** `feat(nb05): add the LSTM forecaster`.
 
 ### Task 6: Choose a setting on old data
 

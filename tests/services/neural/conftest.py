@@ -23,3 +23,27 @@ def panel() -> pd.DataFrame:
         TargetVariable.REVENUE: revenue,
         TargetVariable.OPERATING_INCOME: revenue * rng.normal(0.05, 0.1, len(QUARTERS)),
     })
+
+
+@pytest.fixture
+def panels() -> dict[str, pd.DataFrame]:
+    """Build three companies of two sectors, with a regime and a macro series.
+
+    Returns:
+        One panel per ticker.
+    """
+    rng = np.random.default_rng(1)
+    companies = {"AAA": "Technology", "BBB": "Energy", "CCC": "Technology"}
+    n = len(QUARTERS)
+    panels: dict[str, pd.DataFrame] = {}
+    for ticker, sector in companies.items():
+        revenue = 100.0 * np.exp(np.cumsum(rng.normal(0.02, 0.05, n)))
+        panels[ticker] = pd.DataFrame({
+            "date": QUARTERS,
+            "ticker": ticker,
+            "sector": sector,
+            "fed_funds": rng.normal(3.0, 1.0, n),
+            TargetVariable.REVENUE: revenue,
+            TargetVariable.OPERATING_INCOME: revenue * rng.normal(0.05, 0.1, n),
+        })
+    return panels
