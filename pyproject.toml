@@ -42,6 +42,23 @@ default-groups = [
 # Drop this once ydata-profiling allows matplotlib >= 3.11.
 constraint-dependencies = ["pyparsing<3.3"]
 
+# The laptop trains on its GPU; CI and the images have none.
+[tool.uv.sources]
+torch = [
+    { index = "pytorch-cpu", marker = "sys_platform == 'linux'" },
+    { index = "pytorch-cu128", marker = "sys_platform == 'win32'" },
+]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
 [dependency-groups]
 test = [
     "pytest==8.4.1",
@@ -69,6 +86,12 @@ dev = [
     "types-seaborn>=0.13.2.20260728",
     "types-tqdm>=4.70.0.20261106",
     "optuna>=5.1.0",
+    { include-group = "neural" },
+]
+# Apart from dev, so the serving-cost image installs only these two (NB05 R13).
+neural = [
+    "neuralforecast==3.4.1",
+    "torch==2.11.0",
 ]
 research = [
     "ipykernel>=7.3.0",
@@ -228,6 +251,8 @@ module = [
     "statsmodels.*",
     "ydata_profiling.*",
     "shap.*",
+    "neuralforecast.*",
+    "torch.*",
 ]
 ignore_missing_imports = true
 
@@ -472,6 +497,8 @@ ignored-checks-for-mixins = [
     "attribute-defined-outside-init",
 ]
 ignored-classes = ["optparse.Values", "thread._local", "_thread._local"]
+# Several GB: the lint environments do not install them.
+ignored-modules = ["neuralforecast", "torch"]
 missing-member-hint = true
 missing-member-hint-distance = 1
 missing-member-max-choices = 1
