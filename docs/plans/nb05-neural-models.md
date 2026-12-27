@@ -17,7 +17,7 @@ reuses NB04's pieces.
 **Spec:** [`docs/specs/nb05-neural-models.md`](../specs/nb05-neural-models.md),
 accepted 2026-12-25, amended 2026-12-27 (the Optuna check, and stopping any day).
 
-**Status:** accepted by the author, 2026-12-26. In progress: Tasks 1 to 5 are done.
+**Status:** accepted by the author, 2026-12-26. In progress: Tasks 1 to 6 are done.
 Tasks 6b and 6c were added on 2026-12-27, for the author's review.
 
 ## The plan in one minute
@@ -420,7 +420,7 @@ lstm:
   - `choosing_error(forecaster: Forecaster, dataset: pd.DataFrame) -> float`
   - `lowest_error(task: ForecastTask, errors: Mapping[LstmSetting, float]) -> ChosenSetting`
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - `test_only_targets_up_to_2015_are_used`: changing every later `y` does not
     change the error, and a recording forecaster never receives a later
     `target_date`.
@@ -430,11 +430,11 @@ lstm:
   - `test_a_missing_forecast_is_refused`: `EvaluationError`, so a setting cannot
     win by skipping hard rows.
   - `test_the_lowest_error_wins_and_a_tie_goes_to_the_first`.
-- [ ] **Step 2: Run; expect assertion failures.**
-- [ ] **Step 3: Implement.** The rows shown to `predict` have no label columns, as
+- [x] **Step 2: Run; expect assertion failures.**
+- [x] **Step 3: Implement.** The rows shown to `predict` have no label columns, as
   in the harness.
-- [ ] **Step 4: Run; expect PASS.**
-- [ ] **Step 5: Propose the commit** `feat(nb05): choose the LSTM's setting on old data`.
+- [x] **Step 4: Run; expect PASS.**
+- [x] **Step 5: Propose the commit** `feat(nb05): choose the LSTM's setting on old data`.
 
 ### Task 6b: Stop on any day, continue on another
 
