@@ -17,7 +17,7 @@ reuses NB04's pieces.
 **Spec:** [`docs/specs/nb05-neural-models.md`](../specs/nb05-neural-models.md),
 accepted 2026-12-25, amended 2026-12-27 (the Optuna check, and stopping any day).
 
-**Status:** accepted by the author, 2026-12-26. In progress: Tasks 1 to 6 are done.
+**Status:** accepted by the author, 2026-12-26. In progress: Tasks 1 to 6b are done.
 Tasks 6b and 6c were added on 2026-12-27, for the author's review.
 
 ## The plan in one minute
@@ -210,9 +210,9 @@ only the finished piece (Task 6b).
   - `HELD_OUT_GROUPS: Final = 10`
   - `held_out_groups(panels: Mapping[str, pd.DataFrame], *, n_groups: int = HELD_OUT_GROUPS) -> pd.Series`:
     the group number (1 to 10), indexed by ticker
-  - `type GroupFits = dict[tuple[int, pd.Timestamp], Forecaster]`
-  - `GroupedForecaster(factory: Callable[[], Forecaster], *, groups: pd.Series, fits: GroupFits)`,
-    a `Forecaster`. One `fits` per target and horizon.
+  - `GroupedForecaster(factory: Callable[[], Forecaster], *, groups: pd.Series, fits: SweepStore)`,
+    a `Forecaster`. One `fits` per model, target and horizon. (A dictionary until
+    Task 6b.)
 
 - [x] **Step 1: Write the failing tests:**
   - `test_no_group_has_two_companies_of_one_sector`: 60 companies with the spec's
@@ -463,7 +463,7 @@ The checks against ETS use the same class with 60 groups of one company, so thei
 fits are saved too. Saved fits also solve the memory question of Checkpoint 1:
 they are read from disk, not kept in memory.
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - `test_a_commit_of_docs_or_outputs_keeps_the_source_commit`, and
     `test_a_commit_of_code_or_of_the_models_values_changes_it`.
   - `test_a_stopped_evaluation_continues_from_its_saved_fits`: a factory that fails
@@ -471,12 +471,20 @@ they are read from disk, not kept in memory.
     the first three, and its forecasts equal those of an evaluation that never
     stopped (A14).
   - Task 2's five tests, with a store in a temporary folder.
-- [ ] **Step 2: Run; expect assertion failures.**
-- [ ] **Step 3: Implement.** `git log -1` limited to the watched paths, through
+- [x] **Step 2: Run; expect assertion failures.**
+- [x] **Step 3: Implement.** `git log -1` limited to the watched paths, through
   GitPython as in `uncommitted_source`.
-- [ ] **Step 4: Run; expect PASS.** Record here the size of one saved LSTM fit and
-  the time to load it.
-- [ ] **Step 5: Propose the commit** `feat(nb05): save each fit so a run can stop any day`.
+- [x] **Step 4: Run; expect PASS.** Measured on 2026-12-27, revenue h = 1, targets up to
+  2015; the forecasts read back are identical:
+
+  | One saved fit | Size | Load and forecast | All fits with groups (4,720) |
+  |---|---|---|---|
+  | LSTM, 32 units | 0.37 MB | 0.07 s | 1.7 GB |
+  | LSTM, 128 units | 2.00 MB | 0.07 s | 9.4 GB |
+  | LightGBM | 0.17 MB | 0.02 s | 0.8 GB |
+
+  One check against ETS has 1,770 fits: up to 3.5 GB. The disk had 161 GB free.
+- [x] **Step 5: Propose the commit** `feat(nb05): save each fit so a run can stop any day`.
 
 ### Task 6c: Check the grid with Optuna
 
@@ -607,6 +615,11 @@ Reuse from NB04: `Piece`, `run_pieces`, `run_records`, `incomplete_pieces`,
 | `lstm_seed_2` to `lstm_seed_5` | R7's other seeds | A |
 | `lightgbm_grouped` | NB04's LightGBM and grid, with the groups | B |
 | `lstm_one_out` | R4's check, one company at a time | B |
+
+**A Protocol B piece that was stopped and continued** has the right forecasts, but
+its `seconds` and `choices` cover only the last session: a saved fit is read, not
+trained again. So the notebook marks these pieces as continued. Section 7 does not
+use their time, and no report uses their choices.
 
 Sections:
 

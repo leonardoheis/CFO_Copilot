@@ -1,14 +1,13 @@
 from collections.abc import Callable, Mapping
+from functools import partial
 from typing import Final, Self
 
 import pandas as pd
 
+from app.data.sweep_store import SweepStore
 from app.domain import Forecaster
 
 HELD_OUT_GROUPS: Final = 10
-
-# Each group's fit at each origin, shared by the group's companies.
-type GroupFits = dict[tuple[int, pd.Timestamp], Forecaster]
 
 
 def held_out_groups(
@@ -31,11 +30,12 @@ def held_out_groups(
 class GroupedForecaster:
     """Forecast a held-out company with a model that never saw its group.
 
-    Share ``fits`` among the forecasters of one target and horizon.
+    ``fits`` saves each group's fit at each origin, for the group's companies and
+    for a later run. Give each model, target and horizon a folder of its own.
 
     Usage::
 
-        fits: GroupFits = {}
+        fits = SweepStore(folder / "lstm_revenue_usd_m_h1")
         factory = partial(GroupedForecaster, model_factory, groups=groups, fits=fits)
         harness.evaluate_new_companies(factory, rows, panels=panels, task=task)
     """
@@ -45,12 +45,13 @@ class GroupedForecaster:
         factory: Callable[[], Forecaster],
         *,
         groups: pd.Series,
-        fits: GroupFits,
+        fits: SweepStore,
     ) -> None:
         self._factory = factory
         self._groups = groups
         self._fits = fits
         self._train = pd.DataFrame()
+        self._last_used: dict[str, Forecaster] = {}
 
     def fit(self, train: pd.DataFrame, /) -> Self:
         """Keep the rows: only ``predict`` learns which company is held out.
@@ -59,6 +60,7 @@ class GroupedForecaster:
             This forecaster.
         """
         self._train = train
+        self._last_used = {}
         return self
 
     def predict(
@@ -70,8 +72,14 @@ class GroupedForecaster:
             The model's ``y_hat``, indexed like ``test``.
         """
         group = self._groups[test["ticker"].iloc[0]]
-        key = (group, test["origin_date"].iloc[0])
-        if key not in self._fits:
-            in_group = self._train["ticker"].map(self._groups).eq(group)
-            self._fits[key] = self._factory().fit(self._train[~in_group])
-        return self._fits[key].predict(test, history=history)
+        origin = test["origin_date"].iloc[0]
+        piece = f"group_{group}_{origin:%Y-%m-%d}"
+        # The harness asks once per history: read the saved fit only the first time.
+        if piece not in self._last_used:
+            fit = partial(self._fit_without, group)
+            self._last_used = {piece: self._fits.load_or_run(piece, fit)}
+        return self._last_used[piece].predict(test, history=history)
+
+    def _fit_without(self, group: int) -> Forecaster:
+        in_group = self._train["ticker"].map(self._groups).eq(group)
+        return self._factory().fit(self._train[~in_group])

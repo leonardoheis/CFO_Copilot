@@ -13,6 +13,7 @@ CODE_LOADED_AT: Final = time.time()
 # The models' values are read at run time, so they are code for provenance
 # (NB04 R13, NB05 R5).
 MODEL_VALUES: Final = ("config/models.yaml", "config/lstm_settings.yaml")
+SOURCE_FILES: Final = ("uv.lock", *MODEL_VALUES)
 
 
 def data_freeze_id(backup: Path) -> str:
@@ -75,12 +76,26 @@ def uncommitted_source(repository: Path) -> list[str]:
     # uv.lock must not make committed code look different (NB03 execution plan).
     # Imported on use: GitPython needs the git program, which the image lacks.
     git = importlib.import_module("git")
-    exact = ("uv.lock", *MODEL_VALUES)
     status: str = git.Repo(repository).git.status(
-        "--porcelain", "--untracked-files=all", "--", "src/app", *exact
+        "--porcelain", "--untracked-files=all", "--", "src/app", *SOURCE_FILES
     )
     paths = (line[3:] for line in status.splitlines())
-    return sorted(path for path in paths if path.endswith(".py") or path in exact)
+    return sorted(
+        path for path in paths if path.endswith(".py") or path in SOURCE_FILES
+    )
+
+
+def source_commit(repository: Path) -> str:
+    """Find the last commit that changed what ``uncommitted_source`` watches.
+
+    Returns:
+        The full commit hash; a later commit of documents or outputs keeps it.
+    """
+    git = importlib.import_module("git")
+    commit: str = git.Repo(repository).git.log(
+        "-1", "--format=%H", "--", ":(glob)src/app/**/*.py", *SOURCE_FILES
+    )
+    return commit
 
 
 def modules_edited_since(moment: float, package: str = "app") -> list[str]:

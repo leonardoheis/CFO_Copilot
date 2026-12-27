@@ -22,7 +22,6 @@ from .figures import (
 from .grouped import (
     HELD_OUT_GROUPS,
     GroupedForecaster,
-    GroupFits,
     held_out_groups,
 )
 from .harness import Evaluation, EvaluationHarness
@@ -81,7 +80,6 @@ __all__ = [
     "EvaluationRecord",
     "EvaluationSettings",
     "ForecastTask",
-    "GroupFits",
     "GroupedForecaster",
     "HeldOutCompany",
     "IntervalMetricTables",
