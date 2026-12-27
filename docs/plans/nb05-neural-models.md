@@ -17,7 +17,7 @@ reuses NB04's pieces.
 **Spec:** [`docs/specs/nb05-neural-models.md`](../specs/nb05-neural-models.md),
 accepted 2026-12-25.
 
-**Status:** accepted by the author, 2026-12-26. In progress: Task 1 is done.
+**Status:** accepted by the author, 2026-12-26. In progress: Tasks 1 and 2 are done.
 
 ## The plan in one minute
 
@@ -205,7 +205,7 @@ Protocol B piece is the longest, about 1 h.
   - `GroupedForecaster(factory: Callable[[], Forecaster], *, groups: pd.Series, fits: GroupFits)`,
     a `Forecaster`. One `fits` per target and horizon.
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - `test_no_group_has_two_companies_of_one_sector`: 60 companies with the spec's
     sector sizes (9, 9, 9, 8, 8, 6, 5, 3, 3): ten groups of six, each with six
     different sectors.
@@ -220,12 +220,12 @@ Protocol B piece is the longest, about 1 h.
     origins, not companies × origins.
   - `test_the_history_reaches_the_model`: the inner forecaster receives 8, 12, 20,
     40 and `None`.
-- [ ] **Step 2: Run** `uv run pytest tests/services/evaluation/test_grouped.py`.
+- [x] **Step 2: Run** `uv run pytest tests/services/evaluation/test_grouped.py`.
   Create the signatures first, so the failures are assertions.
-- [ ] **Step 3: Implement** as "How groups work" describes. `predict` receives one
+- [x] **Step 3: Implement** as "How groups work" describes. `predict` receives one
   company at one origin, as the harness sends it.
-- [ ] **Step 4: Run; expect PASS.**
-- [ ] **Step 5: Propose the commit** `feat(nb05): hold out groups of companies`.
+- [x] **Step 4: Run; expect PASS.**
+- [x] **Step 5: Propose the commit** `feat(nb05): hold out groups of companies`.
 
 ### Task 3: The grid and the frozen settings
 

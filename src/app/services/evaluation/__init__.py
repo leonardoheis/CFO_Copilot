@@ -19,6 +19,12 @@ from .figures import (
     error_by_history_figure,
     mae_by_sector_figure,
 )
+from .grouped import (
+    HELD_OUT_GROUPS,
+    GroupedForecaster,
+    GroupFits,
+    held_out_groups,
+)
 from .harness import Evaluation, EvaluationHarness
 from .leakage import check_held_out, check_no_look_ahead
 from .metrics import (
@@ -61,6 +67,7 @@ from .sweep import evaluate_horizons
 from .viability import minimum_viable_history
 
 __all__ = [
+    "HELD_OUT_GROUPS",
     "Baseline",
     "BaselineForecaster",
     "BaselineTargets",
@@ -74,6 +81,8 @@ __all__ = [
     "EvaluationRecord",
     "EvaluationSettings",
     "ForecastTask",
+    "GroupFits",
+    "GroupedForecaster",
     "HeldOutCompany",
     "IntervalMetricTables",
     "IntervalMetrics",
@@ -96,6 +105,7 @@ __all__ = [
     "diebold_mariano",
     "error_by_history_figure",
     "evaluate_horizons",
+    "held_out_groups",
     "holm_verdicts",
     "in_sample_scale",
     "interval_metric_tables",
