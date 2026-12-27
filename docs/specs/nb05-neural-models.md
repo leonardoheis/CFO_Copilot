@@ -532,7 +532,17 @@ not include it.
 
 **The rule.**
 - Records go to NB02's store under one run ID. Earlier records do not change.
-  W&B runs and saved final fits follow NB04's layout.
+  Saved final fits follow NB04's layout.
+- **The notebook ends by sending everything to W&B,** the results and how they were
+  made, so that the whole experiment can be read there without the notebook:
+
+  | W&B run | What it shows |
+  |---|---|
+  | One per target and protocol, as in NB04 | The metric tables, tests and charts; the frozen settings and `config/models.yaml`; the five seeds (A) or the groups and the checks against ETS (B); the minutes and fits of each part |
+  | Choosing the settings | The error of each grid setting, every Optuna try and the decision, the NHITS decision, and the minutes |
+  | Memory, size and time | R13's table and every measurement |
+
+- Every W&B run names the run ID, the commit and the data freeze.
 - `torch` and `neuralforecast` join the `dev` group, as Optuna did, so CI tests
   the code. torch comes from the CPU index on Linux and the CUDA index on
   Windows.
@@ -594,6 +604,7 @@ the project uses the GPU version of torch, which is much larger.
 | A17 | Every target and horizon that meets R4's under-5 % rule was run again one company at a time, and both results are reported | R4 |
 | A18 | The LSTM and LightGBM have every measure of R13, taken under the same conditions | R13 |
 | A19 | The Optuna check and its decision are recorded before the settings are frozen, and no setting comes from Optuna | R5 |
+| A20 | W&B has every run and item of R12's table, and they equal the notebook's | R12 |
 
 ## Out of scope
 
@@ -607,7 +618,7 @@ the project uses the GPU version of torch, which is much larger.
 
 ## Decisions
 
-Decisions 1 to 10 are from 2026-12-23, 11 to 13 from 2026-12-25, and 14 and 15
+Decisions 1 to 10 are from 2026-12-23, 11 to 13 from 2026-12-25, and 14 to 16
 from 2026-12-27.
 
 | # | Decision | Main reason | Not chosen |
@@ -627,6 +638,7 @@ from 2026-12-27.
 | 13 | Measure memory, disk and time in NB05 | NB08 needs them to choose a model that can be deployed | Waiting for NB10, after NB08 has chosen |
 | 14 | A grid, checked once with Optuna | The same treatment as LightGBM, and an answer to "was the LSTM tuned enough?" | The grid alone, about 2 h less; Optuna instead of the grid, 4.5 to 7.6 h |
 | 15 | Every step can stop and continue on another day | The author cannot run it all at once | Saving only whole parts: a stop could lose 1 h, or 3.5 h in a check against ETS |
+| 16 | W&B gets the choosing, the times and the memory too, at the end of the notebook | The experiment can be read in one place, as in the earlier notebooks | The final evaluation only |
 
 ## Documents this changes
 

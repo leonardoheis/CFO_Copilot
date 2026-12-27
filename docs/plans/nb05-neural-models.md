@@ -17,7 +17,7 @@ reuses NB04's pieces.
 **Spec:** [`docs/specs/nb05-neural-models.md`](../specs/nb05-neural-models.md),
 accepted 2026-12-25, amended 2026-12-27 (the Optuna check, and stopping any day).
 
-**Status:** accepted by the author, 2026-12-26. In progress: Tasks 1 to 6b are done.
+**Status:** accepted by the author, 2026-12-26. In progress: Tasks 1 to 6c are done.
 Tasks 6b and 6c were added on 2026-12-27, for the author's review.
 
 ## The plan in one minute
@@ -517,19 +517,21 @@ with the first try that is missing. No database is needed. Tried on 2026-12-27
 with a made-up error: a search stopped twice gave the same 50 tries as one that
 never stopped.
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - `test_every_try_is_inside_its_range`, and `test_the_search_makes_all_its_tries`.
+  - `test_the_search_learns_from_the_errors`: with the opposite errors, every try
+    after the ten random ones is different.
   - `test_a_stopped_search_continues_as_if_it_never_stopped`: stopped at try 12,
     then run again: 38 new tries, and all 50 equal those of a whole search (A14).
   - `test_a_saved_try_with_another_setting_is_refused`: saved tries from other
     ranges raise an error instead of being mixed in.
   - `test_the_neural_package_does_not_need_optuna` follows NB04's.
-- [ ] **Step 2: Run; expect assertion failures.**
-- [ ] **Step 3: Implement** with `TPESampler(seed=RANDOM_SEED)`, as in NB04's
+- [x] **Step 2: Run; expect assertion failures.**
+- [x] **Step 3: Implement** with `TPESampler(seed=RANDOM_SEED)`, as in NB04's
   `optuna_learner.py`. Not exported by the package's `__init__.py`, so the app
   does not import Optuna.
-- [ ] **Step 4: Run; expect PASS.**
-- [ ] **Step 5: Propose the commit** `feat(nb05): check the LSTM's grid with Optuna`.
+- [x] **Step 4: Run; expect PASS.**
+- [x] **Step 5: Propose the commit** `feat(nb05): check the LSTM's grid with Optuna`.
 
 ### Task 7: The official test and the two rules
 
@@ -654,16 +656,28 @@ Sections:
    `lightgbm_grouped`, ETS and the baselines only; the reading of the LSTM against
    ETS, with both results of every check; LightGBM with groups against NB04's; the
    five seeds; the frozen settings and the tuning disadvantage.
-6. **Records, W&B and final fits,** as in NB04 (A15). W&B runs are named
-   `nb05-neural-{variable}-{A|B}`, and the Protocol B ones log the
-   `held_out_groups` table. Final fits go to `models/trained/nb05/`: `lstm` for all
+6. **Records and final fits,** as in NB04 (A15). Final fits go to `models/trained/nb05/`: `lstm` for all
    16 targets and horizons, timed one at a time. **Each part is done once:** the
-   records are written only if their run ID is not stored yet, and each finished W&B
-   run and fit is marked in the run's folder, so a second session does only the rest. LightGBM's are timed for h = 1
-   but not saved: NB04 has them. One row per target is saved for Task 8.
+   records are written only if their run ID is not stored yet, and each finished fit
+   is marked in the run's folder, so a second session does only the rest.
+   LightGBM's are timed for h = 1 but not saved: NB04 has them. One row per target
+   is saved for Task 8.
 7. **Memory, size and time (R13),** from Checkpoint 3's JSON lines. Evaluation
    time is the sum of the pieces' own times, with the number run at once beside
    it; LightGBM's Protocol A comes from NB04's stored pieces.
+8. **Everything to W&B (R12, A20),** the last section, from saved results only:
+   nothing is trained again. Each finished W&B run is marked in the run's folder, so
+   a second session sends only the rest.
+
+   | W&B run | Tables and charts |
+   |---|---|
+   | `nb05-neural-{variable}-{A\|B}`, eight runs | `log_evaluation_run`, as in NB04; section 5's tables and charts for that target; the frozen settings; `held_out_groups` and the ETS checks (B); the five seeds and the final fits (A); minutes, fits, device and number at once of each piece |
+   | `nb05-lstm-choosing`, one run | The 24 grid errors and the 50 Optuna tries of each target; the two comparisons on 2016–2017 and their decisions; the Protocol B rehearsal; minutes of each step |
+   | `nb05-serving-cost`, one run | Section 7's table and Checkpoint 3's lines |
+
+   The choosing results are read from the rehearsal's folder, which the frozen file's
+   `git_commit` names. **Do not delete that folder.** A last cell compares the names of
+   the tables sent with this list, so a missing one is seen.
 
 - [ ] **Step 1: Write the two modules.** The function that compares Protocol B with
   stored records accepts ETS, SARIMAX and the baselines, and raises
@@ -705,9 +719,8 @@ Sections:
 - [ ] Run section 5. Check A1, A4, A5, A7, A9, A11 and A17, and report the results
   together, win or lose.
 - [ ] With the author's explicit approval, run section 6: it writes the results
-  store and publishes to W&B. Record the run ID here. If it stops, run it again: it
-  does only what is missing. A W&B run cut in the middle is left incomplete, and the
-  author deletes it by hand.
+  store and the final fits. Record the run ID here. If it stops, run it again: it
+  does only what is missing.
 
 ### Checkpoint 3 — the author measures the server
 
@@ -715,6 +728,9 @@ Sections:
   measurement is one line added to a file, so the loop continues from the lines it
   has.
 - [ ] Run section 7. Check A18.
+- [ ] With the author's explicit approval, run section 8: it publishes to W&B. Check
+  A20. If it stops, run it again: it sends only what is missing. A W&B run cut in the
+  middle is left incomplete, and the author deletes it by hand.
 
 ### Task 10: Results
 
@@ -747,5 +763,5 @@ Sections:
 | R9 | A12 | 7, 9, Checkpoint 1 |
 | R10 | A13 | 9 |
 | R11 | A14 | 6b, 6c, 9, Checkpoints 1 to 3 |
-| R12 | A15, A16 | 1, 9 |
+| R12 | A15, A16, A20 | 1, 9, Checkpoint 3 |
 | R13 | A18 | 8, 9, Checkpoint 3 |
