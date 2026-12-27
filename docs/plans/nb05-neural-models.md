@@ -17,7 +17,7 @@ reuses NB04's pieces.
 **Spec:** [`docs/specs/nb05-neural-models.md`](../specs/nb05-neural-models.md),
 accepted 2026-12-25, amended 2026-12-27 (the Optuna check, and stopping any day).
 
-**Status:** accepted by the author, 2026-12-26. In progress: Tasks 1 to 3 are done.
+**Status:** accepted by the author, 2026-12-26. In progress: Tasks 1 to 4 are done.
 Tasks 6b and 6c were added on 2026-12-27, for the author's review.
 
 ## The plan in one minute
@@ -313,7 +313,7 @@ lstm:
   `(v[s] − v[s−4]) / (revenue of quarters s−h−3 to s−h)`. This way the value h
   quarters after the origin is exactly the `y` that the harness scores.
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - `test_revenue_is_read_as_growth`: the last value is log revenue at the origin
     minus log revenue four quarters before.
   - `test_the_value_h_quarters_ahead_is_the_scored_target`: for operating income at
@@ -327,10 +327,12 @@ lstm:
     h = 4: exactly one row, at the origin (Review Focus 2).
   - `test_a_gap_repeats_the_last_value_and_is_marked`: `y` repeats the quarter
     before, and `available_mask` is 0 there and 1 elsewhere (Review Focus 3).
-- [ ] **Step 2: Run; expect assertion failures.**
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Run; expect PASS.**
-- [ ] **Step 5: Propose the commit** `feat(nb05): build each company's sequence`.
+- [x] **Step 2: Run; expect assertion failures.**
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Run; expect PASS.** On the 60 real companies, targets up to
+  2017: each value h quarters ahead equals the scored `y`, for all 16 targets and
+  horizons. With 8 quarters of history, the shortest sequence has 1 value (h = 4).
+- [x] **Step 5: Propose the commit** `feat(nb05): build each company's sequence`.
 
 ### Task 5: The LSTM forecaster
 
