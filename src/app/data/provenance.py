@@ -10,8 +10,9 @@ from app.data.panel_store import PanelStore
 
 # When this process loaded the code: a notebook kernel keeps it until restarted.
 CODE_LOADED_AT: Final = time.time()
-# The grids are read at run time, so they are code for provenance (NB04 R13).
-MODELS_CONFIG: Final = "config/models.yaml"
+# The models' values are read at run time, so they are code for provenance
+# (NB04 R13, NB05 R5).
+MODEL_VALUES: Final = ("config/models.yaml", "config/lstm_settings.yaml")
 
 
 def data_freeze_id(backup: Path) -> str:
@@ -74,7 +75,7 @@ def uncommitted_source(repository: Path) -> list[str]:
     # uv.lock must not make committed code look different (NB03 execution plan).
     # Imported on use: GitPython needs the git program, which the image lacks.
     git = importlib.import_module("git")
-    exact = ("uv.lock", MODELS_CONFIG)
+    exact = ("uv.lock", *MODEL_VALUES)
     status: str = git.Repo(repository).git.status(
         "--porcelain", "--untracked-files=all", "--", "src/app", *exact
     )
