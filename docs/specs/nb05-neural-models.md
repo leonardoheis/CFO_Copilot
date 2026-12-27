@@ -3,7 +3,9 @@
 Status: accepted by the author, 2026-12-25. Written 2026-12-23 after an
 interview. The author then confirmed what the revenue model reads (R3) and the
 grid (R5), kept the LSTM as the only network (R2), and agreed how to read
-Protocol B against ETS (R4).
+Protocol B against ETS (R4). Amended 2026-12-27, before any LSTM error was read:
+the grid is checked once with Optuna (R5), and every long step can stop and
+continue on another day (R11).
 
 Each requirement has two parts. **In plain words** says what we do and why.
 **The rule** is what the code must satisfy.
@@ -353,6 +355,43 @@ simpler to explain.
 | N4 | Beck, M. et al. (2024). xLSTM: extended long short-term memory | https://arxiv.org/abs/2405.04517 | The xLSTM network, left out in R2 |
 | N5 | Kohavi, R. (1995). A study of cross-validation and bootstrap for accuracy estimation and model selection. *IJCAI-95*, 1137–1145 | https://ijcai.org/proceedings/1995/147 | Ten stratified folds (R4) |
 | N6 | scikit-learn user guide, "Cross-validation: evaluating estimator performance" | https://scikit-learn.org/stable/modules/cross_validation.html | 5 or 10 folds preferred to one at a time (R4) |
+| N7 | neuralforecast 3.4.1, `AutoLSTM.default_config` | https://nixtlaverse.nixtla.io/neuralforecast/models.html | The ranges of the library's own tuner, read from the installed class |
+| N8 | Bergstra, J., Bardenet, R., Bengio, Y., Kégl, B. (2011). Algorithms for hyper-parameter optimization. *NeurIPS 24* | https://papers.nips.cc/paper_files/paper/2011/hash/86e8f7ab32cfd12577bc2619bc635690-Abstract.html | TPE, Optuna's search method; the same source as NB04's S13 |
+
+#### The grid is checked once with Optuna
+
+**In plain words.** Our grid has only 24 settings. Did we miss a clearly better
+one? Optuna is a tool that searches more freely: it tries a setting, looks at the
+error, and uses it to pick the next one. We let it try 50 settings, and compare
+its best one with the grid's best one. NB04 did the same for LightGBM (its R12).
+
+**The rule.**
+- **Search:** the four targets at h = 1, 50 tries each, on the same 8 origins up to
+  2015 as the grid.
+- **Comparison:** the grid's best setting against Optuna's best, on **2016–2017**.
+  Neither search has seen those quarters. On the quarters used to choose, Optuna
+  could look better by luck alone, because it has more tries.
+- **The grid is too small** if Optuna's setting has a lower MAE on at least 3 of the
+  4 targets, and significantly lower on at least one (one-sided, Holm's
+  correction over the four, 5 %). This is NB04's rule.
+- **If the grid holds,** it is kept.
+- **If it is too small,** it is widened once. This spec first lists the new values
+  and their reasons. The wider grid replaces the first only if its MAE on
+  2016–2017 is lower on at least 3 of the 4 targets.
+- **Optuna never gives a final setting.** The scored LSTM always uses a setting from
+  the grid, like LightGBM.
+
+| Value | Optuna's range | Reason |
+|---|---|---|
+| Lookback | 4 to 24 quarters | Our design: from one year to six years, so it goes past both ends of the grid |
+| Hidden size | 16 to 128, log scale | The range of the library's own tuner [N7] |
+| Learning rate | 0.0001 to 0.1, log scale | The range of the library's own tuner [N7]. The grid has only two rates, and this is the most important value [N2] |
+| Training steps | 250 to 2,000, log scale | From the grid's shortest to twice its longest. In NB04, LightGBM often chose the grid's largest number of trees, and Optuna could not show that more would help, because it had the same limit |
+| Number of tries | 50 | The same as NB04. The search method is Optuna's default, TPE [N8] |
+
+**What it cannot show.** Eight quarters detect only large differences, and h = 2 to
+4 are not checked. A grid that holds means "no clear loss was found", not "the
+grid is the best possible".
 
 ### R6 — One official test
 
@@ -409,8 +448,11 @@ same way, the LSTM would look too good on the quarters used to choose it.
 | Target quarters | Used for |
 |---|---|
 | Up to 2015 | Choosing the LSTM's setting |
-| 2016–2017 | Deciding whether NHITS joins |
+| 2016–2017 | Checking the grid with Optuna (R5), then deciding whether NHITS joins |
 | After 2017 | Neither decision. The final test is here |
+
+These quarters serve two decisions. If the Optuna check widens the grid, the LSTM
+will look slightly too good in the NHITS decision, and the report says so.
 
 **The rule.**
 - NHITS joins if the LSTM's MAE is not below the baseline to beat, at h = 1 on
@@ -432,14 +474,15 @@ reason to doubt it.
 - the reasons for the groups, their costs, and LightGBM's change with groups
   against NB04;
 - the MAE of each of the five seeds;
-- the frozen settings, and the LSTM's disadvantage in tuning (R5);
+- the frozen settings, the LSTM's disadvantage in tuning, and the Optuna check with
+  its limits (R5);
 - R13's table of memory, size and time.
 
 ### R11 — A long run that can stop and continue
 
-**In plain words.** The full run takes about 9 h. If the computer restarts after
-8, we must not lose everything. Each finished part is saved, and the run
-continues from there.
+**In plain words.** The author will not run everything in one day. Every step can
+be stopped at any moment, on purpose or because the computer restarts, and
+continued on another day. Finished work is saved and never repeated.
 
 | Part | Estimate |
 |---|---|
@@ -448,6 +491,7 @@ continues from there.
 | LightGBM, Protocol B with groups | under 1 h |
 | **Full run** | **about 9 h** |
 | Before it: choosing the settings | about 2 h |
+| Before it: the Optuna check (R5) | about 1.8 h, up to 4 h |
 | After it: each target and horizon checked against ETS (R4) | about 2 h |
 
 There may be no checks at all. If all 16 were needed, they would take about 34 h.
@@ -456,7 +500,27 @@ These assume 1,000 steps, a lookback of 8 and 128 units. The frozen settings can
 make them shorter or longer.
 
 **The rule.**
-- A stopped run continues without repeating its finished parts.
+- **To continue,** the author restarts the notebook and runs the same cells again.
+  Nothing has to be remembered or typed.
+- **What a stop can lose** is only the work running at that moment:
+
+  | Step | Saved after each | Lost at most |
+  |---|---|---|
+  | Choosing the settings | Setting, target and horizon | About 2 minutes |
+  | Optuna check | Try | About 3 minutes |
+  | LSTM, Protocol A | Seed, target and horizon | About 7 minutes |
+  | Protocol B with groups, and the checks against ETS | Fit | The fits running then, and some forecasts to repeat |
+  | Records, W&B and final fits | Record set, W&B run and fit | The one being written |
+  | Server measurements | Measurement | One measurement |
+
+- **The result is the same** as in a run that never stopped, within R7's 1e-6.
+- **Work is reused only if the code and the models' values have not changed.** A
+  commit of the notebook's outputs or of a document does not discard it. A change
+  of code does, because the results would mix two versions.
+- **All the records of one run have one run ID and one commit,** even if it took
+  several days.
+- The notebook shows, for each step, how many parts are finished and how many are
+  left.
 - This opens Task 2 of `playground-reorganisation.md`. It ships in its own pull
   request, before NB05 is built.
 
@@ -524,11 +588,12 @@ the project uses the GPU version of torch, which is much larger.
 | A11 | Five seeds are reported, and only seed 1 is scored | R7 |
 | A12 | The NHITS decision is recorded before the full run | R9 |
 | A13 | The report has every item of R10 | R10 |
-| A14 | A run stopped halfway continues without repeating finished parts | R11 |
+| A14 | Every step of R11's table, stopped halfway, continues in a new session without repeating finished parts, and gives the same result | R11 |
 | A15 | Earlier records are unchanged | R12 |
 | A16 | The app starts and the image builds without torch, and `uv run poe check` passes | R12 |
 | A17 | Every target and horizon that meets R4's under-5 % rule was run again one company at a time, and both results are reported | R4 |
 | A18 | The LSTM and LightGBM have every measure of R13, taken under the same conditions | R13 |
+| A19 | The Optuna check and its decision are recorded before the settings are frozen, and no setting comes from Optuna | R5 |
 
 ## Out of scope
 
@@ -542,7 +607,8 @@ the project uses the GPU version of torch, which is much larger.
 
 ## Decisions
 
-Decisions 1 to 10 are from 2026-12-23, and 11 to 13 from 2026-12-25.
+Decisions 1 to 10 are from 2026-12-23, 11 to 13 from 2026-12-25, and 14 and 15
+from 2026-12-27.
 
 | # | Decision | Main reason | Not chosen |
 |---|---|---|---|
@@ -559,6 +625,8 @@ Decisions 1 to 10 are from 2026-12-23, and 11 to 13 from 2026-12-25.
 | 11 | No GRU and no xLSTM | GRU is too similar to the LSTM; xLSTM trains 2.5 times slower on GPU | GRU in both protocols, about 10 h more; xLSTM on Protocol A, about 12 h more |
 | 12 | Check a close loss to ETS one company at a time | Only the LSTM loses training companies to the groups | Running ETS in groups, which changes nothing; no check |
 | 13 | Measure memory, disk and time in NB05 | NB08 needs them to choose a model that can be deployed | Waiting for NB10, after NB08 has chosen |
+| 14 | A grid, checked once with Optuna | The same treatment as LightGBM, and an answer to "was the LSTM tuned enough?" | The grid alone, about 2 h less; Optuna instead of the grid, 4.5 to 7.6 h |
+| 15 | Every step can stop and continue on another day | The author cannot run it all at once | Saving only whole parts: a stop could lose 1 h, or 3.5 h in a check against ETS |
 
 ## Documents this changes
 

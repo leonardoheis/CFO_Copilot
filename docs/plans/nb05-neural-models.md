@@ -15,9 +15,10 @@ reuses NB04's pieces.
 (Holm), the NB02 harness at `nb02-v1.3.0`, Docker for the server measurements.
 
 **Spec:** [`docs/specs/nb05-neural-models.md`](../specs/nb05-neural-models.md),
-accepted 2026-12-25.
+accepted 2026-12-25, amended 2026-12-27 (the Optuna check, and stopping any day).
 
-**Status:** accepted by the author, 2026-12-26. In progress: Tasks 1 and 2 are done.
+**Status:** accepted by the author, 2026-12-26. In progress: Tasks 1 to 3 are done.
+Tasks 6b and 6c were added on 2026-12-27, for the author's review.
 
 ## The plan in one minute
 
@@ -25,10 +26,13 @@ accepted 2026-12-25.
 |---|---|---|
 | Tasks 1–8 | Build and test the parts | Agent |
 | Task 9 | Write the notebook | Agent |
-| Checkpoint 1 | Choose the settings on old data, decide on NHITS, commit both | Author runs, about 2.5 h |
+| Checkpoint 1 | Choose the settings on old data, check the grid with Optuna, decide on NHITS, commit all | Author runs, about 4.3 h, up to 6.5 h |
 | Checkpoint 2 | The full run, then the checks against ETS | Author runs, about 9 h, plus the checks |
 | Checkpoint 3 | Measure memory, disk and time | Author runs, under 1 h |
 | Task 10 | Write the results | Agent |
+
+**No checkpoint has to be finished in one day.** Stop whenever you want. To
+continue, restart the notebook and run the same cells again (spec R11).
 
 ## Global Constraints
 
@@ -86,6 +90,8 @@ the task named.
 | `src/app/services/neural/sequences.py` | What the LSTM reads for one company (R3) |
 | `src/app/services/neural/forecaster.py` | `LstmForecaster`: train and forecast |
 | `src/app/services/neural/choosing.py` | R5's choice on targets up to 2015 |
+| `src/app/services/neural/optuna_search.py` | R5's Optuna search, one saved try at a time |
+| `src/app/data/provenance.py` | Adds the commit that last changed the code, which names the run's folder |
 | `src/app/services/neural/decisions.py` | R9's NHITS rule and R4's "close loss" rule |
 | `src/app/playground/nb05_pieces.py`, `nb05_reports.py` | The runs and the tables, on NB04's `Piece` and `run_pieces` |
 | `src/app/playground/serving_cost.py`, `docker/serving-cost.Dockerfile` | R13's server measurements |
@@ -112,14 +118,17 @@ on the CPU. Checkpoint 1 replaces these estimates.
 | Run | Pieces | Time |
 |---|---|---|
 | Choosing the settings | 384 (24 settings × 16 targets and horizons) | about 2 h |
+| Optuna check, search | 200 tries (50 × 4 targets), 1,600 fits | about 1.6 h, up to 3.8 h if every try takes 2,000 steps |
+| Optuna check, comparison on 2016–2017 | 4; the grid's side is the NHITS decision's pieces | under 10 min |
 | NHITS decision, and one Protocol B rehearsal | 5 | under 30 min |
 | LSTM, Protocol A, 5 seeds | 80 | 2.8 h |
 | LSTM, Protocol B with groups | 16 | 5.6 h |
 | LightGBM, Protocol B with groups | 16 | under 1 h |
 | Each check against ETS | 1 | about 2 h with three at once; about 3.5 h if there is only one |
 
-A stopped run loses only the pieces that were running, at most three. A
-Protocol B piece is the longest, about 1 h.
+A stopped run loses only what was running at that moment. A Protocol B piece takes
+about 1 h, and a check against ETS up to 3.5 h, so there each **fit** is saved, not
+only the finished piece (Task 6b).
 
 ---
 
@@ -265,7 +274,7 @@ lstm:
   steps: [250, 500, 1000]
 ```
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - `test_the_shipped_grid_has_24_settings`, with the four lists above.
   - `test_a_value_that_cannot_run_is_refused`: a lookback, size or number of steps
     of 0; a learning rate of 0.
@@ -277,11 +286,11 @@ lstm:
     and horizon, or the missing file.
   - `test_edited_or_new_code_and_the_lockfile_are_uncommitted_source` gains
     `config/lstm_settings.yaml`.
-- [ ] **Step 2: Run; expect assertion failures.**
-- [ ] **Step 3: Implement.** The grid uses `config.py`'s existing `_Choices` type,
+- [x] **Step 2: Run; expect assertion failures.**
+- [x] **Step 3: Implement.** The grid uses `config.py`'s existing `_Choices` type,
   which already refuses empty lists and repeated values.
-- [ ] **Step 4: Run; expect PASS.**
-- [ ] **Step 5: Propose the commit** `feat(nb05): add the LSTM's grid and frozen settings`.
+- [x] **Step 4: Run; expect PASS.**
+- [x] **Step 5: Propose the commit** `feat(nb05): add the LSTM's grid and frozen settings`.
 
 ### Task 4: What the LSTM reads
 
@@ -411,6 +420,93 @@ lstm:
 - [ ] **Step 4: Run; expect PASS.**
 - [ ] **Step 5: Propose the commit** `feat(nb05): choose the LSTM's setting on old data`.
 
+### Task 6b: Stop on any day, continue on another
+
+**Why.** `run_pieces` already saves each finished piece, but two things would still
+lose work over several days:
+
+| Problem | Fix |
+|---|---|
+| NB04 named the run's folder after the last commit. Any commit between two days, even of a document, would start again from zero | Name it after the last commit that changed the **code** |
+| A Protocol B piece is about 1 h, and a check against ETS up to 3.5 h | Save each fit |
+
+**Files:**
+- Modify: `src/app/data/provenance.py`, its `__init__.py`,
+  `src/app/services/evaluation/grouped.py`, its `__init__.py`
+- Test: `tests/data/test_provenance.py`, `tests/services/evaluation/test_grouped.py`
+
+**Interfaces:**
+- Produces:
+  - `source_commit(repository: Path) -> str`: the full hash of the last commit that
+    changed what `uncommitted_source` watches
+  - `GroupedForecaster(factory, *, groups: pd.Series, fits: SweepStore)`: the store
+    replaces the dictionary, and `GroupFits` is removed. Each fit is saved as
+    `group_<number>_<origin>`
+
+The checks against ETS use the same class with 60 groups of one company, so their
+fits are saved too. Saved fits also solve the memory question of Checkpoint 1:
+they are read from disk, not kept in memory.
+
+- [ ] **Step 1: Write the failing tests:**
+  - `test_a_commit_of_docs_or_outputs_keeps_the_source_commit`, and
+    `test_a_commit_of_code_or_of_the_models_values_changes_it`.
+  - `test_a_stopped_evaluation_continues_from_its_saved_fits`: a factory that fails
+    at its fourth fit; a second evaluation with the same folder does not repeat
+    the first three, and its forecasts equal those of an evaluation that never
+    stopped (A14).
+  - Task 2's five tests, with a store in a temporary folder.
+- [ ] **Step 2: Run; expect assertion failures.**
+- [ ] **Step 3: Implement.** `git log -1` limited to the watched paths, through
+  GitPython as in `uncommitted_source`.
+- [ ] **Step 4: Run; expect PASS.** Record here the size of one saved LSTM fit and
+  the time to load it.
+- [ ] **Step 5: Propose the commit** `feat(nb05): save each fit so a run can stop any day`.
+
+### Task 6c: Check the grid with Optuna
+
+**Files:**
+- Create: `src/app/services/neural/optuna_search.py`
+- Test: `tests/services/neural/test_optuna_search.py`
+
+**Interfaces:**
+- Consumes: `LstmSetting`, `lowest_error`, `SweepStore`, and `LstmOptunaConfig`
+  (`ModelsConfig.lstm_optuna_check`), already added with Task 3.
+- Produces:
+  - `optuna_errors(error_of: Callable[[LstmSetting], float], *, search: LstmOptunaConfig, tries: SweepStore) -> dict[LstmSetting, float]`
+
+**Values** (spec R5), already in `config/models.yaml`:
+
+```yaml
+# The check of the LSTM's grid only, never a final setting (NB05 R5).
+lstm_optuna_check:
+  trials: 50
+  lookback: [4, 24]
+  hidden_size: [16, 128]
+  learning_rate: [0.0001, 0.1]
+  steps: [250, 2000]
+```
+
+**How it continues.** Optuna picks each try from the ones before it, with a fixed
+seed. So each try is saved with its setting and error. After a stop, the search
+starts again from the first try, reads the saved errors in seconds, and goes on
+with the first try that is missing. No database is needed. Tried on 2026-12-27
+with a made-up error: a search stopped twice gave the same 50 tries as one that
+never stopped.
+
+- [ ] **Step 1: Write the failing tests:**
+  - `test_every_try_is_inside_its_range`, and `test_the_search_makes_all_its_tries`.
+  - `test_a_stopped_search_continues_as_if_it_never_stopped`: stopped at try 12,
+    then run again: 38 new tries, and all 50 equal those of a whole search (A14).
+  - `test_a_saved_try_with_another_setting_is_refused`: saved tries from other
+    ranges raise an error instead of being mixed in.
+  - `test_the_neural_package_does_not_need_optuna` follows NB04's.
+- [ ] **Step 2: Run; expect assertion failures.**
+- [ ] **Step 3: Implement** with `TPESampler(seed=RANDOM_SEED)`, as in NB04's
+  `optuna_learner.py`. Not exported by the package's `__init__.py`, so the app
+  does not import Optuna.
+- [ ] **Step 4: Run; expect PASS.**
+- [ ] **Step 5: Propose the commit** `feat(nb05): check the LSTM's grid with Optuna`.
+
 ### Task 7: The official test and the two rules
 
 **Files:**
@@ -501,17 +597,25 @@ Sections:
 0. **Frozen inputs,** as in NB04, with `REHEARSAL`, `LSTM_DEVICE = "gpu"`,
    `LSTM_AT_ONCE = 3` and `LIGHTGBM_AT_ONCE = 8`. The full run loads the frozen
    settings here, so it stops at once if they are missing or not committed.
+   The run's folder is `data/sweeps/nb05/{rehearsal|full}-<source_commit>/`. It also
+   keeps the run's provenance, so every day uses the same run ID and commit. A cell
+   shows how many parts of each section are finished and how many are left.
 1. **Choose the settings (R5).** Rehearsal only. One piece per setting, target and
    horizon, with `SweepStore.run_all`. Shows the 24 errors for each target and
-   horizon, and writes `config/lstm_settings.yaml`. The full run only shows the
-   file.
+   horizon. The full run only shows the frozen file.
+   **Then the Optuna check:** the four searches, three at once; each search's tries;
+   both best settings on 2016–2017 with `holm_verdicts`; and "grid holds" or "grid
+   too small".
 2. **Decide on NHITS (R9).** Rehearsal only. h = 1, targets up to 2017-12-31,
    `EvaluationSettings(n_origins=8, calibration_window=4)`: 8 origins, whose
    targets are 2016 and 2017. Shows the LSTM and the baseline to beat, and "joins"
    or "does not join".
    Then one Protocol B rehearsal, revenue h = 1, with the groups: minutes, memory,
-   and no missing forecast.
-3. **The full run,** 112 pieces in `data/sweeps/nb05/full-<commit>/`. Seed 1 and
+   disk, and no missing forecast.
+   **The last cell writes `config/lstm_settings.yaml`.** It comes last because the
+   file counts as code: written earlier, an uncommitted file would stop the next
+   day's session, and committing it would start a new folder.
+3. **The full run,** 112 pieces in the run's folder. Seed 1 and
    LightGBM first, the other seeds last. Then the minutes of each model and
    protocol, and `incomplete_pieces` (A4).
 4. **Checks against ETS (R4).** The list of close losses at H = 8 and H = 12, then
@@ -524,7 +628,9 @@ Sections:
 6. **Records, W&B and final fits,** as in NB04 (A15). W&B runs are named
    `nb05-neural-{variable}-{A|B}`, and the Protocol B ones log the
    `held_out_groups` table. Final fits go to `models/trained/nb05/`: `lstm` for all
-   16 targets and horizons, timed one at a time. LightGBM's are timed for h = 1
+   16 targets and horizons, timed one at a time. **Each part is done once:** the
+   records are written only if their run ID is not stored yet, and each finished W&B
+   run and fit is marked in the run's folder, so a second session does only the rest. LightGBM's are timed for h = 1
    but not saved: NB04 has them. One row per target is saved for Task 8.
 7. **Memory, size and time (R13),** from Checkpoint 3's JSON lines. Evaluation
    time is the sum of the pieces' own times, with the number run at once beside
@@ -540,10 +646,16 @@ Sections:
 
 ### Checkpoint 1 — the author chooses the settings
 
-- [ ] Run sections 0 to 2 with `REHEARSAL = True`, about 2.5 h.
+- [ ] Run sections 0 to 2 with `REHEARSAL = True`, about 4.3 h, up to 6.5 h. **Stop
+  any day; to continue, restart the kernel and run the same cells again.** Until
+  the settings file is written, do not change any code: that starts a new folder.
+- [ ] After the first pieces of each step, stop once on purpose and continue, to see
+  that nothing finished is repeated (A14).
+- [ ] Record the Optuna check and its decision in the spec (A19). **If the grid is too
+  small, stop here:** the spec lists the new values and reasons first. The wider
+  grid is a new folder, so the grid search starts again.
 - [ ] Check: every setting has an error; no forecast is missing; the Protocol B
-  rehearsal fits in memory with three at once. A Protocol B piece keeps up to 310
-  small networks in memory until it ends. If that is too much, use fewer at once.
+  rehearsal fits in memory and on disk with three at once. If not, use fewer at once.
 - [ ] Record the times here, and the new estimate of the full run. If it is over
   two nights, stop and decide together.
 - [ ] Record the NHITS decision in the spec, with its four numbers (A12).
@@ -558,16 +670,21 @@ Sections:
 ### Checkpoint 2 — the author runs the full run
 
 - [ ] Restart the kernel, set `REHEARSAL = False`, run sections 0 and 3, about 9 h.
-  If it stops, run the same cells again: finished pieces are loaded (A14).
+  Stop any day and run the same cells again: finished work is loaded (A14).
+  Delete the saved Protocol B fits only when every piece is finished.
 - [ ] Run section 4. The number of checks is known only now (0 to 16).
 - [ ] Run section 5. Check A1, A4, A5, A7, A9, A11 and A17, and report the results
   together, win or lose.
 - [ ] With the author's explicit approval, run section 6: it writes the results
-  store and publishes to W&B. Record the run ID here. **Do not run it twice.**
+  store and publishes to W&B. Record the run ID here. If it stops, run it again: it
+  does only what is missing. A W&B run cut in the middle is left incomplete, and the
+  author deletes it by hand.
 
 ### Checkpoint 3 — the author measures the server
 
-- [ ] Run Task 8's loop on the final fits for h = 1, both models, four targets.
+- [ ] Run Task 8's loop on the final fits for h = 1, both models, four targets. Each
+  measurement is one line added to a file, so the loop continues from the lines it
+  has.
 - [ ] Run section 7. Check A18.
 
 ### Task 10: Results
@@ -594,12 +711,12 @@ Sections:
 | R2 | — | 5 |
 | R3 | A2, A3, A4 | 4, 5 |
 | R4 | A5, A6, A7, A17 | 2, 4, 5, 7, 9, Checkpoint 2 |
-| R5 | A8 | 3, 6, Checkpoint 1 |
+| R5 | A8, A19 | 3, 6, 6c, Checkpoint 1 |
 | R6 | A9 | 7, 9 |
 | R7 | A10, A11 | 5, 9 |
 | R8 | — | The harness, unchanged |
 | R9 | A12 | 7, 9, Checkpoint 1 |
 | R10 | A13 | 9 |
-| R11 | A14 | 9, Checkpoint 2 |
+| R11 | A14 | 6b, 6c, 9, Checkpoints 1 to 3 |
 | R12 | A15, A16 | 1, 9 |
 | R13 | A18 | 8, 9, Checkpoint 3 |
