@@ -1,0 +1,605 @@
+# NB05 Neural models (LSTM) — Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans (or superpowers:subagent-driven-development) to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Score one LSTM, trained on all the companies, through the frozen NB02
+harness, and report the result even if it loses.
+
+**Architecture:** A new package, `src/app/services/neural/`, holds one
+`Forecaster` that reads each company's own past from its panel. A small wrapper
+in `services/evaluation/` holds out six companies at a time, for the LSTM and
+for LightGBM, without changing the harness. The notebook runs and reports, and
+reuses NB04's pieces.
+
+**Tech Stack:** neuralforecast 3.4.1, torch 2.11.0, LightGBM 4.7, statsmodels
+(Holm), the NB02 harness at `nb02-v1.3.0`, Docker for the server measurements.
+
+**Spec:** [`docs/specs/nb05-neural-models.md`](../specs/nb05-neural-models.md),
+accepted 2026-12-25.
+
+**Status:** accepted by the author, 2026-12-26. In progress: Task 1 is done.
+
+## The plan in one minute
+
+| Step | What happens | Who |
+|---|---|---|
+| Tasks 1–8 | Build and test the parts | Agent |
+| Task 9 | Write the notebook | Agent |
+| Checkpoint 1 | Choose the settings on old data, decide on NHITS, commit both | Author runs, about 2.5 h |
+| Checkpoint 2 | The full run, then the checks against ETS | Author runs, about 9 h, plus the checks |
+| Checkpoint 3 | Measure memory, disk and time | Author runs, under 1 h |
+| Task 10 | Write the results | Agent |
+
+## Global Constraints
+
+- `harness_version` stays `nb02-v1.3.0`. No file that scores a forecast changes:
+  `harness.py`, `splits.py`, `leakage.py`, `scale.py`, `metrics.py`,
+  `conformal.py`, `baselines.py`.
+- Inputs come from the freeze `data/backups/thesis_2026-10-30/` only.
+- **No LSTM error on a calibration or test quarter is read before the settings
+  are committed.** Until Checkpoint 2, every run uses targets up to 2017-12-31.
+- Ticker, `seasonality_regime` and macro series are never inputs of the LSTM.
+- Seed 1 is scored. Seeds 2 to 5 run on Protocol A only.
+- The app starts, and the image builds, without `torch` and `neuralforecast`.
+- `CLAUDE.md` applies: red, green, refactor; given / when / then; mypy strict; no
+  `# noqa`, `@staticmethod` or needless helpers. Each task ends with
+  `uv run poe check` green.
+- **The author runs every notebook cell and makes every commit and push.**
+  "Propose the commit" means: summarize, give the message, then wait.
+
+## Choices the spec leaves open
+
+These are the only design choices this plan adds. **Please check them.**
+
+| Question | Choice | Why |
+|---|---|---|
+| What to do with a missing quarter inside a sequence? There are 10 to 14 for each target and horizon, over all 60 companies | Repeat the last reported value, and mark it as not reported. The model never trains to predict it | The library refuses missing values. Repeating uses only the past; a line between two quarters would use the next one |
+| What does "hidden size" change? | The LSTM layers only. The small layer after them keeps the library's 128 | It is what [N2] studied and what we timed |
+| How does the model see the quarter of the year? | Four yes/no columns, like the sector | Quarter 4 is not "more" than quarter 1 |
+| Where does the trained model make its forecasts? | Always on the CPU, even if it was trained on the GPU | The server has no GPU, and a file saved for the GPU would fail there |
+| Where are the frozen settings? | `config/lstm_settings.yaml`, written by the notebook | The grid stays in `config/models.yaml`. The full run refuses to start if either file is not committed |
+
+## Review Focus
+
+Cases the spec implies that a first version would likely miss. Each is tested in
+the task named.
+
+1. **A model trained on the GPU and opened on a server without one.** It must
+   load and forecast (Task 5).
+2. **A new company with 8 quarters, forecast 4 ahead.** Only **one** value of its
+   sequence can be calculated. It still gets a finite forecast (Tasks 4 and 5).
+3. **A filled quarter used as if it were real.** It must never be a training
+   target (Task 4).
+4. **Two companies of a group sharing a fit that learned from one of them.** The
+   whole group must be out, whichever company is scored first (Task 2).
+5. **A full run with settings that are missing, not committed or outside the
+   grid.** It must stop before the first fit (Task 3).
+
+## Layout
+
+| File | Holds |
+|---|---|
+| `src/app/services/evaluation/grouped.py` | R4's groups, and the wrapper that holds a whole group out |
+| `src/app/services/evaluation/comparison.py` | Adds the two-sided test |
+| `src/app/services/tabular/config.py`, `config/models.yaml` | Add the LSTM's grid beside the other models' |
+| `src/app/services/neural/settings.py` | One setting, the grid, and the frozen settings file |
+| `src/app/services/neural/sequences.py` | What the LSTM reads for one company (R3) |
+| `src/app/services/neural/forecaster.py` | `LstmForecaster`: train and forecast |
+| `src/app/services/neural/choosing.py` | R5's choice on targets up to 2015 |
+| `src/app/services/neural/decisions.py` | R9's NHITS rule and R4's "close loss" rule |
+| `src/app/playground/nb05_pieces.py`, `nb05_reports.py` | The runs and the tables, on NB04's `Piece` and `run_pieces` |
+| `src/app/playground/serving_cost.py`, `docker/serving-cost.Dockerfile` | R13's server measurements |
+| `src/app/playground/05_neural_models.ipynb` | Runs and reports |
+
+**How groups work without changing the harness.** The harness removes one company
+and calls `fit`, but it does not say which company it removed. It says so later,
+in `predict`. So the wrapper waits: `fit` only keeps the rows. `predict` sees the
+company, removes its whole group, trains once, and keeps that fit for the other
+five. The harness still checks that the scored company is not in the rows.
+
+**Checked before writing (2026-12-26, row counts only, no error read):**
+- Every scored row has at least one value in its sequence, at every history, and
+  its last quarter is never missing. So no row needs a special rule.
+- Adding the libraries, tried on a copy of the lock file, changes no version of
+  LightGBM, scikit-learn, statsmodels or numpy. **pandas moves from 2.3.1 to
+  2.3.3.** Task 1 checks that NB04's numbers stay the same.
+
+## Estimated machine time
+
+From the spec's timings: LSTM three at once on the GPU, LightGBM eight at once
+on the CPU. Checkpoint 1 replaces these estimates.
+
+| Run | Pieces | Time |
+|---|---|---|
+| Choosing the settings | 384 (24 settings × 16 targets and horizons) | about 2 h |
+| NHITS decision, and one Protocol B rehearsal | 5 | under 30 min |
+| LSTM, Protocol A, 5 seeds | 80 | 2.8 h |
+| LSTM, Protocol B with groups | 16 | 5.6 h |
+| LightGBM, Protocol B with groups | 16 | under 1 h |
+| Each check against ETS | 1 | about 2 h with three at once; about 3.5 h if there is only one |
+
+A stopped run loses only the pieces that were running, at most three. A
+Protocol B piece is the longest, about 1 h.
+
+---
+
+### Task 1: The libraries, kept out of the app
+
+**Files:**
+- Modify: `pyproject.toml`, `uv.lock`
+- Test: `tests/api/test_app_imports.py`
+
+**Interfaces:**
+- Produces: the dependency group `neural`, included in `dev`.
+
+- [x] **Step 1: Ask the author before downloading.** The Windows version of torch
+  brings the GPU files: several GB.
+- [x] **Step 2: Extend the guard test.** It passes today; it exists to fail if a
+  later task makes the app import these libraries. Parametrize the existing test
+  as `test_the_api_starts_without_a_research_library`, over `lightgbm`, `torch`
+  and `neuralforecast`.
+- [x] **Step 3: Add the libraries:**
+
+  ```toml
+  [dependency-groups]
+  neural = ["neuralforecast==3.4.1", "torch==2.11.0"]
+  # dev gains: { include-group = "neural" }
+
+  [tool.uv.sources]
+  torch = [
+      { index = "pytorch-cpu", marker = "sys_platform == 'linux'" },
+      { index = "pytorch-cu128", marker = "sys_platform == 'win32'" },
+  ]
+
+  [[tool.uv.index]]
+  name = "pytorch-cpu"
+  url = "https://download.pytorch.org/whl/cpu"
+  explicit = true
+
+  [[tool.uv.index]]
+  name = "pytorch-cu128"
+  url = "https://download.pytorch.org/whl/cu128"
+  explicit = true
+  ```
+
+  The separate group lets Task 8 install these two without the other `dev` tools.
+- [x] **Step 4: Tell the linters the libraries exist,** without installing several
+  GB in their environments: `neuralforecast.*` and `torch.*` join mypy's
+  `ignore_missing_imports` list, and `ignored-modules = ["neuralforecast", "torch"]`
+  goes in `[tool.pylint.typecheck]`.
+- [x] **Step 5: Run** `uv lock`, then `git diff uv.lock`. Expected: new packages,
+  and version changes in pandas, tornado and yarl only. If LightGBM, numpy,
+  scikit-learn, scipy or statsmodels change, stop and tell the author.
+- [x] **Step 6: Check that pandas 2.3.3 does not move NB04.** After `uv sync`,
+  evaluate NB04's LightGBM on revenue, h = 1, Protocol A, in a scratch script, and
+  compare with the stored piece in `data/sweeps/nb04/full-81b7e7e2b529/run1`
+  using `assert_frame_equal(check_exact=True)`. Expected: equal. If not, stop:
+  LightGBM's grouped results could not be read beside NB04's. **Equal,
+  2026-12-26:** 956 forecasts and 2,868 intervals.
+- [x] **Step 7: Check the GPU:**
+  `uv run python -c "import torch; print(torch.cuda.is_available())"`; expect
+  `True`. Then `uv run poe docker-build`; expect success, and
+  `docker run --rm app python -c "import torch"` to fail (A16).
+  **Result, 2026-12-26:** the GPU is available; the image builds without torch and
+  `/health` answers HTTP 200.
+- [x] **Added: update `vcrpy` from 7.0.0 to 10.0.0** in `uv.lock`. neuralforecast
+  brings aiohttp 3.14, which the old `vcrpy` cannot patch: 10 tests that replay
+  recorded SEC answers failed. Only the tests use `vcrpy`. The other fix, holding
+  aiohttp back, would block its updates.
+- [x] **Step 8: Run** `uv run poe check`. Propose the commit
+  `build(nb05): add neuralforecast and torch to the dev group`.
+
+### Task 2: Hold out a whole group
+
+**Files:**
+- Create: `src/app/services/evaluation/grouped.py`
+- Modify: `src/app/services/evaluation/__init__.py`
+- Test: `tests/services/evaluation/test_grouped.py`
+
+**Interfaces:**
+- Produces:
+  - `HELD_OUT_GROUPS: Final = 10`
+  - `held_out_groups(panels: Mapping[str, pd.DataFrame], *, n_groups: int = HELD_OUT_GROUPS) -> pd.Series`:
+    the group number (1 to 10), indexed by ticker
+  - `type GroupFits = dict[tuple[int, pd.Timestamp], Forecaster]`
+  - `GroupedForecaster(factory: Callable[[], Forecaster], *, groups: pd.Series, fits: GroupFits)`,
+    a `Forecaster`. One `fits` per target and horizon.
+
+- [ ] **Step 1: Write the failing tests:**
+  - `test_no_group_has_two_companies_of_one_sector`: 60 companies with the spec's
+    sector sizes (9, 9, 9, 8, 8, 6, 5, 3, 3): ten groups of six, each with six
+    different sectors.
+  - `test_companies_are_dealt_by_sector_then_ticker`: the same groups whatever the
+    order of `panels`; the first company in that order is in group 1, the 11th
+    too.
+  - `test_a_fit_never_sees_the_scored_company_s_group`: through
+    `harness.evaluate_new_companies`, with a forecaster that records its training
+    tickers. For every scored company, none of its group is there (A5, Review
+    Focus 4).
+  - `test_a_group_shares_one_fit_at_each_origin`: the number of fits is groups ×
+    origins, not companies × origins.
+  - `test_the_history_reaches_the_model`: the inner forecaster receives 8, 12, 20,
+    40 and `None`.
+- [ ] **Step 2: Run** `uv run pytest tests/services/evaluation/test_grouped.py`.
+  Create the signatures first, so the failures are assertions.
+- [ ] **Step 3: Implement** as "How groups work" describes. `predict` receives one
+  company at one origin, as the harness sends it.
+- [ ] **Step 4: Run; expect PASS.**
+- [ ] **Step 5: Propose the commit** `feat(nb05): hold out groups of companies`.
+
+### Task 3: The grid and the frozen settings
+
+**Files:**
+- Create: `src/app/services/neural/__init__.py`, `src/app/services/neural/settings.py`
+- Modify: `config/models.yaml`, `src/app/services/tabular/config.py`,
+  `src/app/services/tabular/__init__.py`, `src/app/settings.py`,
+  `src/app/data/provenance.py`
+- Test: `tests/services/neural/test_settings.py`,
+  `tests/services/tabular/test_config.py`, `tests/data/test_provenance.py`
+
+**Interfaces:**
+- Produces:
+  - `LstmConfig` in `tabular/config.py`: `lookbacks`, `hidden_sizes`,
+    `learning_rates`, `steps`; `ModelsConfig.lstm: LstmConfig`
+  - `LstmSetting(BaseModel, frozen)`: `lookback: int`, `hidden_size: int`,
+    `learning_rate: float`, `steps: int`
+  - `lstm_grid(config: LstmConfig) -> tuple[LstmSetting, ...]`
+  - `ChosenSetting(BaseModel, frozen)`: `variable: TargetVariable`,
+    `horizon: int`, `setting: LstmSetting`, `mae: float`
+  - `FrozenSettings(BaseModel, frozen)`: `git_commit: str`, `data_freeze: str`,
+    `chosen: tuple[ChosenSetting, ...]`; method
+    `setting_for(task: ForecastTask) -> LstmSetting`
+  - `save_frozen_settings(frozen: FrozenSettings, path: Path) -> None`
+  - `load_frozen_settings(path: Path, *, grid: tuple[LstmSetting, ...]) -> FrozenSettings`,
+    raising `ConfigError`
+  - `Settings.LSTM_SETTINGS_PATH` → `config/lstm_settings.yaml`
+
+**Values** (spec R5), in `config/models.yaml`:
+
+```yaml
+# Why each value: docs/specs/nb05-neural-models.md, R5.
+lstm:
+  lookbacks: [8, 16]
+  hidden_sizes: [32, 128]
+  learning_rates: [0.001, 0.01]
+  steps: [250, 500, 1000]
+```
+
+- [ ] **Step 1: Write the failing tests:**
+  - `test_the_shipped_grid_has_24_settings`, with the four lists above.
+  - `test_a_value_that_cannot_run_is_refused`: a lookback, size or number of steps
+    of 0; a learning rate of 0.
+  - `test_frozen_settings_survive_a_round_trip`: saved, loaded, equal.
+  - `test_incomplete_settings_are_refused`: 15 of the 16 targets and horizons, or
+    one of them twice (Review Focus 5).
+  - `test_a_setting_outside_the_grid_is_refused` and
+    `test_missing_settings_say_how_to_make_them`: `ConfigError` names the target
+    and horizon, or the missing file.
+  - `test_edited_or_new_code_and_the_lockfile_are_uncommitted_source` gains
+    `config/lstm_settings.yaml`.
+- [ ] **Step 2: Run; expect assertion failures.**
+- [ ] **Step 3: Implement.** The grid uses `config.py`'s existing `_Choices` type,
+  which already refuses empty lists and repeated values.
+- [ ] **Step 4: Run; expect PASS.**
+- [ ] **Step 5: Propose the commit** `feat(nb05): add the LSTM's grid and frozen settings`.
+
+### Task 4: What the LSTM reads
+
+**Files:**
+- Create: `src/app/services/neural/sequences.py`
+- Test: `tests/services/neural/conftest.py`, `tests/services/neural/test_sequences.py`
+
+**Interfaces:**
+- Consumes: `TargetTransformer`, `yoy_log_growth`, `target_family`.
+- Produces:
+  - `company_sequence(panel: pd.DataFrame, *, task: ForecastTask, origin: pd.Timestamp, history: int | None = None) -> pd.DataFrame`:
+    columns `ds` (quarter), `y` (value) and `available_mask` (1 if reported, 0 if
+    filled), from the first value to the origin; empty if there is none.
+
+**Rules:**
+- Cut the panel first (up to the origin, then its last `history` quarters), and
+  calculate the sequence after. Then nothing older or newer can enter.
+- Revenue: year-over-year log growth, the same for every horizon.
+- The other targets: the target in its arm, placed at its **target** quarter:
+  `(v[s] − v[s−4]) / (revenue of quarters s−h−3 to s−h)`. This way the value h
+  quarters after the origin is exactly the `y` that the harness scores.
+
+- [ ] **Step 1: Write the failing tests:**
+  - `test_revenue_is_read_as_growth`: the last value is log revenue at the origin
+    minus log revenue four quarters before.
+  - `test_the_value_h_quarters_ahead_is_the_scored_target`: for operating income at
+    h = 1 and h = 4, the sequence at `target_date` equals the dataset's `y`; for
+    revenue, growth at `target_date` minus growth at the origin does.
+  - `test_nothing_after_the_origin_is_read`: multiplying every later panel value
+    by 10 changes nothing (A2).
+  - `test_nothing_older_than_the_history_is_read`: the same for quarters older
+    than H = 8 (A6).
+  - `test_eight_quarters_leave_one_value_four_ahead`: operating income, H = 8,
+    h = 4: exactly one row, at the origin (Review Focus 2).
+  - `test_a_gap_repeats_the_last_value_and_is_marked`: `y` repeats the quarter
+    before, and `available_mask` is 0 there and 1 elsewhere (Review Focus 3).
+- [ ] **Step 2: Run; expect assertion failures.**
+- [ ] **Step 3: Implement.**
+- [ ] **Step 4: Run; expect PASS.**
+- [ ] **Step 5: Propose the commit** `feat(nb05): build each company's sequence`.
+
+### Task 5: The LSTM forecaster
+
+**Files:**
+- Create: `src/app/services/neural/forecaster.py`
+- Test: `tests/services/neural/test_forecaster.py`
+
+**Interfaces:**
+- Consumes: `company_sequence`, `LstmSetting`.
+- Produces:
+  - `type Device = Literal["gpu", "cpu"]`
+  - `lstm_network(setting: LstmSetting, *, horizon: int, sectors: tuple[str, ...], seed: int, device: Device) -> LSTM`
+  - `LstmForecaster(setting: LstmSetting, *, panels: Mapping[str, pd.DataFrame], task: ForecastTask, seed: int, device: Device)`,
+    a `Forecaster`
+
+**Rules:**
+- `fit(train)` uses the companies in `train` and its latest `target_date` as the
+  origin. It keeps from `panels` only the columns it reads, so a saved fit is
+  small and holds no macro data.
+- The network: `h=horizon`, `input_size=lookback`,
+  `encoder_hidden_size=hidden_size`, `learning_rate`, `max_steps=steps`,
+  `random_seed=seed`, `start_padding_enabled=True`,
+  `loss=MAE(horizon_weight=...)` with 1 at quarter h and 0 before it,
+  `devices=1`, and no logger, progress bar or model summary. The rest is the
+  library's default.
+- Inputs besides the sequence: sector columns (fixed, one per sector in `panels`)
+  and four target-quarter columns (known for the future quarters too).
+- After `fit`, set the network's accelerator to `cpu`: every forecast is made
+  there.
+- `predict` reads step h only. For revenue it subtracts the growth at the origin.
+  A company without a sequence gets NaN, and the harness reports it.
+
+- [ ] **Step 1: Write the failing tests,** on the CPU with a tiny setting (lookback
+  8, size 8, 5 steps) unless noted:
+  - `test_only_quarter_h_counts_in_the_training_error`: at h = 3, `network.loss` is
+    0 when only quarters 1 and 2 are wrong, and above 0 when quarter 3 is.
+  - `test_it_learns_a_pattern`: with 200 steps, on sequences that alternate
+    between two values, its MAE is under half that of forecasting zero.
+  - `test_every_row_gets_a_forecast`: through both harness protocols, at every
+    history and at h = 1 and h = 4; no value is missing (A4, Review Focus 2).
+  - `test_later_quarters_do_not_change_a_forecast` and
+    `test_older_quarters_do_not_change_a_short_history` (A2, A6).
+  - `test_the_ticker_the_regime_and_the_macro_data_are_not_read`: renaming the
+    company, and changing the regime and every macro column, leaves the forecast
+    equal (A3).
+  - `test_a_filled_quarter_is_never_a_training_target`: the frame given to the
+    library has `available_mask` 0 there (Review Focus 3).
+  - `test_the_same_seed_repeats_and_another_does_not`: within 1e-6 for one seed;
+    different for two (A10, on the CPU).
+  - `test_a_saved_fit_forecasts_the_same_on_the_cpu`: fit, predict, `joblib` dump
+    and load, predict: equal, and every weight is on the CPU (Review Focus 1).
+- [ ] **Step 2: Run; expect assertion failures.**
+- [ ] **Step 3: Implement.**
+- [ ] **Step 4: Run; expect PASS.** Then, on the GPU, in a scratch script on
+  targets up to 2015 and without printing any error: two fits with seed 1 agree
+  within 1e-6 (A10), and a saved GPU fit loads and forecasts with
+  `CUDA_VISIBLE_DEVICES=""` (Review Focus 1). If the first check fails, the full
+  run uses the CPU (R7). Record both results here.
+- [ ] **Step 5: Propose the commit** `feat(nb05): add the LSTM forecaster`.
+
+### Task 6: Choose a setting on old data
+
+**Files:**
+- Create: `src/app/services/neural/choosing.py`
+- Test: `tests/services/neural/test_choosing.py`
+
+**Interfaces:**
+- Consumes: `protocol_a_splits`, `LstmSetting`, `ChosenSetting`.
+- Produces:
+  - `CHOOSING_ORIGINS: Final = 8`, `LAST_CHOOSING_TARGET: Final = pd.Timestamp("2015-12-31")`
+  - `choosing_error(forecaster: Forecaster, dataset: pd.DataFrame) -> float`
+  - `lowest_error(task: ForecastTask, errors: Mapping[LstmSetting, float]) -> ChosenSetting`
+
+- [ ] **Step 1: Write the failing tests:**
+  - `test_only_targets_up_to_2015_are_used`: changing every later `y` does not
+    change the error, and a recording forecaster never receives a later
+    `target_date`.
+  - `test_the_last_eight_origins_are_scored`: 8 fits; the last target is 2015-Q4.
+  - `test_the_error_is_the_mean_over_all_rows`: a forecaster of zeros gives the
+    mean of `|y|` over those rows.
+  - `test_a_missing_forecast_is_refused`: `EvaluationError`, so a setting cannot
+    win by skipping hard rows.
+  - `test_the_lowest_error_wins_and_a_tie_goes_to_the_first`.
+- [ ] **Step 2: Run; expect assertion failures.**
+- [ ] **Step 3: Implement.** The rows shown to `predict` have no label columns, as
+  in the harness.
+- [ ] **Step 4: Run; expect PASS.**
+- [ ] **Step 5: Propose the commit** `feat(nb05): choose the LSTM's setting on old data`.
+
+### Task 7: The official test and the two rules
+
+**Files:**
+- Create: `src/app/services/neural/decisions.py`
+- Modify: `src/app/services/evaluation/comparison.py`, its `__init__.py`
+- Test: `tests/services/neural/test_decisions.py`,
+  `tests/services/evaluation/test_comparison.py`
+
+**Interfaces:**
+- Produces:
+  - `two_sided_verdicts(comparisons: Mapping[TargetVariable, ErrorComparison]) -> pd.DataFrame`:
+    by target, `mae`, `against_mae`, `p_two_sided`, `p_holm`, and `verdict`:
+    `better`, `worse` or `no clear difference`
+  - `nhits_joins(comparisons: Mapping[TargetVariable, ErrorComparison]) -> bool` (R9)
+  - `is_close_loss(mae: float, ets_mae: float) -> bool` (R4)
+
+- [ ] **Step 1: Write the failing tests:**
+  - `test_a_clear_loss_is_a_verdict_too`: a higher MAE with corrected p < 0.05 is
+    `worse`, a lower one `better`.
+  - `test_holm_corrects_the_two_sided_p`: p-values 0.01, 0.02, 0.03 and 0.04 become
+    0.04, 0.06, 0.06 and 0.06, so only the first is significant.
+  - `test_nhits_joins_when_two_targets_do_not_beat_the_baseline`: 1 of 4 → no; 2 of
+    4 → yes; an equal MAE counts as not below.
+  - `test_a_close_loss_is_above_ets_by_less_than_five_per_cent`: +4.9 % yes; +5 %
+    no; equal no; −1 % no.
+- [ ] **Step 2: Run; expect assertion failures.**
+- [ ] **Step 3: Implement** with statsmodels' `multipletests(method="holm")`.
+- [ ] **Step 4: Run; expect PASS.**
+- [ ] **Step 5: Propose the commit** `feat(nb05): add the two-sided test and the decision rules`.
+
+### Task 8: Measure what each model costs to run
+
+**Files:**
+- Create: `docker/serving-cost.Dockerfile`, `src/app/playground/serving_cost.py`
+
+**How it works.** One Dockerfile makes two images: the app's libraries, and the
+app's libraries plus the `neural` group. LightGBM needs `libgomp1`, so both
+install it. `serving_cost.py <model file> <row file>` runs once in a new process:
+it loads a saved fit, forecasts one company one quarter ahead twice, and prints
+one JSON line.
+
+| Measure (R13) | How |
+|---|---|
+| Start time | From just before `python` starts to the first forecast |
+| Forecast time | The second forecast, with the model already loaded |
+| Peak memory | `VmHWM` in `/proc/self/status`: the most this process ever used |
+| Disk space | The model file, and `du -sb` of each image's `.venv` |
+
+- [ ] **Step 1: Write the Dockerfile,** with a build argument `GROUPS` that is empty
+  or `--group neural`, both with `uv sync --locked --no-default-groups`.
+- [ ] **Step 2: Write the script.** It takes the start moment as an argument from
+  the shell, so Python's own start is counted.
+- [ ] **Step 3: Try it** with NB04's saved LightGBM (`models/trained/nb04/`) and an
+  LSTM fit on targets up to 2015, five times each:
+
+  ```bash
+  for i in 1 2 3 4 5; do
+    docker run --rm --cpus 1 --memory 2g --memory-swap 2g \
+      -v "$PWD/models/trained:/models:ro" nb05-cost-lstm \
+      sh -c 'python -m app.playground.serving_cost "$(date +%s.%N)" /models/... /models/...'
+  done
+  ```
+
+  Expected: five JSON lines per model. Exit code 137 means that it did not fit in
+  2 GB, and is reported as that. In Git Bash, put `MSYS_NO_PATHCONV=1` before
+  `docker`.
+- [ ] **Step 4: Run** `uv run poe check`. Propose the commit
+  `feat(nb05): measure what each model costs to run`.
+
+### Task 9: The notebook
+
+**Files:**
+- Modify: `src/app/playground/05_neural_models.ipynb` (today only `TODO`s)
+- Create: `src/app/playground/nb05_pieces.py`, `src/app/playground/nb05_reports.py`
+
+Reuse from NB04: `Piece`, `run_pieces`, `run_records`, `incomplete_pieces`,
+`protocol_a`, `evaluation_runs`, and the setup and records cells.
+
+| Model name in the records | What it is | Protocol |
+|---|---|---|
+| `lstm` | Seed 1, the scored model | A and B (groups) |
+| `lstm_seed_2` to `lstm_seed_5` | R7's other seeds | A |
+| `lightgbm_grouped` | NB04's LightGBM and grid, with the groups | B |
+| `lstm_one_out` | R4's check, one company at a time | B |
+
+Sections:
+
+0. **Frozen inputs,** as in NB04, with `REHEARSAL`, `LSTM_DEVICE = "gpu"`,
+   `LSTM_AT_ONCE = 3` and `LIGHTGBM_AT_ONCE = 8`. The full run loads the frozen
+   settings here, so it stops at once if they are missing or not committed.
+1. **Choose the settings (R5).** Rehearsal only. One piece per setting, target and
+   horizon, with `SweepStore.run_all`. Shows the 24 errors for each target and
+   horizon, and writes `config/lstm_settings.yaml`. The full run only shows the
+   file.
+2. **Decide on NHITS (R9).** Rehearsal only. h = 1, targets up to 2017-12-31,
+   `EvaluationSettings(n_origins=8, calibration_window=4)`: 8 origins, whose
+   targets are 2016 and 2017. Shows the LSTM and the baseline to beat, and "joins"
+   or "does not join".
+   Then one Protocol B rehearsal, revenue h = 1, with the groups: minutes, memory,
+   and no missing forecast.
+3. **The full run,** 112 pieces in `data/sweeps/nb05/full-<commit>/`. Seed 1 and
+   LightGBM first, the other seeds last. Then the minutes of each model and
+   protocol, and `incomplete_pieces` (A4).
+4. **Checks against ETS (R4).** The list of close losses at H = 8 and H = 12, then
+   one piece for each. An empty list is a result too, and is shown.
+5. **Reports (R10),** one cell each: the official test; MAE against LightGBM, ETS
+   and the baseline to beat, by horizon; Protocol B by history, against
+   `lightgbm_grouped`, ETS and the baselines only; the reading of the LSTM against
+   ETS, with both results of every check; LightGBM with groups against NB04's; the
+   five seeds; the frozen settings and the tuning disadvantage.
+6. **Records, W&B and final fits,** as in NB04 (A15). W&B runs are named
+   `nb05-neural-{variable}-{A|B}`, and the Protocol B ones log the
+   `held_out_groups` table. Final fits go to `models/trained/nb05/`: `lstm` for all
+   16 targets and horizons, timed one at a time. LightGBM's are timed for h = 1
+   but not saved: NB04 has them. One row per target is saved for Task 8.
+7. **Memory, size and time (R13),** from Checkpoint 3's JSON lines. Evaluation
+   time is the sum of the pieces' own times, with the number run at once beside
+   it; LightGBM's Protocol A comes from NB04's stored pieces.
+
+- [ ] **Step 1: Write the two modules.** The function that compares Protocol B with
+  stored records accepts ETS, SARIMAX and the baselines, and raises
+  `EvaluationError` for any other model. This enforces R4's table (A7). It also
+  checks that both have the same companies and origins.
+- [ ] **Step 2: Write the cells** while the author does not have the notebook open.
+- [ ] **Step 3: Run** `uv run poe check`; expect exit 0.
+- [ ] **Step 4: Propose the commit** `feat(nb05): add the runs and reports`.
+
+### Checkpoint 1 — the author chooses the settings
+
+- [ ] Run sections 0 to 2 with `REHEARSAL = True`, about 2.5 h.
+- [ ] Check: every setting has an error; no forecast is missing; the Protocol B
+  rehearsal fits in memory with three at once. A Protocol B piece keeps up to 310
+  small networks in memory until it ends. If that is too much, use fewer at once.
+- [ ] Record the times here, and the new estimate of the full run. If it is over
+  two nights, stop and decide together.
+- [ ] Record the NHITS decision in the spec, with its four numbers (A12).
+  **If NHITS joins, stop here:** the spec lists its values and reasons first, and
+  this plan gains a task for it.
+- [ ] The author commits the settings file, the decision and the notebook's
+  outputs: `feat(nb05): freeze the LSTM's settings`. This commit comes before any
+  calibration or test error (A8).
+- [ ] **Last moment to change the design.** After Checkpoint 2, any change would be
+  chosen on the test quarters.
+
+### Checkpoint 2 — the author runs the full run
+
+- [ ] Restart the kernel, set `REHEARSAL = False`, run sections 0 and 3, about 9 h.
+  If it stops, run the same cells again: finished pieces are loaded (A14).
+- [ ] Run section 4. The number of checks is known only now (0 to 16).
+- [ ] Run section 5. Check A1, A4, A5, A7, A9, A11 and A17, and report the results
+  together, win or lose.
+- [ ] With the author's explicit approval, run section 6: it writes the results
+  store and publishes to W&B. Record the run ID here. **Do not run it twice.**
+
+### Checkpoint 3 — the author measures the server
+
+- [ ] Run Task 8's loop on the final fits for h = 1, both models, four targets.
+- [ ] Run section 7. Check A18.
+
+### Task 10: Results
+
+**Files:**
+- Create: `docs/notes/nb05-results.md`
+- Modify: the NB05 spec (results), this plan (status),
+  `docs/CFO_COPILOT_MASTER_PLAN.md` (NB05 done), `docs/plans/thesis-update.md`
+
+- [ ] **Step 1: Write the note** in NB04's order: exit criterion, comparisons, pros
+  and cons, what can and cannot be claimed. It says that the LSTM's setting was
+  frozen while LightGBM's was not (R5), and that the groups cost the LSTM five
+  training companies (R4).
+- [ ] **Step 2: Propose the commit** `docs(nb05): record the results`.
+- [ ] **Step 3: Propose the pull request.** Merge with a merge commit, so the commit
+  that the records cite stays in `master`.
+- [ ] **Step 4: Thesis,** in its own round and with the author's approval.
+
+## Spec coverage
+
+| Spec | Acceptance | Where |
+|---|---|---|
+| R1 | A1 | 2, 5, 9, Checkpoint 2 |
+| R2 | — | 5 |
+| R3 | A2, A3, A4 | 4, 5 |
+| R4 | A5, A6, A7, A17 | 2, 4, 5, 7, 9, Checkpoint 2 |
+| R5 | A8 | 3, 6, Checkpoint 1 |
+| R6 | A9 | 7, 9 |
+| R7 | A10, A11 | 5, 9 |
+| R8 | — | The harness, unchanged |
+| R9 | A12 | 7, 9, Checkpoint 1 |
+| R10 | A13 | 9 |
+| R11 | A14 | 9, Checkpoint 2 |
+| R12 | A15, A16 | 1, 9 |
+| R13 | A18 | 8, 9, Checkpoint 3 |
