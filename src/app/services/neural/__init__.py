@@ -4,6 +4,7 @@ from .choosing import (
     choosing_error,
     lowest_error,
 )
+from .decisions import grid_is_too_small, is_close_loss, nhits_joins
 from .forecaster import Device, LstmForecaster, lstm_options
 from .sequences import company_sequence
 from .settings import (
@@ -25,9 +26,12 @@ __all__ = [
     "LstmSetting",
     "choosing_error",
     "company_sequence",
+    "grid_is_too_small",
+    "is_close_loss",
     "load_frozen_settings",
     "lowest_error",
     "lstm_grid",
     "lstm_options",
+    "nhits_joins",
     "save_frozen_settings",
 ]

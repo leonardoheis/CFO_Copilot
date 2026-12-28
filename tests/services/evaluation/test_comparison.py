@@ -16,8 +16,9 @@ from app.services.evaluation import (
     compare_with_records,
     holm_verdicts,
     point_metric_tables,
+    two_sided_verdicts,
 )
-from tests.services.evaluation.conftest import TASK, harness_features
+from tests.services.evaluation.conftest import TASK, comparisons_with, harness_features
 
 FIVE_PERCENT = 0.05
 PROVENANCE = RunProvenance(
@@ -244,3 +245,35 @@ def test_a_voided_comparison_still_counts_among_the_four_targets() -> None:
         [0.04, np.nan, 0.09, 0.09], nan_ok=True
     )
     assert verdicts["beats"].tolist() == [True, False, False, False]
+
+
+def test_a_clear_loss_is_a_verdict_too() -> None:
+    comparisons = comparisons_with((0.03, 0.01, 0.03, 0.01), (0.001, 0.001, 0.5, 0.5))
+
+    verdicts = two_sided_verdicts(comparisons)
+
+    assert list(verdicts.index) == list(TARGET_VARIABLES)
+    assert verdicts["verdict"].tolist() == [
+        "worse",
+        "better",
+        "no clear difference",
+        "no clear difference",
+    ]
+
+
+def test_holm_corrects_the_two_sided_p() -> None:
+    comparisons = comparisons_with((0.01,) * 4, (0.01, 0.02, 0.03, 0.04))
+
+    verdicts = two_sided_verdicts(comparisons)
+
+    assert verdicts["p_two_sided"].tolist() == [0.01, 0.02, 0.03, 0.04]
+    assert verdicts["p_holm"].tolist() == pytest.approx([0.04, 0.06, 0.06, 0.06])
+    assert verdicts["verdict"].tolist() == ["better"] + ["no clear difference"] * 3
+
+
+def test_a_comparison_with_missing_forecasts_is_not_called_a_tie() -> None:
+    comparisons = comparisons_with((0.01, np.nan, 0.01, 0.01), (0.01, np.nan, 0.5, 0.5))
+
+    verdicts = two_sided_verdicts(comparisons)
+
+    assert verdicts["verdict"].tolist()[:2] == ["better", "not tested"]

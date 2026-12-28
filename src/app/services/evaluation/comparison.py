@@ -153,3 +153,33 @@ def holm_verdicts(
         "p_holm"
     ].lt(_SIGNIFICANCE_LEVEL)
     return verdicts
+
+
+def two_sided_verdicts(
+    comparisons: Mapping[TargetVariable, ErrorComparison],
+) -> pd.DataFrame:
+    """Judge one official test in both directions (spec NB05 R6).
+
+    Returns:
+        Per target: both MAEs, the two-sided p before and after Holm's
+        correction, and the verdict: ``better`` or ``worse`` if the corrected p
+        is under 5 %, ``not tested`` if a forecast is missing.
+    """
+    tested = pd.DataFrame(
+        [
+            comparison.model_dump(include={"mae", "against_mae", "p_two_sided"})
+            for comparison in comparisons.values()
+        ],
+        index=pd.Index(list(comparisons), name="target"),
+    )
+    p_holm = multipletests(tested["p_two_sided"], method="holm")[1]
+    clear = p_holm < _SIGNIFICANCE_LEVEL
+    lower = tested["mae"].lt(tested["against_mae"])
+    return tested.assign(
+        p_holm=p_holm,
+        verdict=np.select(
+            [np.isnan(p_holm), clear & lower, clear & ~lower],
+            ["not tested", "better", "worse"],
+            default="no clear difference",
+        ),
+    )

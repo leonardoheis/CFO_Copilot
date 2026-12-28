@@ -5,6 +5,7 @@ from .comparison import (
     compare_errors,
     compare_with_records,
     holm_verdicts,
+    two_sided_verdicts,
 )
 from .conformal import jackknife_half_widths, rolling_half_widths
 from .exceptions import (
@@ -123,5 +124,6 @@ __all__ = [
     "rolling_half_widths",
     "sector_peer_scales",
     "truncate_history",
+    "two_sided_verdicts",
     "winkler_score",
 ]

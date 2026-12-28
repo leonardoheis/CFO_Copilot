@@ -17,7 +17,7 @@ reuses NB04's pieces.
 **Spec:** [`docs/specs/nb05-neural-models.md`](../specs/nb05-neural-models.md),
 accepted 2026-12-25, amended 2026-12-27 (the Optuna check, and stopping any day).
 
-**Status:** accepted by the author, 2026-12-26. In progress: Tasks 1 to 6c are done.
+**Status:** accepted by the author, 2026-12-26. In progress: Tasks 1 to 7 are done.
 Tasks 6b and 6c were added on 2026-12-27, for the author's review.
 
 ## The plan in one minute
@@ -533,7 +533,7 @@ never stopped.
 - [x] **Step 4: Run; expect PASS.**
 - [x] **Step 5: Propose the commit** `feat(nb05): check the LSTM's grid with Optuna`.
 
-### Task 7: The official test and the two rules
+### Task 7: The official test and the three rules
 
 **Files:**
 - Create: `src/app/services/neural/decisions.py`
@@ -545,23 +545,29 @@ never stopped.
 - Produces:
   - `two_sided_verdicts(comparisons: Mapping[TargetVariable, ErrorComparison]) -> pd.DataFrame`:
     by target, `mae`, `against_mae`, `p_two_sided`, `p_holm`, and `verdict`:
-    `better`, `worse` or `no clear difference`
+    `better`, `worse`, `no clear difference`, or `not tested` when a forecast is
+    missing
+  - `grid_is_too_small(comparisons: Mapping[TargetVariable, ErrorComparison]) -> bool`
+    (R5): Optuna's best setting against the grid's. NB04 had this rule in a cell; here
+    it is tested
   - `nhits_joins(comparisons: Mapping[TargetVariable, ErrorComparison]) -> bool` (R9)
   - `is_close_loss(mae: float, ets_mae: float) -> bool` (R4)
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - `test_a_clear_loss_is_a_verdict_too`: a higher MAE with corrected p < 0.05 is
     `worse`, a lower one `better`.
   - `test_holm_corrects_the_two_sided_p`: p-values 0.01, 0.02, 0.03 and 0.04 become
     0.04, 0.06, 0.06 and 0.06, so only the first is significant.
   - `test_nhits_joins_when_two_targets_do_not_beat_the_baseline`: 1 of 4 → no; 2 of
     4 → yes; an equal MAE counts as not below.
+  - `test_the_grid_is_too_small_when_optuna_wins_three_targets_and_one_clearly`.
+  - `test_a_comparison_with_missing_forecasts_is_not_called_a_tie`.
   - `test_a_close_loss_is_above_ets_by_less_than_five_per_cent`: +4.9 % yes; +5 %
     no; equal no; −1 % no.
-- [ ] **Step 2: Run; expect assertion failures.**
-- [ ] **Step 3: Implement** with statsmodels' `multipletests(method="holm")`.
-- [ ] **Step 4: Run; expect PASS.**
-- [ ] **Step 5: Propose the commit** `feat(nb05): add the two-sided test and the decision rules`.
+- [x] **Step 2: Run; expect assertion failures.**
+- [x] **Step 3: Implement** with statsmodels' `multipletests(method="holm")`.
+- [x] **Step 4: Run; expect PASS.**
+- [x] **Step 5: Propose the commit** `feat(nb05): add the two-sided test and the decision rules`.
 
 ### Task 8: Measure what each model costs to run
 
@@ -636,7 +642,7 @@ Sections:
    horizon. The full run only shows the frozen file.
    **Then the Optuna check:** the four searches, three at once; each search's tries;
    both best settings on 2016–2017 with `holm_verdicts`; and "grid holds" or "grid
-   too small".
+   too small", from `grid_is_too_small`.
 2. **Decide on NHITS (R9).** Rehearsal only. h = 1, targets up to 2017-12-31,
    `EvaluationSettings(n_origins=8, calibration_window=4)`: 8 origins, whose
    targets are 2016 and 2017. Shows the LSTM and the baseline to beat, and "joins"
