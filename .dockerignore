@@ -1,14 +1,14 @@
-.venv
-.mypy_cache
-__pycache__
-*.pyc
-*.pyo
-*.pyd
-*.pdb
-*.egg-info
-*.eggs
-dist
-.vscode
-.github
-data/results
-models
+# Leave out everything, then allow what the app needs. A new secret or data file
+# can then never enter the image by accident. `.env` is given when it starts:
+# `poe docker-run` passes it with `--env-file`.
+*
+!src
+!config
+!pyproject.toml
+!uv.lock
+
+# Notebooks and their helpers are research, not part of the app.
+src/app/playground
+**/.env*
+**/__pycache__
+**/*.py[cod]
