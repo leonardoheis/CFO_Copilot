@@ -282,3 +282,16 @@ def test_a_saved_fit_forecasts_the_same(panels: Panels, tmp_path: Path) -> None:
 
     assert np.isfinite(before["y_hat"]).all()
     pd.testing.assert_frame_equal(before, after)
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="needs a GPU to train on")
+def test_a_fit_trained_on_a_gpu_is_saved_without_gpu_data(
+    panels: Panels, tmp_path: Path
+) -> None:
+    model = LstmForecaster(TINY, panels=panels, task=INCOME_TASK, seed=1, device="gpu")
+    saved = tmp_path / "fit.joblib"
+
+    joblib.dump(model.fit(known_rows(panels, INCOME_TASK)), saved)
+
+    # Torch cannot open GPU data on a server without a GPU.
+    assert b"cuda" not in saved.read_bytes()

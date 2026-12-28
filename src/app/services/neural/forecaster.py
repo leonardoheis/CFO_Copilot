@@ -149,8 +149,13 @@ class LstmForecaster:
             ),
             static_df=self._sectors_of(tickers),
         )
-        # The server has no GPU, so every forecast is made without one.
-        self._model.models[0].trainer_kwargs["accelerator"] = "cpu"
+        # Training is over. Forecasts use the CPU: the deployed app has no GPU.
+        network = self._model.models[0]
+        network.trainer_kwargs["accelerator"] = "cpu"
+        # The library leaves its last batch's scales on the GPU: without a GPU,
+        # a saved fit that holds them cannot be opened.
+        network.scaler.x_shift = network.scaler.x_shift.cpu()
+        network.scaler.x_scale = network.scaler.x_scale.cpu()
         return self
 
     def predict(

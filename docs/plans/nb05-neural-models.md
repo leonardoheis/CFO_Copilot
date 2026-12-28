@@ -17,7 +17,7 @@ reuses NB04's pieces.
 **Spec:** [`docs/specs/nb05-neural-models.md`](../specs/nb05-neural-models.md),
 accepted 2026-12-25, amended 2026-12-27 (the Optuna check, and stopping any day).
 
-**Status:** accepted by the author, 2026-12-26. In progress: Tasks 1 to 7 are done.
+**Status:** accepted by the author, 2026-12-26. In progress: Tasks 1 to 8 are done.
 Tasks 6b and 6c were added on 2026-12-27, for the author's review.
 
 ## The plan in one minute
@@ -94,7 +94,7 @@ the task named.
 | `src/app/data/provenance.py` | Adds the commit that last changed the code, which names the run's folder |
 | `src/app/services/neural/decisions.py` | R9's NHITS rule and R4's "close loss" rule |
 | `src/app/playground/nb05_pieces.py`, `nb05_reports.py` | The runs and the tables, on NB04's `Piece` and `run_pieces` |
-| `src/app/playground/serving_cost.py`, `docker/serving-cost.Dockerfile` | R13's server measurements |
+| `src/app/playground/serving_cost.py`, `Dockerfile` | R13's server measurements |
 | `src/app/playground/05_neural_models.ipynb` | Runs and reports |
 
 **How groups work without changing the harness.** The harness removes one company
@@ -572,13 +572,18 @@ never stopped.
 ### Task 8: Measure what each model costs to run
 
 **Files:**
-- Create: `docker/serving-cost.Dockerfile`, `src/app/playground/serving_cost.py`
+- Create: `src/app/playground/serving_cost.py`
+- Modify: `Dockerfile`, `src/app/services/neural/forecaster.py`
+- Test: `tests/services/neural/test_forecaster.py`
 
-**How it works.** One Dockerfile makes two images: the app's libraries, and the
-app's libraries plus the `neural` group. LightGBM needs `libgomp1`, so both
-install it. `serving_cost.py <model file> <row file>` runs once in a new process:
+**How it works.** The app's own `Dockerfile` makes two images: `app`, as deployed,
+and `app-lstm`, with the `neural` group added by the build argument
+`EXTRA_LIBRARIES`. A second Dockerfile was planned; the author preferred one, and it
+measures the image that is really deployed.
+`serving_cost.py <start moment> <model file> <row file>` runs once in a new process:
 it loads a saved fit, forecasts one company one quarter ahead twice, and prints
-one JSON line.
+one JSON line. The images do not hold the playground (`.dockerignore`), so the
+command of Checkpoint 3 lends the script to the container.
 
 | Measure (R13) | How |
 |---|---|
@@ -587,25 +592,31 @@ one JSON line.
 | Peak memory | `VmHWM` in `/proc/self/status`: the most this process ever used |
 | Disk space | The model file, and `du -sb` of each image's `.venv` |
 
-- [ ] **Step 1: Write the Dockerfile,** with a build argument `GROUPS` that is empty
-  or `--group neural`, both with `uv sync --locked --no-default-groups`.
-- [ ] **Step 2: Write the script.** It takes the start moment as an argument from
-  the shell, so Python's own start is counted.
-- [ ] **Step 3: Try it** with NB04's saved LightGBM (`models/trained/nb04/`) and an
-  LSTM fit on targets up to 2015, five times each:
+Peak memory includes library files that Linux can drop and read again. So a model
+can run with a limit a little under its peak; only exit code 137 means "does not fit".
 
-  ```bash
-  for i in 1 2 3 4 5; do
-    docker run --rm --cpus 1 --memory 2g --memory-swap 2g \
-      -v "$PWD/models/trained:/models:ro" nb05-cost-lstm \
-      sh -c 'python -m app.playground.serving_cost "$(date +%s.%N)" /models/... /models/...'
-  done
-  ```
+- [x] **Step 1: Extend the `Dockerfile`:** the empty `EXTRA_LIBRARIES`, and
+  `libgomp1`. Without `libgomp1`, LightGBM could not be imported in the app's image.
+- [x] **Step 2: Write the script.** The shell gives it the start moment, so Python's
+  own start is counted. Like the rest of the playground, it has no unit test: Step 4
+  is its check.
+- [x] **Step 3, found by Step 4: a fit trained on the GPU could not be opened without
+  one.** The library keeps the scales of its last batch on the GPU. `fit` now moves
+  them to the CPU. The new test needs a GPU, so CI skips it.
+- [x] **Step 4: Try it** with NB04's saved LightGBM and LSTM fits on targets up to
+  2015, five times each. **Result, 2026-12-27,** 1 CPU, 2 GB, revenue h = 1:
 
-  Expected: five JSON lines per model. Exit code 137 means that it did not fit in
-  2 GB, and is reported as that. In Git Bash, put `MSYS_NO_PATHCONV=1` before
-  `docker`.
-- [ ] **Step 4: Run** `uv run poe check`. Propose the commit
+  | | LightGBM | LSTM, 32 units | LSTM, 128 units |
+  |---|---|---|---|
+  | Start time, median | 3.4 s | 6.0 s | 6.2 s |
+  | Forecast time, median | 0.003 s | 0.021 s | 0.021 s |
+  | Peak memory, highest | 278 MB | 609 MB | 612 MB |
+  | Model file | 1.2 MB | 0.4 MB | 2.0 MB |
+  | Libraries | 0.85 GB | 2.00 GB | 2.00 GB |
+
+  These try the method; the LSTM's settings are not chosen yet. With a limit of
+  256 MB the LSTM stops with exit code 137, as expected.
+- [x] **Step 5: Run** `uv run poe check`. Propose the commit
   `feat(nb05): measure what each model costs to run`.
 
 ### Task 9: The notebook
@@ -667,7 +678,8 @@ Sections:
    records are written only if their run ID is not stored yet, and each finished fit
    is marked in the run's folder, so a second session does only the rest.
    LightGBM's are timed for h = 1 but not saved: NB04 has them. One row per target
-   is saved for Task 8.
+   is saved for Checkpoint 3, `models/trained/nb05/row_{target}.joblib`, from
+   `LIGHTGBM.rows`: both models can read it.
 7. **Memory, size and time (R13),** from Checkpoint 3's JSON lines. Evaluation
    time is the sum of the pieces' own times, with the number run at once beside
    it; LightGBM's Protocol A comes from NB04's stored pieces.
@@ -730,9 +742,41 @@ Sections:
 
 ### Checkpoint 3 — the author measures the server
 
-- [ ] Run Task 8's loop on the final fits for h = 1, both models, four targets. Each
-  measurement is one line added to a file, so the loop continues from the lines it
-  has.
+- [ ] Build both images from the code of the full run:
+
+  ```bash
+  docker build -t app .
+  docker build -t app-lstm --build-arg EXTRA_LIBRARIES="--group neural" .
+  ```
+- [ ] Measure the final fits for h = 1, both models, four targets, in Git Bash. Each
+  measurement is one line added to a file, so the same command continues after a
+  stop. "Does not fit" (137) is a line too; any other failure stops the loop.
+
+  ```bash
+  export MSYS_NO_PATHCONV=1
+  lines=data/sweeps/nb05/full-<source_commit>/serving_cost.jsonl
+  touch "$lines"
+  for target in revenue operating_income ebitda free_cash_flow; do
+    for pair in "app nb04/model_lightgbm" "app-lstm nb05/model_lstm"; do
+      read -r image family <<< "$pair"
+      model="${family}_${target}_h1"
+      while [ "$(grep -c "\"$(basename "$model")\"" "$lines")" -lt 5 ]; do
+        docker run --rm --cpus 1 --memory 2g --memory-swap 2g \
+          -v "$(pwd -W)/models/trained:/models:ro" \
+          -v "$(pwd -W)/src/app/playground/serving_cost.py:/serving_cost.py:ro" "$image" \
+          sh -c 'exec python /serving_cost.py "$(date +%s.%N)" "$0" "$1"' \
+          "/models/$model.joblib" "/models/nb05/row_$target.joblib" >> "$lines"
+        code=$?
+        if [ $code = 137 ]; then
+          echo "{\"model\": \"$(basename "$model")\", \"exit_code\": 137}" >> "$lines"
+        elif [ $code != 0 ]; then
+          break 3
+        fi
+      done
+    done
+  done
+  for image in app app-lstm; do docker run --rm "$image" du -sb /app/.venv; done
+  ```
 - [ ] Run section 7. Check A18.
 - [ ] With the author's explicit approval, run section 8: it publishes to W&B. Check
   A20. If it stops, run it again: it sends only what is missing. A W&B run cut in the
