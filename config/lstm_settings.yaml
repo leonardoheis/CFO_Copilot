@@ -1,0 +1,131 @@
+git_commit: 62d16ae5c7f27e6c52fd0ca126930fea24bf5632
+data_freeze: thesis_2026-10-30-7e803506d994
+chosen:
+- variable: revenue_usd_m
+  horizon: 1
+  setting:
+    lookback: 16
+    hidden_size: 128
+    learning_rate: 0.001
+    steps: 500
+  mae: 0.05265898244616556
+- variable: revenue_usd_m
+  horizon: 2
+  setting:
+    lookback: 16
+    hidden_size: 128
+    learning_rate: 0.001
+    steps: 500
+  mae: 0.06839574593038518
+- variable: revenue_usd_m
+  horizon: 3
+  setting:
+    lookback: 16
+    hidden_size: 32
+    learning_rate: 0.01
+    steps: 250
+  mae: 0.08817803968807024
+- variable: revenue_usd_m
+  horizon: 4
+  setting:
+    lookback: 16
+    hidden_size: 128
+    learning_rate: 0.01
+    steps: 250
+  mae: 0.09973031004990608
+- variable: operating_income_usd_m
+  horizon: 1
+  setting:
+    lookback: 16
+    hidden_size: 128
+    learning_rate: 0.001
+    steps: 250
+  mae: 0.011668600702393728
+- variable: operating_income_usd_m
+  horizon: 2
+  setting:
+    lookback: 8
+    hidden_size: 32
+    learning_rate: 0.001
+    steps: 250
+  mae: 0.012703700403647806
+- variable: operating_income_usd_m
+  horizon: 3
+  setting:
+    lookback: 8
+    hidden_size: 32
+    learning_rate: 0.001
+    steps: 250
+  mae: 0.014184850510536423
+- variable: operating_income_usd_m
+  horizon: 4
+  setting:
+    lookback: 8
+    hidden_size: 128
+    learning_rate: 0.001
+    steps: 250
+  mae: 0.015386972161120048
+- variable: ebitda_usd_m
+  horizon: 1
+  setting:
+    lookback: 8
+    hidden_size: 32
+    learning_rate: 0.001
+    steps: 500
+  mae: 0.011933400157092895
+- variable: ebitda_usd_m
+  horizon: 2
+  setting:
+    lookback: 8
+    hidden_size: 32
+    learning_rate: 0.001
+    steps: 250
+  mae: 0.013281639189755402
+- variable: ebitda_usd_m
+  horizon: 3
+  setting:
+    lookback: 8
+    hidden_size: 32
+    learning_rate: 0.001
+    steps: 250
+  mae: 0.014490923653925883
+- variable: ebitda_usd_m
+  horizon: 4
+  setting:
+    lookback: 8
+    hidden_size: 128
+    learning_rate: 0.001
+    steps: 250
+  mae: 0.016607591923992856
+- variable: free_cash_flow_usd_m
+  horizon: 1
+  setting:
+    lookback: 16
+    hidden_size: 32
+    learning_rate: 0.001
+    steps: 250
+  mae: 0.013972787767190404
+- variable: free_cash_flow_usd_m
+  horizon: 2
+  setting:
+    lookback: 16
+    hidden_size: 32
+    learning_rate: 0.001
+    steps: 250
+  mae: 0.015471839468799474
+- variable: free_cash_flow_usd_m
+  horizon: 3
+  setting:
+    lookback: 16
+    hidden_size: 128
+    learning_rate: 0.001
+    steps: 500
+  mae: 0.015522192939365688
+- variable: free_cash_flow_usd_m
+  horizon: 4
+  setting:
+    lookback: 16
+    hidden_size: 128
+    learning_rate: 0.001
+    steps: 250
+  mae: 0.015832573579902958

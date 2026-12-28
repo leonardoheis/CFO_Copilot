@@ -393,6 +393,25 @@ its best one with the grid's best one. NB04 did the same for LightGBM (its R12).
 4 are not checked. A grid that holds means "no clear loss was found", not "the
 grid is the best possible".
 
+**The decision (A19), 2026-12-28: the grid holds.** MAE at h = 1 on 2016–2017,
+480 forecasts per target:
+
+| Target | Grid's best | Optuna's best | p (one-sided, Holm) |
+|---|---|---|---|
+| Revenue | 0.0464 | 0.0528 | 1.00 |
+| Operating income | 0.0102 | 0.0102 | 1.00 |
+| EBITDA | 0.0110 | 0.0106 | 0.39 |
+| Free cash flow | 0.0166 | 0.0163 | 0.45 |
+
+Optuna's setting is lower on 2 targets, not 3, and on none significantly
+(operating income: 0.01020 against the grid's 0.01015). Up to 2015, the quarters
+of the search, Optuna was lower on all four, by 2 to 4 %.
+
+**Two limits to report.** 12 of the 16 chosen settings use 250 steps, the fewest in
+the grid and also in Optuna's range, so neither search shows if fewer would be
+better. And Optuna's best learning rates, 0.0001 to 0.0006, are all below the grid's
+lowest, 0.001.
+
 ### R6 — One official test
 
 **In plain words.** The LSTM's error can be lower by luck. A statistical test
@@ -460,6 +479,16 @@ will look slightly too good in the NHITS decision, and the report says so.
 - It runs on Protocol A only, and its comparisons are descriptive.
 - The decision is recorded before the full run, whichever way it goes. If NHITS
   joins, this spec first lists its values and their reasons.
+
+**The decision (A12), 2026-12-28: NHITS does not join.** The LSTM's MAE is not
+below the baseline to beat on only 1 of the 4 targets (h = 1, 2016–2017):
+
+| Target | LSTM | Baseline to beat | Change |
+|---|---|---|---|
+| Revenue | 0.0464 | 0.0505 | −8.1 % |
+| Operating income | 0.0102 | 0.0124 | −17.8 % |
+| EBITDA | 0.0110 | 0.0127 | −13.6 % |
+| Free cash flow | 0.0166 | 0.0160 | +3.2 % |
 
 ### R10 — What the report shows
 

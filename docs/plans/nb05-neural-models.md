@@ -17,7 +17,8 @@ reuses NB04's pieces.
 **Spec:** [`docs/specs/nb05-neural-models.md`](../specs/nb05-neural-models.md),
 accepted 2026-12-25, amended 2026-12-27 (the Optuna check, and stopping any day).
 
-**Status:** accepted by the author, 2026-12-26. In progress: Tasks 1 to 9 are done.
+**Status:** accepted by the author, 2026-12-26. In progress: Tasks 1 to 9 and
+Checkpoint 1 are done.
 Tasks 6b and 6c were added on 2026-12-27, for the author's review.
 
 ## The plan in one minute
@@ -129,6 +130,19 @@ on the CPU. Checkpoint 1 replaces these estimates.
 | LSTM, Protocol B with groups | 16 | 5.6 h |
 | LightGBM, Protocol B with groups | 16 | under 1 h |
 | Each check against ETS | 1 | about 2 h with three at once; about 3.5 h if there is only one |
+
+**Measured in Checkpoint 1, 2026-12-28,** three at once, without the time asleep:
+
+| Run | Time |
+|---|---|
+| Choosing the settings, 384 | about 3.7 h |
+| Optuna check, search, 200 tries | 2.9 h |
+| Comparisons on 2016–2017, 8 pieces | 7 min |
+| Protocol B rehearsal, 120 fits, in two sessions | about 14 min |
+
+**New estimate of the full run:** 4.8 h for the LSTM (Protocol A 1.6 h, Protocol B
+3.2 h), from the chosen settings' time per fit up to 2015. Later fits have more rows,
+so it can take longer. It is under two nights.
 
 A stopped run loses only what was running at that moment. A Protocol B piece takes
 about 1 h, and a check against ETS up to 3.5 h, so there each **fit** is saved, not
@@ -718,19 +732,25 @@ Sections:
 
 ### Checkpoint 1 — the author chooses the settings
 
-- [ ] Run sections 0 to 2 with `REHEARSAL = True`, about 4.3 h, up to 6.5 h. **Stop
+- [x] Run sections 0 to 2 with `REHEARSAL = True`, about 4.3 h, up to 6.5 h. **Stop
   any day; to continue, restart the kernel and run the same cells again.** Until
   the settings file is written, do not change any code: that starts a new folder.
-- [ ] After the first pieces of each step, stop once on purpose and continue, to see
-  that nothing finished is repeated (A14).
-- [ ] Record the Optuna check and its decision in the spec (A19). **If the grid is too
+- [x] After the first pieces of each step, stop once on purpose and continue, to see
+  that nothing finished is repeated (A14). The notebook was closed by accident during
+  the rehearsal: the next session continued from 47 of 120 fits, and read the grid,
+  Optuna's tries and the comparisons from disk. Four grid times that included the
+  laptop's sleep were deleted and measured again.
+- [x] Record the Optuna check and its decision in the spec (A19): the grid holds. **If the grid is too
   small, stop here:** the spec lists the new values and reasons first. The wider
   grid is a new folder, so the grid search starts again.
-- [ ] Check: every setting has an error; no forecast is missing; the Protocol B
+- [x] Check: every setting has an error; no forecast is missing; the Protocol B
   rehearsal fits in memory and on disk with three at once. If not, use fewer at once.
-- [ ] Record the times here, and the new estimate of the full run. If it is over
+  Nothing is missing; three at once use 5.1 GB of memory and 0.22 GB of the GPU's,
+  and each fit 2 MB of disk. The same seed gave the same forecasts (difference 0).
+- [x] Record the times here, and the new estimate of the full run. If it is over
   two nights, stop and decide together.
-- [ ] Record the NHITS decision in the spec, with its four numbers (A12).
+- [x] Record the NHITS decision in the spec, with its four numbers (A12): it does
+  not join.
   **If NHITS joins, stop here:** the spec lists its values and reasons first, and
   this plan gains a task for it.
 - [ ] The author commits the settings file, the decision and the notebook's
