@@ -17,7 +17,7 @@ reuses NB04's pieces.
 **Spec:** [`docs/specs/nb05-neural-models.md`](../specs/nb05-neural-models.md),
 accepted 2026-12-25, amended 2026-12-27 (the Optuna check, and stopping any day).
 
-**Status:** accepted by the author, 2026-12-26. In progress: Tasks 1 to 8 are done.
+**Status:** accepted by the author, 2026-12-26. In progress: Tasks 1 to 9 are done.
 Tasks 6b and 6c were added on 2026-12-27, for the author's review.
 
 ## The plan in one minute
@@ -33,6 +33,10 @@ Tasks 6b and 6c were added on 2026-12-27, for the author's review.
 
 **No checkpoint has to be finished in one day.** Stop whenever you want. To
 continue, restart the notebook and run the same cells again (spec R11).
+
+**Do not let the laptop sleep during a run.** The timer also counts the hours of sleep,
+so the measured times would be wrong (seen in the trial of Task 9). To pause, stop the
+notebook's kernel first; then the laptop can sleep or be turned off.
 
 ## Global Constraints
 
@@ -93,7 +97,7 @@ the task named.
 | `src/app/services/neural/optuna_search.py` | R5's Optuna search, one saved try at a time |
 | `src/app/data/provenance.py` | Adds the commit that last changed the code, which names the run's folder |
 | `src/app/services/neural/decisions.py` | R9's NHITS rule and R4's "close loss" rule |
-| `src/app/playground/nb05_pieces.py`, `nb05_reports.py` | The runs and the tables, on NB04's `Piece` and `run_pieces` |
+| `src/app/playground/nb05_pieces.py`, `nb05_reports.py`, `nb05_charts.py`, `nb05_wandb.py` | The runs, the tables, the charts and the W&B runs, on NB04's `Piece` and `run_pieces` |
 | `src/app/playground/serving_cost.py`, `Dockerfile` | R13's server measurements |
 | `src/app/playground/05_neural_models.ipynb` | Runs and reports |
 
@@ -623,7 +627,9 @@ can run with a limit a little under its peak; only exit code 137 means "does not
 
 **Files:**
 - Modify: `src/app/playground/05_neural_models.ipynb` (today only `TODO`s)
-- Create: `src/app/playground/nb05_pieces.py`, `src/app/playground/nb05_reports.py`
+- Create: `src/app/playground/nb05_pieces.py`, `nb05_reports.py`, `nb05_charts.py`,
+  `nb05_wandb.py`. The last two keep the notebook and the reports under the linter's
+  600 lines.
 
 Reuse from NB04: `Piece`, `run_pieces`, `run_records`, `incomplete_pieces`,
 `protocol_a`, `evaluation_runs`, and the setup and records cells.
@@ -650,7 +656,8 @@ Sections:
    shows how many parts of each section are finished and how many are left.
 1. **Choose the settings (R5).** Rehearsal only. One piece per setting, target and
    horizon, with `SweepStore.run_all`. Shows the 24 errors for each target and
-   horizon. The full run only shows the frozen file.
+   horizon. **In the full run, sections 1 and 2 run too, but only read** the saved
+   results: section 0 stops if one is missing, so nothing is chosen again.
    **Then the Optuna check:** the four searches, three at once; each search's tries;
    both best settings on 2016–2017 with `holm_verdicts`; and "grid holds" or "grid
    too small", from `grid_is_too_small`.
@@ -697,13 +704,17 @@ Sections:
    `git_commit` names. **Do not delete that folder.** A last cell compares the names of
    the tables sent with this list, so a missing one is seen.
 
-- [ ] **Step 1: Write the two modules.** The function that compares Protocol B with
+- [x] **Step 1: Write the modules.** The function that compares Protocol B with
   stored records accepts ETS, SARIMAX and the baselines, and raises
   `EvaluationError` for any other model. This enforces R4's table (A7). It also
-  checks that both have the same companies and origins.
-- [ ] **Step 2: Write the cells** while the author does not have the notebook open.
-- [ ] **Step 3: Run** `uv run poe check`; expect exit 0.
-- [ ] **Step 4: Propose the commit** `feat(nb05): add the runs and reports`.
+  checks that both have the same companies, origins and true values (A1).
+- [x] **Step 2: Write the cells** while the author does not have the notebook open.
+- [x] **Step 3: Try every cell without an LSTM error.** Copies of the cells ran in a
+  temporary folder, with seasonal naive under the LSTM's name, W&B offline and a copy
+  of the results store. The full run used h = 1 and 4. The Protocol B rehearsal and
+  the final fits were also tried with real LSTMs, showing only their cost.
+- [x] **Step 4: Run** `uv run poe check`; expect exit 0.
+- [x] **Step 5: Propose the commit** `feat(nb05): add the runs and reports`.
 
 ### Checkpoint 1 — the author chooses the settings
 
@@ -730,7 +741,8 @@ Sections:
 
 ### Checkpoint 2 — the author runs the full run
 
-- [ ] Restart the kernel, set `REHEARSAL = False`, run sections 0 and 3, about 9 h.
+- [ ] Restart the kernel, set `REHEARSAL = False`, run sections 0 to 3, about 9 h
+  (sections 1 and 2 only read).
   Stop any day and run the same cells again: finished work is loaded (A14).
   Delete the saved Protocol B fits only when every piece is finished.
 - [ ] Run section 4. The number of checks is known only now (0 to 16).
@@ -775,7 +787,10 @@ Sections:
       done
     done
   done
-  for image in app app-lstm; do docker run --rm "$image" du -sb /app/.venv; done
+  for image in app app-lstm; do
+    bytes=$(docker run --rm "$image" du -sb /app/.venv | cut -f1)
+    echo "{\"image\": \"$image\", \"libraries_bytes\": $bytes}" >> "$lines"
+  done
   ```
 - [ ] Run section 7. Check A18.
 - [ ] With the author's explicit approval, run section 8: it publishes to W&B. Check

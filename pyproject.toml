@@ -253,6 +253,7 @@ module = [
     "shap.*",
     "neuralforecast.*",
     "torch.*",
+    "psutil",
 ]
 ignore_missing_imports = true
 
@@ -498,7 +499,7 @@ ignored-checks-for-mixins = [
 ]
 ignored-classes = ["optparse.Values", "thread._local", "_thread._local"]
 # Several GB: the lint environments do not install them.
-ignored-modules = ["neuralforecast", "torch"]
+ignored-modules = ["neuralforecast", "psutil", "torch"]
 missing-member-hint = true
 missing-member-hint-distance = 1
 missing-member-max-choices = 1
