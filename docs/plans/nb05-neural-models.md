@@ -18,7 +18,7 @@ reuses NB04's pieces.
 accepted 2026-12-25, amended 2026-12-27 (the Optuna check, and stopping any day).
 
 **Status:** accepted by the author, 2026-12-26. In progress: Tasks 1 to 9 and
-Checkpoint 1 are done.
+Checkpoints 1 and 2 are done.
 Tasks 6b and 6c were added on 2026-12-27, for the author's review.
 
 ## The plan in one minute
@@ -753,24 +753,29 @@ Sections:
   not join.
   **If NHITS joins, stop here:** the spec lists its values and reasons first, and
   this plan gains a task for it.
-- [ ] The author commits the settings file, the decision and the notebook's
+- [x] The author commits the settings file, the decision and the notebook's
   outputs: `feat(nb05): freeze the LSTM's settings`. This commit comes before any
   calibration or test error (A8).
-- [ ] **Last moment to change the design.** After Checkpoint 2, any change would be
+- [x] **Last moment to change the design.** After Checkpoint 2, any change would be
   chosen on the test quarters.
 
 ### Checkpoint 2 — the author runs the full run
 
-- [ ] Restart the kernel, set `REHEARSAL = False`, run sections 0 to 3, about 9 h
+- [x] Restart the kernel, set `REHEARSAL = False`, run sections 0 to 3, about 9 h
   (sections 1 and 2 only read).
   Stop any day and run the same cells again: finished work is loaded (A14).
   Delete the saved Protocol B fits only when every piece is finished.
-- [ ] Run section 4. The number of checks is known only now (0 to 16).
-- [ ] Run section 5. Check A1, A4, A5, A7, A9, A11 and A17, and report the results
+- [x] Run section 4. The number of checks is known only now (0 to 16).
+- [x] Run section 5. Check A1, A4, A5, A7, A9, A11 and A17, and report the results
   together, win or lose.
-- [ ] With the author's explicit approval, run section 6: it writes the results
+- [x] With the author's explicit approval, run section 6: it writes the results
   store and the final fits. Record the run ID here. If it stops, run it again: it
   does only what is missing.
+
+**Done on 2026-12-29.** Run ID: `run-8f0f8b139ae549a8b15cc4805229e570`, 716,955
+records, no missing forecast. Section 3 took about 6 h; section 4 had two
+checks (revenue h = 2, free cash flow h = 1) and took 3 h 32 min. The earlier 53
+files of the results store are unchanged (A15).
 
 ### Checkpoint 3 — the author measures the server
 
