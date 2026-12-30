@@ -112,7 +112,8 @@ table { border-spacing:0; border-collapse:separate; table-layout:fixed; width:10
       <p class="annotate">$leaders</p>
     </section>
   </div>
-  <p class="foot"><strong>Alcance.</strong> Comparación descriptiva: un MAE menor no implica una diferencia significativa. Cada par se compara en las tareas que ambos completan (16, o 14 con SX-R). Los tiempos suman los bloques de cada modelo; NB03 los evaluó de a uno y NB04 de a ocho a la vez. $abbreviations.</p>
+  <p class="foot"><strong>Alcance.</strong> Comparación descriptiva: un MAE menor no implica una diferencia significativa. Cada par se compara en las tareas que ambos completan (16, o 14 con SX-R). Los tiempos suman los bloques de cada modelo; NB03 los evaluó de a uno y NB04 de a ocho a la vez. La LSTM no tiene punto en el gráfico de tiempo: usó GPU y 10 rondas de entrenamiento en B, no CPU y 60. $abbreviations.</p>
+  <p class="foot"><strong>LSTM en B.</strong> Aprendió de 54 empresas, no de 59 como LightGBM, Ridge y ElasticNet, porque se ocultan seis a la vez. Con LightGBM entrenado también con 54, la LSTM queda en el mismo puesto.</p>
 </main>
 <script>
 // The page grows with the models: its PDF page takes the sheet's own height.

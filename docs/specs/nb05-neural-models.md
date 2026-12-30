@@ -287,6 +287,18 @@ accept.
 | LSTM and NB04's one-at-a-time LightGBM | — | **Never** |
 | LSTM and NB04's other trained models, such as Ridge and ElasticNet | Stored results | **Never**: they learned from 59 companies |
 
+**Amended 2026-12-30, after the results were read.** The thesis's cumulative
+comparison (`sec:comparacion-acumulada`) shows the LSTM beside every model in
+Protocol B too. This table still governs NB05's own tests and conclusions.
+
+- **Why it is allowed there.** That section only describes; it tests nothing. The
+  LSTM's position among the 14 models is the same beside LightGBM trained on 59
+  companies or on 54: 10th, 10th, 8th, 10th and 10th, for 8, 12, 20, 40 and all
+  quarters of history.
+- **What we cannot check.** Ridge and ElasticNet were not run with groups.
+- **The condition.** Both charts and the text say that the LSTM learned from 54
+  companies and the others from 59.
+
 **Is it fair to compare with ETS?** Yes. ETS, SARIMAX and the simple rules use
 only the past of the company they forecast. Hiding one company or six gives
 **exactly the same forecast**, so running them in groups would only repeat the
@@ -608,6 +620,9 @@ the project uses the GPU version of torch, which is much larger.
   process. Peak memory is the highest of the 5.
 - A model that does not fit in 2 GB is reported as not fitting. It stays in the
   accuracy results.
+- **Added 2026-12-30:** ETS is measured in the same way, so that NB08 can compare
+  the cost of all three. ETS must be fitted again when a company reports a new
+  quarter, so that time is measured too.
 - These numbers do not change R5, R6 or R9. No model is dropped or preferred in
   NB05 because of its cost.
 

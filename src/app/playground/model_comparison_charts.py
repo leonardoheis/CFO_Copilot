@@ -99,11 +99,14 @@ def _revenue_bars(scores: pd.DataFrame, models: Sequence[ComparedModel]) -> str:
     ]
     known = _known(one_quarter).set_index("model")["mae"].mul(100)
     new = _new(one_quarter, SHORTEST_HISTORY).set_index("model")["mae"].mul(100)
-    references = [model.name for model in models if model.notebook == "NB02"]
-    shown = [
-        *known.nsmallest(LOWEST_ERRORS_SHOWN).index,
-        str(known[references].idxmin()),
-    ]
+    names_by_notebook: dict[str, list[str]] = {}
+    for model in models:
+        names_by_notebook.setdefault(model.notebook, []).append(model.name)
+    best_per_notebook = {
+        str(known[names].idxmin()) for names in names_by_notebook.values()
+    }
+    lowest = set(known.nsmallest(LOWEST_ERRORS_SHOWN).index)
+    shown = sorted(lowest | best_per_notebook, key=lambda name: known[name])
     label = {model.name: model.label for model in models}
     longest = max(known[shown].max(), new[shown].max())
     return "\n".join(
@@ -114,7 +117,7 @@ def _revenue_bars(scores: pd.DataFrame, models: Sequence[ComparedModel]) -> str:
             for side, mae in (("a", known[name]), ("b", new[name]))
         )
         + "</ul></div>"
-        for name in dict.fromkeys(shown)
+        for name in shown
     )
 
 
@@ -127,12 +130,20 @@ def _timed(models: Sequence[ComparedModel]) -> list[ComparedModel]:
 
 def _time_bars(models: Sequence[ComparedModel]) -> str:
     timed = _timed(models)
-    return "\n".join(
+    bars = [
         f'<div class="time-row"><strong>{model.label}</strong><span class="track">'
         f'<span style="width:{100 * model.minutes / timed[-1].minutes:.1f}%"></span>'
         f"</span><span>{_number(model.minutes, 1)}</span></div>"
         for model in timed
-    )
+    ]
+    # NB02 was not timed; a later model without minutes has a time nobody can compare.
+    not_comparable = [
+        f'<div class="time-row"><strong>{model.label}</strong>'
+        '<span class="not-comparable">no comparable</span></div>'
+        for model in models
+        if np.isnan(model.minutes) and model.notebook != "NB02"
+    ]
+    return "\n".join(bars + not_comparable)
 
 
 def _win_cell(share: float) -> str:

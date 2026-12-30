@@ -481,11 +481,11 @@ Check the GIFT-Eval leaderboard before finalising; it moves monthly.
 - **Final ensemble** (thesis commitment, D26): forecast combination with a benchmark anchor (D23), scored through the harness like any model
 - **Diebold-Mariano** vs the baseline to beat for every model; corrected resampled t-test across companies
 - Calibration curves; conformal coverage verification
-- **What each candidate costs to run:** peak memory, disk space, forecast time on 1 CPU and whether it needs a GPU, all measured as in the NB05 spec's R13
+- **What each candidate costs to run:** peak memory, disk space, forecast time on 1 CPU and whether it needs a GPU, all measured as in the NB05 spec's R13. ETS, LightGBM and the LSTM are already measured (`docs/notes/nb05-results.md`, 4.6)
 - **How the deployable model is chosen (a starting proposal, 2026-12-25; the author reviews it when NB08 starts, before seeing its comparison).** Three steps, in this order, for each cell of the policy table:
   1. **It must qualify.** It fits the reference size (D11: 2 GB, 1 CPU, no GPU), and its 80 % interval covers within ±5 points of 80 %.
   2. **Lowest error.** Among those, find the model with the lowest MAE.
-  3. **If the difference is not clear, the cheapest wins.** Any model whose error is not significantly different from the lowest (HLN-corrected DM, D22) is a tie. Among the ties, take the lowest peak memory, then the fastest forecast. Training time comes last, because the server never trains.
+  3. **If the difference is not clear, the cheapest wins.** Any model whose error is not significantly different from the lowest (HLN-corrected DM, D22) is a tie. Among the ties, take the lowest peak memory, then the fastest forecast. Then the download size of its libraries (added 2026-12-30: it matters when the app is installed, updated or started after a stop, not at each forecast). Training time comes last, because the server never trains.
 
   Next quarter (h = 1) is the headline result. `best_model` is simply the lowest MAE, whatever it costs
 - **`policy_table.parquet`** with two winners per cell: `best_model` (thesis result) and `best_deployable_model` (the three steps above). **Report the accuracy gap between them** — the cost of deployment constraints is a finding, not something to hide
