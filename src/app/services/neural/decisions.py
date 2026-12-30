@@ -27,12 +27,10 @@ def nhits_joins(comparisons: Mapping[TargetVariable, ErrorComparison]) -> bool:
     Returns:
         Whether the LSTM fails to err less on two targets or more.
     """
-    failed = [
-        comparison
-        for comparison in comparisons.values()
-        if not comparison.mae < comparison.against_mae
+    lower = [
+        comparison.mae < comparison.against_mae for comparison in comparisons.values()
     ]
-    return len(failed) >= FAILED_TARGETS_FOR_NHITS
+    return lower.count(False) >= FAILED_TARGETS_FOR_NHITS
 
 
 def is_close_loss(mae: float, ets_mae: float) -> bool:

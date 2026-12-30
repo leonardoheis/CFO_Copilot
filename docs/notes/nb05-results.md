@@ -344,5 +344,8 @@ NB08 makes the final choice, with its own rule.
 - **Thesis:** use sections 1, 4, 5 and 7 of this note.
 - **Charts:** section 5 of `05_neural_models.ipynb`, and the W&B runs
   `nb05-neural-{target}-{A|B}`, `nb05-lstm-choosing` and `nb05-serving-cost`.
+- **To open the notebook again,** go to commit `3b8771e` first. It names its folder
+  after the last commit that changed the code. On newer code it would look for a new,
+  empty folder, and the long runs would start again.
 - **Files to keep:** `data/sweeps/nb05/full-52ae788d269a` (the notebook reads it) and
   `models/trained/nb05`. Git ignores both, so they exist only on the author's laptop.

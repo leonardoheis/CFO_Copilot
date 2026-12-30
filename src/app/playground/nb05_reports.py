@@ -318,6 +318,7 @@ def seed_errors(pieces: Pieces, by_horizon: pd.DataFrame) -> pd.DataFrame:
         lightgbm[["variable", "horizon", "against_mae"]].rename(
             columns={"against_mae": "lightgbm_mae"}
         ),
+        how="inner",
         on=["variable", "horizon"],
         validate="one_to_one",
     )

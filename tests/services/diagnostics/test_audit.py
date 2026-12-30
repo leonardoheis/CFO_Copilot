@@ -203,7 +203,7 @@ def _target_frame(values: list[float]) -> pd.DataFrame:
 
 def test_an_extreme_target_value_is_registered(register: OutlierRegister) -> None:
     rng = np.random.default_rng(1)
-    values = list(0.05 + 0.01 * rng.normal(size=QUARTERS))
+    values: list[float] = (0.05 + 0.01 * rng.normal(size=QUARTERS)).tolist()
     values[10] = 2.0
 
     extremes = register.register_target(_target_frame(values))
@@ -257,7 +257,7 @@ def test_scores_and_target_extremes_keep_their_values(
     revenue = _growing_revenue()
     revenue[16:] = [value * 4 for value in revenue[16:]]
     rng = np.random.default_rng(1)
-    targets = list(0.05 + 0.01 * rng.normal(size=QUARTERS))
+    targets: list[float] = (0.05 + 0.01 * rng.normal(size=QUARTERS)).tolist()
     targets[10] = 2.0
     targets[20] = -1.5
 
