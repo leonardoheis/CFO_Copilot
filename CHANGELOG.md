@@ -2,6 +2,55 @@
 
 <!-- version list -->
 
+## v0.15.0 (2026-12-30)
+
+### Bug Fixes
+
+- **docker**: Keep secrets, data and notebooks out of the image
+  ([`ccbe4be`](https://github.com/leonardoheis/CFO_Copilot/commit/ccbe4bea6e0ea2f2048b67db08800ef0c8de9546))
+
+### Features
+
+- **nb05**: Add the LSTM forecaster
+  ([`a64f022`](https://github.com/leonardoheis/CFO_Copilot/commit/a64f022b44780b26ba971104c68bfb793a8aa8f8))
+
+- **nb05**: Add the LSTM's grid, Optuna ranges and frozen settings
+  ([`770e0d4`](https://github.com/leonardoheis/CFO_Copilot/commit/770e0d4ae25268935aba3552247a0e20b12b320d))
+
+- **nb05**: Add the runs and reports
+  ([`62d16ae`](https://github.com/leonardoheis/CFO_Copilot/commit/62d16ae5c7f27e6c52fd0ca126930fea24bf5632))
+
+- **nb05**: Add the two-sided test and the decision rules
+  ([`a51b175`](https://github.com/leonardoheis/CFO_Copilot/commit/a51b17563bb2cd4626badd552901c561f6f0418a))
+
+- **nb05**: Build each company's sequence
+  ([`c86798b`](https://github.com/leonardoheis/CFO_Copilot/commit/c86798befc0b8290da96c18761efd7b68865e7c4))
+
+- **nb05**: Check the LSTM's grid with Optuna
+  ([`b8fdccd`](https://github.com/leonardoheis/CFO_Copilot/commit/b8fdccda96d26c2900c943a2c3734bc5c1981041))
+
+- **nb05**: Choose the LSTM's setting on old data
+  ([`82e49ff`](https://github.com/leonardoheis/CFO_Copilot/commit/82e49ffed30d665efc63eeebe106a7e75164f719))
+
+- **nb05**: Freeze the LSTM's settings
+  ([`52ae788`](https://github.com/leonardoheis/CFO_Copilot/commit/52ae788d269af129bba1b3318ea91bdd2d392706))
+
+- **nb05**: Hold out groups of companies
+  ([`9698bf7`](https://github.com/leonardoheis/CFO_Copilot/commit/9698bf791b6ede0ba63c223295685ada725036d9))
+
+- **nb05**: Measure what each model costs to run
+  ([`3d29d93`](https://github.com/leonardoheis/CFO_Copilot/commit/3d29d934bdab73395bffda48ea5d5187cb8074d5))
+
+- **nb05**: Record the full run and its results
+  ([`c960e19`](https://github.com/leonardoheis/CFO_Copilot/commit/c960e194ec0ab6e07363028494e39fdad2973218))
+
+- **nb05**: Record the server costs and the W&B runs
+  ([`3b8771e`](https://github.com/leonardoheis/CFO_Copilot/commit/3b8771ed03ef9733c83c3fcab4006f08551506b5))
+
+- **nb05**: Save each fit so a run can stop any day
+  ([`8cde2ee`](https://github.com/leonardoheis/CFO_Copilot/commit/8cde2ee30975745e92fb62efb7d72516f88308ef))
+
+
 ## v0.14.0 (2026-12-21)
 
 ### Bug Fixes

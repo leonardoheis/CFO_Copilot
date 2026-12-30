@@ -108,6 +108,10 @@ class _Settings(BaseSettings):
         return self.ROOT_PATH / "config" / "models.yaml"
 
     @property
+    def LSTM_SETTINGS_PATH(self) -> Path:
+        return self.ROOT_PATH / "config" / "lstm_settings.yaml"
+
+    @property
     def PROCESSED_DIRECTORY(self) -> Path:
         return self.DATA_DIRECTORY / "processed"
 

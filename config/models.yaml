@@ -27,3 +27,17 @@ lightgbm_optuna_check:
   row_share: [0.4, 1.0]
   l1: [0.001, 10.0]
   l2: [0.001, 10.0]
+# Why each value: docs/specs/nb05-neural-models.md, R5.
+lstm:
+  lookbacks: [8, 16]
+  hidden_sizes: [32, 128]
+  learning_rates: [0.001, 0.01]
+  steps: [250, 500, 1000]
+# The check of the LSTM's grid only, never a final setting (NB05 R5): Optuna
+# searches each [low, high], on a log scale but for the lookback.
+lstm_optuna_check:
+  trials: 50
+  lookback: [4, 24]
+  hidden_size: [16, 128]
+  learning_rate: [0.0001, 0.1]
+  steps: [250, 2000]

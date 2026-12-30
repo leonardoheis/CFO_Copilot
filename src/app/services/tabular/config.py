@@ -67,13 +67,32 @@ class LightGbmOptunaConfig(_Section):
     l2: _Range[Annotated[float, Field(gt=0)]]
 
 
+class LstmConfig(_Section):
+    lookbacks: _Choices[Annotated[int, Field(ge=1)]]
+    hidden_sizes: _Choices[Annotated[int, Field(ge=1)]]
+    learning_rates: _Choices[Annotated[float, Field(gt=0)]]
+    steps: _Choices[Annotated[int, Field(ge=1)]]
+
+
+class LstmOptunaConfig(_Section):
+    """The search NB05 R5 checks the LSTM's grid against: ``[low, high]`` each."""
+
+    trials: Annotated[int, Field(ge=1)]
+    lookback: _Range[Annotated[int, Field(ge=1)]]
+    hidden_size: _Range[Annotated[int, Field(ge=1)]]
+    learning_rate: _Range[Annotated[float, Field(gt=0)]]
+    steps: _Range[Annotated[int, Field(ge=1)]]
+
+
 class ModelsConfig(_Section):
-    """Each model's grid and fixed values; the reasons are in spec NB04, R13."""
+    """Each model's grid and fixed values; reasons in specs NB04 R13 and NB05 R5."""
 
     lightgbm: LightGbmConfig
     ridge: RidgeConfig
     elasticnet: ElasticNetConfig
     lightgbm_optuna_check: LightGbmOptunaConfig
+    lstm: LstmConfig
+    lstm_optuna_check: LstmOptunaConfig
 
 
 def load_models_config(path: Path) -> ModelsConfig:

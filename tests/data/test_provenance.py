@@ -13,6 +13,7 @@ from app.data import (
     head_commit,
     modules_edited_since,
     provenance,
+    source_commit,
     uncommitted_source,
 )
 from app.data.exceptions import FeaturesNotFoundError, PanelNotFoundError
@@ -173,6 +174,7 @@ def test_a_clean_checkout_has_no_uncommitted_source(repository: Path) -> None:
         "src/app/services/new_module.py",
         "uv.lock",
         "config/models.yaml",
+        "config/lstm_settings.yaml",
     ],
 )
 def test_edited_or_new_code_and_the_lockfile_are_uncommitted_source(
@@ -200,6 +202,50 @@ def test_notebooks_and_docs_are_not_source(repository: Path) -> None:
     uncommitted = uncommitted_source(repository)
 
     assert uncommitted == []
+
+
+def commit_change(repository: Path, changed: str) -> None:
+    path = repository / changed
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("edited\n", encoding="utf-8")
+    git = Repo(repository).git
+    git.add(all=True)
+    git.commit(message=f"change {changed}", quiet=True)
+
+
+@pytest.mark.parametrize(
+    "changed",
+    ["docs/notes.md", "src/app/playground/notebook.ipynb", "config/companies.yaml"],
+)
+def test_a_commit_of_docs_or_outputs_keeps_the_source_commit(
+    repository: Path, changed: str
+) -> None:
+    before = head_commit(repository)
+
+    commit_change(repository, changed)
+
+    assert head_commit(repository) != before
+    assert source_commit(repository) == before
+
+
+@pytest.mark.parametrize(
+    "changed",
+    [
+        "src/app/module.py",
+        "src/app/services/new_module.py",
+        "uv.lock",
+        "config/models.yaml",
+        "config/lstm_settings.yaml",
+    ],
+)
+def test_a_commit_of_code_or_of_the_models_values_changes_it(
+    repository: Path, changed: str
+) -> None:
+    before = source_commit(repository)
+
+    commit_change(repository, changed)
+
+    assert source_commit(repository) == head_commit(repository) != before
 
 
 def test_provenance_loads_where_git_is_not_installed(

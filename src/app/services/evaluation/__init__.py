@@ -5,6 +5,7 @@ from .comparison import (
     compare_errors,
     compare_with_records,
     holm_verdicts,
+    two_sided_verdicts,
 )
 from .conformal import jackknife_half_widths, rolling_half_widths
 from .exceptions import (
@@ -18,6 +19,11 @@ from .figures import (
     coverage_reliability_figure,
     error_by_history_figure,
     mae_by_sector_figure,
+)
+from .grouped import (
+    HELD_OUT_GROUPS,
+    GroupedForecaster,
+    held_out_groups,
 )
 from .harness import Evaluation, EvaluationHarness
 from .leakage import check_held_out, check_no_look_ahead
@@ -61,6 +67,7 @@ from .sweep import evaluate_horizons
 from .viability import minimum_viable_history
 
 __all__ = [
+    "HELD_OUT_GROUPS",
     "Baseline",
     "BaselineForecaster",
     "BaselineTargets",
@@ -74,6 +81,7 @@ __all__ = [
     "EvaluationRecord",
     "EvaluationSettings",
     "ForecastTask",
+    "GroupedForecaster",
     "HeldOutCompany",
     "IntervalMetricTables",
     "IntervalMetrics",
@@ -96,6 +104,7 @@ __all__ = [
     "diebold_mariano",
     "error_by_history_figure",
     "evaluate_horizons",
+    "held_out_groups",
     "holm_verdicts",
     "in_sample_scale",
     "interval_metric_tables",
@@ -115,5 +124,6 @@ __all__ = [
     "rolling_half_widths",
     "sector_peer_scales",
     "truncate_history",
+    "two_sided_verdicts",
     "winkler_score",
 ]

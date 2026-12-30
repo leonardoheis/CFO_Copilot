@@ -49,7 +49,7 @@
 |---|---|---|---|
 | O1 | Transform beyond log — sqrt, Box-Cox, per-sector? | NB01 / NB04 | Log is the default; alternatives run as arms and the data decides |
 | O2 | Which model sizes / how many prompts for the chat SLM | NB10 | **Partly settled 2026-11-17:** sized for the 8 GB GPU (RTX A4000). GGUF Q4_K_M files run through llama.cpp (`llama-cpp-python`, which also gives §11.1's GBNF grammars). **The model is Gemma 4 E4B** (Apache 2.0; already downloaded in the author's `Trabajo-Integrador/models`), paired with TabPFN-TS (NB10). Measured on the GPU it is the lightest of the candidates: 4.2 GB at n_ctx 8192, against 6.1 GB for Llama 3.1 8B, which leaves room for TabPFN-TS beside it. The file is a setting in `.env`, per machine, never in git, so moving to the Mac (M4 Max, 36 GB) only swaps the file. Still open: how many prompts, and what fits the reference 2 GB (O3) |
-| O3 | Which models are actually deployable on 2 GB CPU | NB08 / NB10 | `torch-cpu` wheel is ~200 MB, so more is deployable than first assumed. Measure, don't guess. **2026-12-25:** NB05 measures the LSTM and LightGBM first (NB05 spec, R13), and NB08 measures its other candidates the same way, before it chooses |
+| O3 | Which models are actually deployable on 2 GB CPU | NB08 / NB10 | `torch-cpu` wheel is ~200 MB, so more is deployable than first assumed. Measure, don't guess. **2026-12-25:** NB05 measures the LSTM and LightGBM first (NB05 spec, R13), and NB08 measures its other candidates the same way, before it chooses. **Measured 2026-12-29:** both fit in 2 GB. Peak memory is 281 MB for LightGBM and 614 MB for the LSTM; libraries take 0.85 and 2.00 GB |
 | O4 | Macro vintages upgrade | After M6 | Only if time allows and results look revision-sensitive |
 | O5 | Where to host the app | NB09 | Opened 2026-12-25. Candidates: Render (the only one used today), Azure and Google Cloud; compared in §2.4. NB08 records each model's needs in terms any host understands: peak memory, disk space, forecast time on 1 CPU, and whether it needs a GPU. NB09 then compares the hosts against those numbers |
 
@@ -441,6 +441,8 @@ LSTM (committed in TP5 — **performed regardless of outcome**; core per D26). N
 - Protocol B uses 10 groups of 6 companies (R4).
 - Memory, disk and time are measured for the LSTM and LightGBM (R13), as input to NB08.
 - **Exit:** reported honestly even if LSTM loses to NHITS and to LightGBM. A documented negative result on deep learning under small-sample financial data is a legitimate finding.
+
+**Results 2026-12-29** (`docs/notes/nb05-results.md`): exit met. The LSTM is significantly worse than pooled LightGBM on all four targets at h = 1 (+12 to +22 %), and the five seeds agree. It is not better for new companies either. NHITS did not join (R9). ETS and LightGBM stay the models to beat in NB08.
 
 ### NB06 — Foundation models (core, D26)
 Required since 2026-11-17. Scored through the NB02 harness like every model.

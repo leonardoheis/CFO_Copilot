@@ -6,8 +6,13 @@ import numpy.typing as npt
 import pandas as pd
 import pytest
 
-from app.domain import Forecaster, TargetVariable
-from app.services.evaluation import EvaluationHarness, EvaluationSettings, ForecastTask
+from app.domain import TARGET_VARIABLES, Forecaster, TargetVariable
+from app.services.evaluation import (
+    ErrorComparison,
+    EvaluationHarness,
+    EvaluationSettings,
+    ForecastTask,
+)
 from app.services.features import TargetArm, TargetTransformer
 
 REVENUE = TargetVariable.REVENUE
@@ -20,6 +25,7 @@ KEYS = ["ticker", "origin_date"]
 LEVELS = (0.5, 0.8)
 QUARTERS = pd.date_range("2020-03-31", periods=20, freq="QE")
 SEASON = np.tile([1.0, 1.2, 1.1, 1.3], 5)
+OTHER_MAE = 0.02
 
 
 class SpyForecaster(Forecaster):
@@ -117,3 +123,30 @@ def panels(request: pytest.FixtureRequest) -> dict[str, pd.DataFrame]:
     return growing_revenue_panels(
         QUARTERS, TWO_COMPANIES, getattr(request, "param", SEASON)
     )
+
+
+def comparisons_with(
+    maes: tuple[float, ...], p_values: tuple[float, ...]
+) -> dict[TargetVariable, ErrorComparison]:
+    """Build one comparison per target, against an MAE of ``OTHER_MAE``.
+
+    Returns:
+        The comparisons, with ``p_values`` as their two-sided p-values.
+    """
+    return {
+        variable: ErrorComparison(
+            rows=64,
+            missing=0,
+            mae=mae,
+            against_mae=OTHER_MAE,
+            against_missing=0,
+            change=mae / OTHER_MAE - 1,
+            dm_statistic=mae - OTHER_MAE,
+            p_two_sided=p_two_sided,
+            p_one_sided=p_two_sided / 2,
+            beats=False,
+        )
+        for variable, mae, p_two_sided in zip(
+            TARGET_VARIABLES, maes, p_values, strict=True
+        )
+    }
