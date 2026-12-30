@@ -147,6 +147,26 @@ edited files to the author and wait; the author commits.
 
 ## Round log
 
+### Next — NB05, the LSTM
+
+**Status:** not started. It needs the author's approval and has its own commits in
+the thesis repository.
+
+Not a data round: NB05 ran on the `thesis_2026-10-30` freeze, so steps 1–3 and the
+NB00/NB01 figures do not apply. Inputs: run
+`run-8f0f8b139ae549a8b15cc4805229e570` at `52ae788` (harness `nb02-v1.3.0`); spec
+`nb05-neural-models.md` (R4 has a paragraph written for the thesis) and note
+`nb05-results.md` (sections 1, 4, 5 and 7).
+
+To do in `main.tex`:
+
+- a method section: the LSTM, its inputs, the frozen settings and the Optuna check,
+  the 10 groups of 6, the official test, and the five seeds;
+- a results section: the official test, both protocols, the costs, and the limits,
+  with the failure at 8 quarters and h = 4;
+- the LSTM in `sec:comparacion-acumulada`, by the steps above. Protocol B is scored
+  with groups there, so the text must say that it learned from 54 companies.
+
 ### 2026-12-21 — NB04, the pooled models
 
 **Status:** committed in the thesis repository as `0badf32`; the author's

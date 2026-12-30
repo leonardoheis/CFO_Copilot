@@ -17,8 +17,8 @@ reuses NB04's pieces.
 **Spec:** [`docs/specs/nb05-neural-models.md`](../specs/nb05-neural-models.md),
 accepted 2026-12-25, amended 2026-12-27 (the Optuna check, and stopping any day).
 
-**Status:** accepted by the author, 2026-12-26. In progress: Tasks 1 to 9 and
-Checkpoints 1 to 3 are done.
+**Status:** accepted by the author, 2026-12-26. Tasks 1 to 10 and Checkpoints 1 to 3
+are done (2026-12-29); the pull request and the thesis round are left.
 Tasks 6b and 6c were added on 2026-12-27, for the author's review.
 
 ## The plan in one minute
@@ -835,7 +835,7 @@ notebook shows are equal (A20).
 - Modify: the NB05 spec (results), this plan (status),
   `docs/CFO_COPILOT_MASTER_PLAN.md` (NB05 done), `docs/plans/thesis-update.md`
 
-- [ ] **Step 1: Write the note** in NB04's order: exit criterion, comparisons, pros
+- [x] **Step 1: Write the note** in NB04's order: exit criterion, comparisons, pros
   and cons, what can and cannot be claimed. It says that the LSTM's setting was
   frozen while LightGBM's was not (R5), and that the groups cost the LSTM five
   training companies (R4).

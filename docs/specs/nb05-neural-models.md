@@ -5,7 +5,8 @@ interview. The author then confirmed what the revenue model reads (R3) and the
 grid (R5), kept the LSTM as the only network (R2), and agreed how to read
 Protocol B against ETS (R4). Amended 2026-12-27, before any LSTM error was read:
 the grid is checked once with Optuna (R5), and every long step can stop and
-continue on another day (R11).
+continue on another day (R11). **Done 2026-12-29: see
+[Results](#results).**
 
 Each requirement has two parts. **In plain words** says what we do and why.
 **The rule** is what the code must satisfy.
@@ -634,6 +635,40 @@ the project uses the GPU version of torch, which is much larger.
 | A18 | The LSTM and LightGBM have every measure of R13, taken under the same conditions | R13 |
 | A19 | The Optuna check and its decision are recorded before the settings are frozen, and no setting comes from Optuna | R5 |
 | A20 | W&B has every run and item of R12's table, and they equal the notebook's | R12 |
+
+## Results
+
+2026-12-29, run `run-8f0f8b139ae549a8b15cc4805229e570`, commit `52ae788`. Full
+report: [`nb05-results.md`](../notes/nb05-results.md).
+
+**The answers to the two questions:**
+
+1. **No, the LSTM does not beat LightGBM.** It is significantly worse on all four
+   targets (Protocol A, h = 1, two-sided, Holm):
+
+   | Target | LSTM | LightGBM | Change | Holm p |
+   |---|---|---|---|---|
+   | Revenue | 0.0560 | 0.0477 | +17 % | 0.0017 |
+   | Operating income | 0.0140 | 0.0121 | +16 % | 0.0001 |
+   | EBITDA | 0.0149 | 0.0122 | +22 % | 0.0001 |
+   | Free cash flow | 0.0197 | 0.0176 | +12 % | 0.0001 |
+
+2. **No, it is not better with a new company.** With 8 or 12 quarters it is never
+   below LightGBM, and it is below ETS in 8 of 32 cases. Both checks of a close loss
+   to ETS (R4) ended in a loss too.
+
+**It is not luck of the seed (R7):** in all 16 cases, the gap to LightGBM is larger
+than the range of the five seeds.
+
+**It costs more (R13):** 614 MB of memory against 281 MB, and 2.00 GB of libraries
+against 0.85 GB. Both fit in 2 GB.
+
+**A limit found after the run:** with 8 quarters of history and h = 4, the LSTM's
+error is 7 to 17 times LightGBM's on operating income, EBITDA and free cash flow.
+Only one value is left to read, and the library cannot scale a single value. It does
+not touch the official test, and nothing was changed after seeing it.
+
+**Acceptance:** A1 to A20 pass. The note's section 3 has the evidence for each.
 
 ## Out of scope
 
