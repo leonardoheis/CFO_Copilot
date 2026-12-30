@@ -67,6 +67,7 @@ h2 { margin:0 0 5px; font-size:13px; letter-spacing:-.01em; }
 .time-row { display:grid; grid-template-columns:88px minmax(0,1fr) 31px; gap:4px; height:14.2px; align-items:center; }
 .time-row strong,.time-row > span:last-child { font-size:8.7px; }
 .time-row > span:last-child { text-align:right; font-variant-numeric:tabular-nums; }
+.time-row .not-comparable { grid-column:2 / -1; color:var(--muted); font-style:italic; }
 .track { display:block; height:5px; border-radius:2px; background:#eef3ec; }
 .track > span { display:block; height:100%; background:#759e83; border-radius:2px; }
 .panel .timing-note { margin-top:6px; }
@@ -100,7 +101,7 @@ h2 { margin:0 0 5px; font-size:13px; letter-spacing:-.01em; }
       <h2 id="caso">Ingresos a un trimestre</h2>
       <div class="legend"><span><i class="a"></i>A</span><span><i class="b"></i>B · 8 trimestres</span><span>MAE × 100</span></div>
       $revenue_bars
-      <p class="timing-note">Los cinco menores MAE en A y la mejor referencia de NB02.</p>
+      <p class="timing-note">Los cinco menores MAE en A y el mejor modelo de cada notebook.</p>
     </section>
     <section class="panel" aria-labelledby="tiempos">
       <h2 id="tiempos">Tiempo de evaluación</h2>
@@ -110,8 +111,9 @@ h2 { margin:0 0 5px; font-size:13px; letter-spacing:-.01em; }
   </div>
   <footer class="notes">
     <p><strong>Evaluación.</strong> N indica tareas completas de 16 en A. MAPE solo abarca ingresos. El R²<sub>OOS</sub> ordena los modelos igual que el RMSE, porque ambos dependen del mismo error cuadrático. Los empates comparten rango y los faltantes quedan al final.</p>
-    <p><strong>Tiempos.</strong> Suma de los bloques de cada modelo. NB03 los evaluó de a uno y NB04 de a ocho a la vez, por lo que solo son comparables en orden de magnitud. NB02 no se midió por modelo.</p>
-    <p><strong>Equipo.</strong> 6 núcleos, 12 hilos y 63,7 GiB de RAM. Sin medición de memoria pico.</p>
+    <p><strong>Tiempos.</strong> Suma de los bloques de cada modelo. NB03 los evaluó de a uno y NB04 de a ocho a la vez, por lo que solo son comparables en orden de magnitud. NB02 no se midió por modelo. El tiempo de la LSTM no es comparable: usó GPU y 10 rondas de entrenamiento en B, no CPU y 60.</p>
+    <p><strong>LSTM en B.</strong> Aprendió de 54 empresas, no de 59 como LightGBM, Ridge y ElasticNet, porque se ocultan seis a la vez. Con LightGBM entrenado también con 54, la LSTM queda en el mismo puesto.</p>
+    <p><strong>Equipo.</strong> 6 núcleos, 12 hilos y 63,7 GiB de RAM. La memoria pico no se midió en estas evaluaciones.</p>
   </footer>
 </article>
 <script>

@@ -147,25 +147,44 @@ edited files to the author and wait; the author commits.
 
 ## Round log
 
-### Next — NB05, the LSTM
+### 2026-12-30 — NB05, the LSTM
 
-**Status:** not started. It needs the author's approval and has its own commits in
-the thesis repository.
+**Status:** written, not committed; the author reviews and commits it.
 
 Not a data round: NB05 ran on the `thesis_2026-10-30` freeze, so steps 1–3 and the
 NB00/NB01 figures do not apply. Inputs: run
 `run-8f0f8b139ae549a8b15cc4805229e570` at `52ae788` (harness `nb02-v1.3.0`); spec
-`nb05-neural-models.md` (R4 has a paragraph written for the thesis) and note
-`nb05-results.md` (sections 1, 4, 5 and 7).
+`nb05-neural-models.md` and note `nb05-results.md`.
 
-To do in `main.tex`:
+`main.tex`:
 
-- a method section: the LSTM, its inputs, the frozen settings and the Optuna check,
-  the 10 groups of 6, the official test, and the five seeds;
-- a results section: the official test, both protocols, the costs, and the limits,
-  with the failure at 8 quarters and h = 4;
-- the LSTM in `sec:comparacion-acumulada`, by the steps above. Protocol B is scored
-  with groups there, so the text must say that it learned from 54 companies.
+| Location | Change |
+|---|---|
+| New `sec:met-nb05` (Metodología) | what the LSTM reads, the settings chosen once, the Optuna check, the 10 groups of 6, the official test, the five seeds, why not NHITS or TFT |
+| New `sec:res-nb05` (Resultados) | `tab:prueba-nb05`, `tab:mae-nb05`, `tab:grupos-nb05`, `tab:intervalos-nb05`, `tab:costo-nb05`, two revenue figures, the limits, the failure at 8 quarters and h = 4, four papers |
+| Introduction, the LSTM | "ideal for…" softened, with a link to the result |
+| `tab:notebooks`, exit criteria, chapter scope | the LSTM only; NB05 added |
+| Sin conjunto de validación | corrected: the LSTM chooses its setting once, on data up to 2015 |
+| `sec:comparacion-acumulada` | 14 models; the LSTM's place, the 54-against-59 warning, and why its time is not comparable |
+
+- **The LSTM in Protocol B's chart.** R4 of the spec said "never" beside NB04's
+  models. It was relaxed for this descriptive section only, after the results were
+  read; the reasons are in R4.
+- **The interval table** was computed from the stored records: Protocol A, 80 %
+  level, 953 to 956 rows per model and target at h = 1, Winkler on the common scale.
+- **ETS's costs** were measured for this round (`nb05-results.md`, 4.6).
+
+`references.bib`, five entries: `choi2021boosting` (read at the workshop's site),
+`makridakis2018statistical` and `greff2017lstm` (checked at their DOI),
+`kohavi1995crossvalidation`, `olivares2022neuralforecast` (from the library's README).
+
+Figures, `figuras/nb05/` (2): copies of W&B run `t1tcym48`'s `seeds_15` and
+`7u5v5ohe`'s `mae_by_history_15`. Compile: 135 pages, no undefined references; the
+three overfull boxes are bibliography URLs. Summary for the author:
+`cfo-copilot-thesis/RESUMEN_NB05_REDES_NEURONALES.md`.
+
+Open: the final choice, the confidence intervals of the finalists and the full
+discussion of the literature wait for NB08.
 
 ### 2026-12-21 — NB04, the pooled models
 

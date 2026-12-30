@@ -214,13 +214,26 @@ average, and 2.7 % at most. The LSTM's cost was measured only in the two checks.
 
 On a small server: 1 CPU, 2 GB of memory, no GPU. Final fits for h = 1.
 
-| | LightGBM | LSTM | LSTM / LightGBM |
-|---|---|---|---|
-| Peak memory | 281 MB | 614 MB | 2.2 |
-| Start time | 3.6 to 4.0 s | 6.5 to 7.2 s | 1.8 |
-| Time for one forecast | 3 to 4 ms | 24 to 28 ms | about 7 |
-| Saved model | 0.2 to 1.2 MB | 0.5 to 2.1 MB | |
-| Libraries on disk | 0.85 GB | 2.00 GB | 2.3 |
+| | ETS | LightGBM | LSTM | LSTM / LightGBM |
+|---|---|---|---|---|
+| Peak memory | 217 MB | 281 MB | 614 MB | 2.2 |
+| Start time | 2.8 to 2.9 s | 3.6 to 4.0 s | 6.5 to 7.2 s | 1.8 |
+| Time for one forecast | under 0.1 ms | 3 to 4 ms | 24 to 28 ms | about 7 |
+| Fit again for a new quarter, on the server | 12 to 45 ms per company | — | — | |
+| Saved model | 0.3 to 0.4 MB | 0.2 to 1.2 MB | 0.5 to 2.1 MB | |
+| Libraries on disk | 0.85 GB (shared) | 0.85 GB (shared) | 2.00 GB | 2.3 |
+
+ETS was added on 2026-12-30, with the same image and script, 5 runs per target. In
+the same session LightGBM was measured again and gave the same numbers (281 MB,
+3.7 to 3.9 s, 3 to 4 ms). Three things to know:
+
+- ETS is one small model per company. The memory and times are for one company
+  (AAPL); the saved model is the file with all 60.
+- Its forecast only reads the fitted values, so the fair time for ETS with new data
+  is the fit: the median of 60 companies, 45 ms for revenue and 12 to 13 ms for the
+  others.
+- ETS and LightGBM run in the same image, which holds the libraries of the whole
+  app. Their real sizes alone were not measured.
 
 On the laptop, LightGBM on the CPU and the LSTM on the GPU:
 

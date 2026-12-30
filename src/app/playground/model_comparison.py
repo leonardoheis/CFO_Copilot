@@ -35,6 +35,7 @@ NB02_RUN: Final = "before run IDs"
 NB03_RUN: Final = "run-d1f95425707e453584aaae0c96ce01d0"
 NB03_CONTROLS_RUN: Final = "run-5f15862118424c99b7cf0d52e292e6ca"
 NB04_RUN: Final = "run-5a974f3077d44be4b470fc4f7446a8f7"
+NB05_RUN: Final = "run-8f0f8b139ae549a8b15cc4805229e570"
 
 
 class ComparedModel(NamedTuple):
@@ -45,7 +46,8 @@ class ComparedModel(NamedTuple):
     short: str
     notebook: str
     run_id: str
-    # Both protocols, summed over the run's checkpoints. NB02 was not timed by model.
+    # Both protocols, summed over the run's checkpoints. NB02 was not timed by model;
+    # the LSTM's 720 min used a GPU and 10 rounds in Protocol B, not a CPU and 60.
     minutes: float = np.nan
 
 
@@ -77,6 +79,7 @@ COMPARED: Final = (
     ComparedModel("lightgbm", "LightGBM", "LGBM", "NB04", NB04_RUN, 977.76),
     ComparedModel("ridge", "Ridge", "Ridge", "NB04", NB04_RUN, 65.03),
     ComparedModel("elasticnet", "ElasticNet", "ENet", "NB04", NB04_RUN, 76.53),
+    ComparedModel("lstm", "LSTM", "LSTM", "NB05", NB05_RUN),
 )
 
 
