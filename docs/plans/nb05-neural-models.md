@@ -18,7 +18,7 @@ reuses NB04's pieces.
 accepted 2026-12-25, amended 2026-12-27 (the Optuna check, and stopping any day).
 
 **Status:** accepted by the author, 2026-12-26. In progress: Tasks 1 to 9 and
-Checkpoints 1 and 2 are done.
+Checkpoints 1 to 3 are done.
 Tasks 6b and 6c were added on 2026-12-27, for the author's review.
 
 ## The plan in one minute
@@ -779,19 +779,19 @@ files of the results store are unchanged (A15).
 
 ### Checkpoint 3 — the author measures the server
 
-- [ ] Build both images from the code of the full run:
+- [x] Build both images from the code of the full run:
 
   ```bash
   docker build -t app .
   docker build -t app-lstm --build-arg EXTRA_LIBRARIES="--group neural" .
   ```
-- [ ] Measure the final fits for h = 1, both models, four targets, in Git Bash. Each
+- [x] Measure the final fits for h = 1, both models, four targets, in Git Bash. Each
   measurement is one line added to a file, so the same command continues after a
   stop. "Does not fit" (137) is a line too; any other failure stops the loop.
 
   ```bash
   export MSYS_NO_PATHCONV=1
-  lines=data/sweeps/nb05/full-<source_commit>/serving_cost.jsonl
+  lines=data/sweeps/nb05/full-52ae788d269a/serving_cost.jsonl
   touch "$lines"
   for target in revenue operating_income ebitda free_cash_flow; do
     for pair in "app nb04/model_lightgbm" "app-lstm nb05/model_lstm"; do
@@ -817,10 +817,16 @@ files of the results store are unchanged (A15).
     echo "{\"image\": \"$image\", \"libraries_bytes\": $bytes}" >> "$lines"
   done
   ```
-- [ ] Run section 7. Check A18.
-- [ ] With the author's explicit approval, run section 8: it publishes to W&B. Check
+- [x] Run section 7. Check A18.
+- [x] With the author's explicit approval, run section 8: it publishes to W&B. Check
   A20. If it stops, run it again: it sends only what is missing. A W&B run cut in the
   middle is left incomplete, and the author deletes it by hand.
+
+Done on 2026-12-29. All 40 measurements finished and none ran out of memory (A18).
+The highest memory was 281 MB for LightGBM and 614 MB for the LSTM, and the
+libraries take 0.85 GB and 2.00 GB. Section 8 sent 10 runs to W&B. Read back, all 10
+are finished and nothing is missing. The 15 tables compared with the rows the
+notebook shows are equal (A20).
 
 ### Task 10: Results
 
