@@ -176,6 +176,8 @@ dev = [
     { name = "optuna" },
     { name = "pandas-stubs" },
     { name = "poethepoet" },
+    { name = "pycatch22" },
+    { name = "pyrpca" },
     { name = "scipy-stubs" },
     { name = "torch", version = "2.11.0", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform != 'linux' and sys_platform != 'win32'" },
     { name = "torch", version = "2.11.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "sys_platform == 'linux'" },
@@ -184,6 +186,7 @@ dev = [
     { name = "types-requests" },
     { name = "types-seaborn" },
     { name = "types-tqdm" },
+    { name = "umap-learn" },
     { name = "uv" },
 ]
 lint = [
@@ -251,6 +254,8 @@ dev = [
     { name = "optuna", specifier = ">=5.1.0" },
     { name = "pandas-stubs", specifier = ">=2.3.0.250703" },
     { name = "poethepoet", specifier = "==0.37.0" },
+    { name = "pycatch22", specifier = ">=1.0.2" },
+    { name = "pyrpca", specifier = ">=1.0.1" },
     { name = "scipy-stubs", specifier = ">=1.18.1.1" },
     { name = "torch", marker = "sys_platform != 'linux' and sys_platform != 'win32'", specifier = "==2.11.0" },
     { name = "torch", marker = "sys_platform == 'linux'", specifier = "==2.11.0", index = "https://download.pytorch.org/whl/cpu" },
@@ -259,6 +264,7 @@ dev = [
     { name = "types-requests", specifier = ">=2.32.4" },
     { name = "types-seaborn", specifier = ">=0.13.2.20260728" },
     { name = "types-tqdm", specifier = ">=4.70.0.20261106" },
+    { name = "umap-learn", specifier = ">=0.6.1" },
     { name = "uv", specifier = "==0.8.9" },
 ]
 lint = [
@@ -1871,6 +1877,22 @@ wheels = [
 ]
 
 [[package]]
+name = "pycatch22"
+version = "1.0.2"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/5b/26/4f1ec7ff52783779a3a7de956d91acb96a468603efda0dd7da0eec720810/pycatch22-1.0.2.tar.gz", hash = "sha256:64be1478c43a2be32911b167279944008c7a05bc93b4ca8d0eb67c2711ab380d", size = 147793, upload-time = "2026-10-20T05:42:12.307Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/ee/92/1825f5ded058a1a76187f2561ef0e74a1c3c339a13cfd7e3988f50bd3b9d/pycatch22-1.0.2-cp312-cp312-macosx_10_13_x86_64.whl", hash = "sha256:5ab0303d5879fde0078722216ebe8c5496f577ff22901a972b9fc0c37a18b835", size = 68687, upload-time = "2026-10-20T05:41:18.248Z" },
+    { url = "https://files.pythonhosted.org/packages/76/e2/f8e4ea173326eeb5622bf5060d7acb1d3752b5e8e5af45ce514f10284911/pycatch22-1.0.2-cp312-cp312-macosx_11_0_arm64.whl", hash = "sha256:36e1476737e840d45d8ae6d938759119b9385188b89c104186df661bd1495931", size = 69237, upload-time = "2026-10-20T05:41:19.519Z" },
+    { url = "https://files.pythonhosted.org/packages/9e/1b/1b6488e40851984685a843eebba928c0016d240c0f6a7b39a9ba005ca149/pycatch22-1.0.2-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:a15d2f6cf582a65a1a1237c3d78565a785704e6d7214f3e8d21a5bccf4317d57", size = 163954, upload-time = "2026-10-20T05:41:20.857Z" },
+    { url = "https://files.pythonhosted.org/packages/b8/c6/649ea8131d212735109d51e3ec6538887fa4ab2d52e0c89cdea895390900/pycatch22-1.0.2-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:d6f34b7ae72290598471d018f30c60bd2b1db3e16d1ca43d79db9f578c1229b0", size = 167933, upload-time = "2026-10-20T05:41:22.236Z" },
+    { url = "https://files.pythonhosted.org/packages/ed/d8/0525858e30dff4de44befd70fedbb1a6d3f832df05958df1429a43130c62/pycatch22-1.0.2-cp312-cp312-musllinux_1_2_aarch64.whl", hash = "sha256:db06a6c8098530715b1731f3d4f95a01ff9ed1f6e8371aaeb3adecdac6808882", size = 161539, upload-time = "2026-10-20T05:41:23.635Z" },
+    { url = "https://files.pythonhosted.org/packages/97/4f/300bfd8b0db3e8c1506a0e86b03dbf545efb7d993ffc0578dd5addac06d0/pycatch22-1.0.2-cp312-cp312-musllinux_1_2_x86_64.whl", hash = "sha256:cefc947959df5871591f252e3a50a6a39dce2bafa885149b9006b0d2d5b2e16a", size = 167667, upload-time = "2026-10-20T05:41:24.994Z" },
+    { url = "https://files.pythonhosted.org/packages/0a/1f/b61c49d68d298a330a96b9f186fb9fa0045744aa3da0386781dd427624f5/pycatch22-1.0.2-cp312-cp312-win32.whl", hash = "sha256:da20ac703e9c6a7828672fbc9be918ace9f614df560bcc9fadfaf198b344b4f6", size = 46593, upload-time = "2026-10-20T05:41:26.604Z" },
+    { url = "https://files.pythonhosted.org/packages/6e/42/9e22fd164d745dd1d962752d79c331808e8e51cd15e6eb47d953428193de/pycatch22-1.0.2-cp312-cp312-win_amd64.whl", hash = "sha256:55d533c24d51d44f5643a9d4edac736d2c45295ae2fc08025b7671ff0a7c27cf", size = 54462, upload-time = "2026-10-20T05:41:27.756Z" },
+]
+
+[[package]]
 name = "pycparser"
 version = "3.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1956,12 +1978,42 @@ wheels = [
 ]
 
 [[package]]
+name = "pynndescent"
+version = "0.8.2"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "joblib" },
+    { name = "llvmlite" },
+    { name = "numba" },
+    { name = "numpy" },
+    { name = "scikit-learn" },
+    { name = "scipy" },
+    { name = "threadpoolctl" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/84/e4/5558a43e5b53ab4bdd7e8ef85945bc2d2aedc6e85a80354a95ad4d45a351/pynndescent-0.8.2.tar.gz", hash = "sha256:98948cccf3dae8664b026cf95c457e45eb71e8dff813117cc45472a8f75a5601", size = 3259445, upload-time = "2026-12-20T02:47:09.745Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/4a/c6/aa54345b227d179ae233cc2a33aaf07ac7532b8363311c5e050328bf95ed/pynndescent-0.8.2-py3-none-any.whl", hash = "sha256:e599763d1d98da7605c3800478be88b8a85d184be62ced9b184d04df64bd0698", size = 226618, upload-time = "2026-12-20T02:47:08.207Z" },
+]
+
+[[package]]
 name = "pyparsing"
 version = "3.2.5"
 source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/f2/a5/181488fc2b9d093e3972d2a472855aae8a03f000592dbfce716a512b3359/pyparsing-3.2.5.tar.gz", hash = "sha256:2df8d5b7b2802ef88e8d016a2eb9c7aeaa923529cd251ed0fe4608275d4105b6", size = 1099274, upload-time = "2025-09-21T04:11:06.277Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/10/5e/1aa9a93198c6b64513c9d7752de7422c06402de6600a8767da1524f9570b/pyparsing-3.2.5-py3-none-any.whl", hash = "sha256:e38a4f02064cf41fe6593d328d0512495ad1f3d8a91c4f73fc401b3079a59a5e", size = 113890, upload-time = "2025-09-21T04:11:04.117Z" },
+]
+
+[[package]]
+name = "pyrpca"
+version = "1.0.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "numpy" },
+    { name = "scipy" },
+]
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/42/18/d640394759392fd1f1707a7771c3f98edf6c7527c65e9f46bfcb1ff5796b/pyrpca-1.0.1-py3-none-any.whl", hash = "sha256:29a0edc6d9a608a649ac192194a7c93c5141a28678f480ccb601bf3415bf2f95", size = 14845, upload-time = "2025-04-17T09:36:52.088Z" },
 ]
 
 [[package]]
@@ -2912,6 +2964,24 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/95/32/1a225d6164441be760d75c2c42e2780dc0873fe382da3e98a2e1e48361e5/tzdata-2025.2.tar.gz", hash = "sha256:b60a638fcc0daffadf82fe0f57e53d06bdec2f36c4df66280ae79bce6bd6f2b9", size = 196380, upload-time = "2025-03-23T13:54:43.652Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/5c/23/c7abc0ca0a1526a0774eca151daeb8de62ec457e77262b66b359c3c7679e/tzdata-2025.2-py2.py3-none-any.whl", hash = "sha256:1a403fada01ff9221ca8044d701868fa132215d84beb92242d9acd2147f667a8", size = 347839, upload-time = "2025-03-23T13:54:41.845Z" },
+]
+
+[[package]]
+name = "umap-learn"
+version = "0.6.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "numba" },
+    { name = "numpy" },
+    { name = "pynndescent" },
+    { name = "scikit-learn" },
+    { name = "scipy" },
+    { name = "threadpoolctl" },
+    { name = "tqdm" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/b6/e8/e8eba153ac4a90bcfdc47b7218753b0ed5fb0c07e0c524d4a3a03b890ca7/umap_learn-0.6.1.tar.gz", hash = "sha256:967fa6538cb24b1146eb2c95fe38c706bba28cdf07ff1a6db0908e534cb6e94d", size = 200713, upload-time = "2026-12-18T20:07:32.066Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/0b/a2/dcfcf0e4862789aa98f35f9281f6c3365b1ebb4ce82534ee912dbce6d0f4/umap_learn-0.6.1-py3-none-any.whl", hash = "sha256:b17d34992b2183bfc2feab050c624a533482f11859cc0443040cef0b5a319398", size = 197346, upload-time = "2026-12-18T20:07:30.636Z" },
 ]
 
 [[package]]

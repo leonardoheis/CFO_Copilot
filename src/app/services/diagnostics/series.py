@@ -131,6 +131,19 @@ def prepared_for_diagnosis(series: pd.Series, max_gap: int) -> PreparedSeries:
     return PreparedSeries(observed, int(was_filled[observed.index].sum()))
 
 
+def stl_components(series: pd.Series, period: int) -> pd.DataFrame:
+    """Split a series into trend, season and rest with a robust STL.
+
+    Returns:
+        ``trend, season, rest``, one row per observation.
+    """
+    fit = _stl(series.to_numpy(dtype=np.float64), period=period, robust=True).fit()
+    return pd.DataFrame(
+        {"trend": fit.trend, "season": fit.seasonal, "rest": fit.resid},
+        index=series.index,
+    )
+
+
 def stl_remainder(series: pd.Series, period: int) -> _FloatArray:
     """Fit a robust STL and keep what trend and season leave unexplained.
 

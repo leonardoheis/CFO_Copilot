@@ -147,6 +147,32 @@ edited files to the author and wait; the author commits.
 
 ## Round log
 
+### 2026-12-30 — NB01c, company similarity
+
+**Status:** written, not committed; the author reviews and commits it.
+
+Not a data round: NB01c reads the `thesis_2026-10-30` data. Numbers:
+`data/reports/nb01c_company_similarity.csv`; plan: `nb01c-company-similarity.md`.
+
+`main.tex`:
+
+| Location | Change |
+|---|---|
+| New `sec:met-nb01c` (Metodología) | the three questions, the method of each and the rules fixed before the run |
+| New `sec:res-nb01c` (Resultados, after NB01b) | `tab:similitud`, three revenue figures, the reading and the limits |
+| Chapter scope | NB01c's run date |
+
+Operating income without 2020 and 2021 is written as not conclusive: it passed by
+less than 0.01 percentage points, and not with 20,000 shuffled tables.
+
+`references.bib`, five entries: `jolliffe2016principal`, `candes2011robust`,
+`rousseeuw1987silhouettes` (checked at their DOI), `vandermaaten2008tsne` (JMLR) and
+`mcinnes2018umap` (arXiv). `lubba2019catch22` was already there.
+
+Figures, `figuras/eda/similitud_*_ingresos.png` (3): the notebook's G2, G4 and G9 for
+revenue. Compile: 138 pages, no undefined references; the three overfull boxes are
+in the bibliography.
+
 ### 2026-12-30 — NB05, the LSTM
 
 **Status:** written, not committed; the author reviews and commits it.
