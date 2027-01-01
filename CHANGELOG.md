@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v0.16.0 (2026-12-31)
+
+### Features
+
+- **nb01c**: Compare the companies
+  ([`221f100`](https://github.com/leonardoheis/CFO_Copilot/commit/221f10019cdb3d6ddd3f2fcb3d2414907e851c06))
+
+
 ## v0.15.0 (2026-12-30)
 
 ### Bug Fixes

@@ -4,7 +4,7 @@ build-backend = "uv_build"
 
 [project]
 name = "app"
-version = "0.15.0"
+version = "0.16.0"
 requires-python = "==3.12.*"
 dependencies = [
     "click>=8.1.0,<8.2",
@@ -86,6 +86,9 @@ dev = [
     "types-seaborn>=0.13.2.20260728",
     "types-tqdm>=4.70.0.20261106",
     "optuna>=5.1.0",
+    "pyrpca>=1.0.1",
+    "pycatch22>=1.0.2",
+    "umap-learn>=0.6.1",
     { include-group = "neural" },
 ]
 # Apart from dev, so the serving-cost image installs only these two (NB05 R13).
@@ -254,6 +257,9 @@ module = [
     "neuralforecast.*",
     "torch.*",
     "psutil",
+    "pycatch22",
+    "pyrpca",
+    "umap.*",
 ]
 ignore_missing_imports = true
 
@@ -498,8 +504,15 @@ ignored-checks-for-mixins = [
     "attribute-defined-outside-init",
 ]
 ignored-classes = ["optparse.Values", "thread._local", "_thread._local"]
-# Several GB: the lint environments do not install them.
-ignored-modules = ["neuralforecast", "psutil", "torch"]
+# Research libraries: the lint environments do not install them.
+ignored-modules = [
+    "neuralforecast",
+    "psutil",
+    "pycatch22",
+    "pyrpca",
+    "torch",
+    "umap",
+]
 missing-member-hint = true
 missing-member-hint-distance = 1
 missing-member-max-choices = 1

@@ -1,0 +1,18 @@
+target,check,value,limit,above the limit
+revenue_usd_m,all quarters,0.23667225352244292,0.1281838540670315,True
+revenue_usd_m,without own shocks,0.3745516565302873,0.2018820068758006,True
+revenue_usd_m,without 2020 and 2021,0.23525707753888653,0.16479754294021912,True
+operating_income_usd_m,all quarters,0.12446042667292258,0.08967972058596606,True
+operating_income_usd_m,without own shocks,0.27677965429264906,0.19605209963530826,True
+operating_income_usd_m,without 2020 and 2021,0.09715204914544645,0.09709351371562093,True
+ebitda_usd_m,all quarters,0.12621961643849186,0.09052055106469263,True
+ebitda_usd_m,without own shocks,0.2912881823993473,0.2019692512579233,True
+ebitda_usd_m,without 2020 and 2021,0.10065453622663419,0.09770260436006499,True
+free_cash_flow_usd_m,all quarters,0.13147201822684002,0.08324718580236286,True
+free_cash_flow_usd_m,without own shocks,0.24039784073552528,0.13968653356660685,True
+free_cash_flow_usd_m,without 2020 and 2021,0.11380165353831266,0.0878712101033616,True
+revenue_usd_m,sectors stay together,-0.13204852912099596,-0.10202539831215353,False
+operating_income_usd_m,sectors stay together,-0.15414992950186296,-0.11053887345842417,False
+ebitda_usd_m,sectors stay together,-0.15360829109018662,-0.10847890773924626,False
+free_cash_flow_usd_m,sectors stay together,-0.14851863826390033,-0.10364165827963974,False
+revenue_usd_m,"all quarters, from 2008",0.2675675444292839,0.11985730979614788,True
