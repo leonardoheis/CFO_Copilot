@@ -71,7 +71,9 @@ def _without_own_shocks(values: _Table) -> _Table:
 
 
 def _explained(values: _Table) -> _Table:
-    return cast("_Table", PCA().fit(values).explained_variance_ratio_)
+    return cast(
+        "_Table", PCA(random_state=RANDOM_SEED).fit(values).explained_variance_ratio_
+    )
 
 
 def _shifted_in_time(values: _Table, rng: np.random.Generator) -> _Table:
@@ -94,7 +96,7 @@ def _movement(
     by_chance = [
         _explained(prepare(_shifted_in_time(values, rng))) for _ in range(shuffles)
     ]
-    pca = PCA()
+    pca = PCA(random_state=RANDOM_SEED)
     scores = pca.fit_transform(prepare(values))
     first = pca.components_[0]
     # A component's sign is arbitrary: up means that most companies grow.
@@ -151,7 +153,7 @@ def split_into_parts(changes: pd.DataFrame) -> ChangeParts:
         Three tables of the same shape, which add up to ``changes``.
     """
     without_shocks = _without_own_shocks(changes.to_numpy(dtype=np.float64))
-    pca = PCA(n_components=1)
+    pca = PCA(n_components=1, random_state=RANDOM_SEED)
     shared = pd.DataFrame(
         pca.fit_transform(without_shocks) @ pca.components_,
         index=changes.index,

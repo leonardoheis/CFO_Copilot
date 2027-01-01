@@ -134,7 +134,7 @@ def company_maps(
     """
     scaled = scaled_features(features).to_numpy()
     drawings: list[tuple[str, int, int, _Drawing]] = [
-        ("PCA", 0, 0, PCA(n_components=2))
+        ("PCA", 0, 0, PCA(n_components=2, random_state=RANDOM_SEED))
     ]
     drawings += [
         ("t-SNE", count, seed, TSNE(perplexity=count, random_state=seed))
@@ -219,11 +219,20 @@ def sector_cohesion(
     rng = np.random.default_rng(RANDOM_SEED)
     by_chance = [
         float(
-            silhouette_score(distances, rng.permutation(labels), metric="precomputed")
+            silhouette_score(
+                distances,
+                rng.permutation(labels),
+                metric="precomputed",
+                random_state=RANDOM_SEED,
+            )
         )
         for _ in range(shuffles)
     ]
     return SectorCohesion(
-        silhouette=float(silhouette_score(distances, labels, metric="precomputed")),
+        silhouette=float(
+            silhouette_score(
+                distances, labels, metric="precomputed", random_state=RANDOM_SEED
+            )
+        ),
         chance_limit=float(np.quantile(by_chance, CHANCE_QUANTILE)),
     )
