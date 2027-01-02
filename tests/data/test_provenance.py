@@ -148,7 +148,10 @@ def test_a_module_edited_after_it_was_loaded_is_named(
 
 
 @pytest.fixture
-def repository(tmp_path: Path) -> Path:
+def repository(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    # A commit hook in a worktree exports these, and git would use the real repository.
+    for variable in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"):
+        monkeypatch.delenv(variable, raising=False)
     for name in COMMITTED_FILES:
         path = tmp_path / name
         path.parent.mkdir(parents=True, exist_ok=True)
