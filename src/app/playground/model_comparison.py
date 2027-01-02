@@ -29,6 +29,8 @@ FREEZE: Final = Settings.DATA_DIRECTORY / "backups" / "thesis_2026-10-30"
 HORIZONS: Final = (1, 2, 3, 4)
 FULL_HISTORY: Final = "all"
 KEYS: Final = ["variable", "horizon", "ticker", "origin_date"]
+FORECAST_KEYS: Final = ["model", "protocol", "history", *KEYS]
+POINT_VALUES: Final = ["y_scaled", "y_hat_scaled", "y_level", "y_hat_level"]
 TASK: Final = ["variable", "horizon"]
 # NB02's records were stored before runs had an ID.
 NB02_RUN: Final = "before run IDs"
@@ -108,28 +110,38 @@ def _mase_scales() -> pd.DataFrame:
     return pd.concat(scales)[[*KEYS, "mase_scale"]]
 
 
+def _selected_forecasts(
+    records: pd.DataFrame, models: Sequence[ComparedModel]
+) -> pd.DataFrame:
+    runs = {model.name: model.run_id for model in models}
+    if not runs or len(runs) != len(models):
+        message = "Select at least one model and exactly one run per model"
+        raise ValueError(message)
+    selected = records["run_id"].fillna(NB02_RUN).eq(records["model"].map(runs))
+    scored = records.loc[selected, [*FORECAST_KEYS, *POINT_VALUES]].copy()
+    missing = runs.keys() - set(scored["model"].unique())
+    if missing:
+        message = f"Missing forecasts in selected runs for {sorted(missing)}"
+        raise ValueError(message)
+    scored["origin_date"] = pd.to_datetime(scored["origin_date"])
+    history = scored["history"].astype("Int64").fillna(0)
+    scored["history"] = history.astype(str).replace("0", FULL_HISTORY)
+    # Each interval repeats the same point values, even when level grids differ.
+    scored = scored.drop_duplicates()
+    if scored.duplicated(FORECAST_KEYS).any():
+        message = "Conflicting point values for the same forecast across intervals"
+        raise ValueError(message)
+    return scored
+
+
 def task_scores(models: Sequence[ComparedModel] = COMPARED) -> pd.DataFrame:
     """Every model's metrics on every task, protocol and history.
 
     Returns:
         One row per combination, with ``point_metrics``' columns.
     """
-    records = configure_container().results_store().read()
-    records = records.astype({"model": str, "run_id": object}).fillna({
-        "run_id": NB02_RUN,
-        "history": 0,
-    })
-    # A record repeats its forecast once per interval level.
-    records = records[records["level"].eq(records["level"].min())]
-    of_models = pd.DataFrame(models)[["name", "run_id"]].rename(
-        columns={"name": "model"}
-    )
-    scored = records.merge(of_models, on=["model", "run_id"])
-    scored["origin_date"] = pd.to_datetime(scored["origin_date"])
+    scored = _selected_forecasts(configure_container().results_store().read(), models)
     scored = scored.merge(_mase_scales(), on=KEYS, how="left", validate="many_to_one")
-    scored["history"] = (
-        scored["history"].astype(int).astype(str).replace("0", FULL_HISTORY)
-    )
     score = partial(point_metrics, by=["model", "protocol", "history", "horizon"])
     by_variable = dict(tuple(scored.groupby("variable")))
     return pd.concat(
