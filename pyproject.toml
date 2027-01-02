@@ -90,11 +90,20 @@ dev = [
     "pycatch22>=1.0.2",
     "umap-learn>=0.6.1",
     { include-group = "neural" },
+    { include-group = "foundation" },
 ]
 # Apart from dev, so the serving-cost image installs only these two (NB05 R13).
 neural = [
     "neuralforecast==3.4.1",
     "torch==2.11.0",
+]
+# Research only: the app starts without them (NB06).
+foundation = [
+    "chronos-forecasting==3.0.0",
+    "tabicl==2.2.1",
+    "tabpfn==10.5.0",
+    "tabpfn-time-series==1.4.0",
+    "timesfm[torch]==3.0.2",
 ]
 research = [
     "ipykernel>=7.3.0",
