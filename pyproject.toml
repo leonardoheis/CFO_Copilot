@@ -312,6 +312,8 @@ fail-on = ["I"]
 fail-under = 10
 ignore = []
 ignore-paths = []
+# The hook's environment does not install app, so a commit of tests alone cannot import it.
+init-hook = "import sys; sys.path.insert(0, 'src')"
 jobs = 0
 limit-inference-results = 1000
 load-plugins = [
